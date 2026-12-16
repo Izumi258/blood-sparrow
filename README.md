@@ -19,8 +19,9 @@ Windows 中文原型，使用 Godot 4.5.1 stable 标准版和 GDScript。当前�
 $godot = '.\.tools\Godot_v4.5.1-stable_win64_console.exe'
 & $godot --headless --path . --script res://tests/run.gd
 & $godot --headless --path . --script res://tests/table_test.gd
+& $godot --headless --path . --script res://tests/hand_score.gd
 ```
 
-第一项验证规则、动作日志复现与牌数守恒。第二项加载主场景，触发按钮并验证双方坐庄和中途重开。检查每项输出的失败数为 0，且无脚本错误。
+第一项验证规则、动作日志复现与牌数守恒。第二项加载主场景，触发按钮并验证双方坐庄和中途重开。第三项独立验证和牌形与伤害档位，尚未接入牌桌。检查每项输出的失败数为 0，且无脚本错误。
 
 规则入口为 `rules/round.gd` 的 `act` 和 `view`。座位 0 为玩家，1 为对手。内存中的 `history` 包括种子、庄家、已接受的动作和摸牌，含隐藏信息，仅供本地调试。对手目前优先保留相邻数牌、对子与赤牌。
