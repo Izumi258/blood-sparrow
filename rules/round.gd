@@ -4,6 +4,7 @@ const Wall = preload("res://rules/wall.gd")
 const Selection = preload("res://rules/selection.gd")
 const Hand = preload("res://rules/hand.gd")
 const Calls = preload("res://rules/calls.gd")
+const Yaku = preload("res://rules/yaku.gd")
 enum Phase { SELECT, DISCARD, RESPONSE, KAN_RESPONSE, END }
 
 var wall := Wall.new()
@@ -20,6 +21,15 @@ var drawn := -1
 var actor := -1
 var last_discard := -1
 var tenpai := []
+var result := {}
+var discards := [[], []]
+var missed := [false, false]
+var riichi := [false, false]
+var ippatsu := [false, false]
+var declaring := -1
+var life := [12, 12]
+var pool := 0
+var last_normal := false
 # 全知回放数据仅供本地调试，不发给界面或 AI。
 var history := []
 
@@ -44,9 +54,29 @@ func act(seat: int, action: StringName, id := -1) -> bool:
 		&"confirm":
 			if phase != Phase.SELECT or not picks[seat].confirm(hand, sealed[seat]):
 				return false
-		&"discard":
+		&"tsumo", &"ron", &"chankan":
+			var offer := _offer(seat)
+			if id != -1 or offer.get("action") != action:
+				return false
+			result = _evaluate(seat, true)
+			result.merge({"winner": seat, "action": action, "hand": hands[seat].duplicate()})
+			history.append([action, seat, result.tile])
+			declaring = -1
+			pending = {}
+			phase = Phase.END
+			actor = -1
+			return true
+		&"discard", &"riichi":
 			if phase != Phase.DISCARD or seat != actor or not hand.has(id) or (id >> 2) in blocked:
 				return false
+			if riichi[seat] and id != drawn:
+				return false
+			if action == &"riichi":
+				if not can_declare(seat, id):
+					return false
+				declaring = seat
+			ippatsu[seat] = false
+			discards[seat].append(id >> 2)
 			blocked.clear()
 			rinshan = false
 			hand.erase(id)
@@ -60,12 +90,16 @@ func act(seat: int, action: StringName, id := -1) -> bool:
 			var options := _options(seat)
 			if id < 0 or id >= options.size() or options[id].action != action:
 				return false
+			if phase == Phase.RESPONSE:
+				_resolve_response()
+			ippatsu = [false, false]
 			history.append([action, seat, id, options[id].use.duplicate()])
 			_call(options[id])
 			return true
 		&"pass":
 			if phase not in [Phase.RESPONSE, Phase.KAN_RESPONSE] or seat != actor or id != -1:
 				return false
+			_resolve_response()
 		_:
 			return false
 	history.append([action, seat, id])
@@ -92,13 +126,85 @@ func act(seat: int, action: StringName, id := -1) -> bool:
 	return true
 
 
+func _resolve_response() -> void:
+	# 即使鸣牌或牌形无役，放过能组成和牌形的牌也记为见逃。
+	var id: int = pending.use[0] if phase == Phase.KAN_RESPONSE else last_discard
+	if Hand.complete(hands[actor] + [id], melds[actor].size()):
+		missed[actor] = true
+	if declaring >= 0:
+		riichi[declaring] = true
+		ippatsu[declaring] = true
+		life[declaring] -= 1
+		pool += 1
+		declaring = -1
+
+
+func can_declare(seat: int, id: int) -> bool:
+	if phase != Phase.DISCARD or actor != seat or drawn < 0 or riichi[seat]:
+		return false
+	if wall.live.size() < 4 or life[seat] < 2 or not Yaku.closed(melds[seat]):
+		return false
+	var rest: Array = hands[seat].duplicate()
+	rest.erase(id)
+	return Hand.tenpai(rest, melds[seat])
+
+
+func _evaluate(seat: int, reveal := false) -> Dictionary:
+	var tsumo := phase == Phase.DISCARD
+	var rob := phase == Phase.KAN_RESPONSE
+	var id: int = drawn if tsumo else (pending.use[0] if rob else last_discard)
+	var ids: Array = hands[seat] if tsumo else hands[seat] + [id]
+	var context := {"tsumo": tsumo, "rob": rob, "dealer": seat == wall.dealer,
+		"rinshan": tsumo and rinshan, "last": last_normal, "indicators": wall.indicators(),
+		"riichi": riichi[seat], "ippatsu": ippatsu[seat],
+		"ura": wall.dead.slice(5, 6 + wall.kans * 2, 2) if reveal and riichi[seat] else []}
+	var score := Yaku.evaluate(ids, melds[seat], id, context)
+	if reveal:
+		score["ura_indicators"] = context.ura
+	return score
+
+
+func furiten(seat: int) -> Array:
+	var reasons := []
+	if phase in [Phase.SELECT, Phase.END]:
+		return reasons
+	var ids: Array = hands[seat].duplicate()
+	if actor == seat and phase == Phase.DISCARD and drawn >= 0:
+		ids.erase(drawn)
+	if not discards[seat].is_empty():
+		var waits := Hand.waits(ids, melds[seat])
+		if waits.any(func(kind): return discards[seat].has(kind)):
+			reasons.append("舍牌振听")
+	if missed[seat]:
+		reasons.append("立直后见逃振听" if riichi[seat] else "同巡振听")
+	return reasons
+
+
+func _offer(seat: int) -> Dictionary:
+	if seat != actor or (phase == Phase.DISCARD and drawn < 0):
+		return {}
+	var score := _evaluate(seat)
+	if score.is_empty():
+		return {}
+	var reasons := [] if phase == Phase.DISCARD else furiten(seat)
+	if score.damage == 0:
+		reasons.append("无役")
+	if not reasons.is_empty():
+		return {"reason": "、".join(reasons)}
+	score.action = &"tsumo" if phase == Phase.DISCARD else (&"chankan" if phase == Phase.KAN_RESPONSE else &"ron")
+	return score
+
+
 func _options(seat: int) -> Array:
 	if seat != actor or wall.live.is_empty():
 		return []
-	if phase == Phase.RESPONSE and melds[seat].size() < 4:
+	if phase == Phase.RESPONSE and melds[seat].size() < 4 and not riichi[seat]:
 		return Calls.responses(hands[seat], last_discard, wall.can_kan())
 	if phase == Phase.DISCARD and drawn >= 0 and wall.can_kan():
-		return Calls.own_kans(hands[seat], melds[seat])
+		var options := Calls.own_kans(hands[seat], melds[seat])
+		if riichi[seat]:
+			return options.filter(func(o): return Hand.riichi_kan(hands[seat], melds[seat], drawn, o))
+		return options
 	return []
 
 
@@ -129,8 +235,11 @@ func _call(option: Dictionary) -> void:
 
 func _draw(replacement := false) -> void:
 	rinshan = replacement
+	if not riichi[actor]:
+		missed[actor] = false
 	hands[actor].sort()
 	drawn = wall.supplement() if replacement else wall.live.pop_front()
+	last_normal = not replacement and wall.live.is_empty()
 	hands[actor].append(drawn)
 	phase = Phase.DISCARD
 	history.append([&"rinshan" if replacement else &"draw", actor, drawn])
@@ -142,6 +251,10 @@ func view(seat: int) -> Dictionary:
 	var selecting: bool = phase == Phase.SELECT and not pick.locked
 	return {
 		"phase": phase, "dealer": wall.dealer, "remaining": wall.live.size(),
+		"offer": _offer(seat), "result": result.duplicate(true),
+		"riichi": riichi.duplicate(), "declaring": declaring, "pool": pool, "life": life.duplicate(),
+		"may_declare": seat == actor and phase == Phase.DISCARD and drawn >= 0 and not riichi[seat]
+			and life[seat] >= 2 and wall.live.size() >= 4 and Yaku.closed(melds[seat]),
 		"indicator": -1 if phase == Phase.SELECT else wall.dead[4],
 		"indicators": [] if phase == Phase.SELECT else wall.indicators(),
 		"melds": melds.duplicate(true), "options": _options(seat),

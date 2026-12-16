@@ -89,6 +89,9 @@ func simulate(value: int) -> void:
 			var count: int = game.hands[seat].size() + 3 * game.melds[seat].size()
 			var extra := (game.phase == Round.Phase.DISCARD and seat == game.actor) or (
 				game.phase == Round.Phase.KAN_RESPONSE and seat != game.actor)
+			if not game.result.is_empty():
+				extra = (game.result.action == &"tsumo" and game.result.winner == seat) or (
+					game.result.action == &"chankan" and game.result.winner != seat)
 			check(count == 13 + int(extra), "手牌与面子数量 %d" % value)
 			for meld in game.melds[seat]:
 				ids += meld.tiles
@@ -97,8 +100,13 @@ func simulate(value: int) -> void:
 		check(ids == range(108) and game.wall.dead.size() == 14, "实体守恒 %d" % value)
 		check(game.wall.kans == kans and kans <= 4, "杠数一致")
 		if game.phase == Round.Phase.END:
-			check(game.wall.live.is_empty() and game.tenpai.size() == 2, "流局")
-			check(game.history.filter(func(e): return e[0] == &"exhaustive_draw").size() == 1, "只结算一次")
+			if game.result.is_empty():
+				check(game.wall.live.is_empty() and game.tenpai.size() == 2, "流局")
+			else:
+				check(game.result.base > 0 and game.result.damage > 0, "有役才可和牌")
+			var endings := [&"exhaustive_draw", &"ron", &"tsumo", &"chankan"]
+			check(game.history.filter(func(e): return e[0] in endings).size() == 1, "只结算一次")
+			check(not game.act(0, &"ron") and not game.act(1, &"tsumo"), "终局不可再和")
 			return
 		var before := game.history.size()
 		Opponent.play(game, game.actor)
@@ -107,7 +115,7 @@ func simulate(value: int) -> void:
 			return
 		var action: StringName = game.history[before][0]
 		totals[action] = totals.get(action, 0) + 1
-	check(false, "未能流局 %d" % value)
+	check(false, "未能结束 %d" % value)
 
 
 func _init() -> void:

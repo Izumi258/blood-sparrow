@@ -53,14 +53,16 @@ func finish_round(seed_value: int) -> void:
 			await process_frame
 		var v := table.game.view(0)
 		if v.phase == Round.Phase.END:
-			check(v.remaining == 0 and playable().is_empty(), "流局禁出")
+			check((v.remaining == 0 or not v.result.is_empty()) and playable().is_empty(), "终局禁出")
 			var restart := find_button("再来一局")
 			check(restart != null, "流局可重开")
 			if restart:
 				restart.pressed.emit()
 				check(playable().size() == 17 and table.game.view(0).remaining == 36, "重新发牌")
 			return
-		if not v.options.is_empty():
+		if v.offer.has("action"):
+			find_button(Table.WINS[v.offer.action] + "  ·  %d 番" % v.offer.han).pressed.emit()
+		elif not v.options.is_empty():
 			var option: Dictionary = v.options[0]
 			var title: String = Table.NAMES[option.action] + "  " + table.faces(option.use)
 			var call_button := find_button(title)
@@ -111,10 +113,49 @@ func check_choices() -> void:
 		check(game.rinshan and playable().size() == 11 and game.wall.kans == 1, "明杠后可打岭上牌")
 
 
+func check_win() -> void:
+	table.start(2)
+	var game := table.game
+	game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 68, 72, 76, 96, 97]
+	game.actor = 0
+	game.drawn = 97
+	game.phase = Round.Phase.DISCARD
+	game.wall.dead[4] = 21
+	table.refresh()
+	find_button("立直").pressed.emit()
+	check(find_button("确认立直").disabled, "立直要先选择舍牌")
+	playable().back().pressed.emit()
+	check(not find_button("确认立直").disabled, "选牌后可确认立直")
+	find_button("取消").pressed.emit()
+	find_button("自摸  ·  3 番").pressed.emit()
+	check(game.result.action == &"tsumo" and playable().is_empty(), "自摸终局")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("user://win.png")
+	for rob in [false, true]:
+		table.start(2)
+		game = table.game
+		game.hands[0] = [12, 16, 44, 48, 52, 56, 60, 64, 68, 72, 76, 88, 89]
+		game.actor = 0
+		game.phase = Round.Phase.KAN_RESPONSE if rob else Round.Phase.RESPONSE
+		if rob:
+			game.pending = {"use": [8], "index": 0}
+			game.melds[1] = [{"action": &"pon", "tiles": [9, 10, 11]}]
+		else:
+			game.last_discard = 8
+			game.rivers[1] = [8]
+		table.refresh()
+		var offer := game.view(0).offer as Dictionary
+		var title: String = ("抢杠" if rob else "荣和") + "  ·  %d 番" % offer.han
+		find_button(title).pressed.emit()
+		check(game.result.winner == 0 and game.phase == Round.Phase.END, "响应和牌终局")
+
+
 func run() -> void:
 	table = load("res://table.tscn").instantiate()
 	root.add_child(table)
 	await check_choices()
+	await check_win()
 	var seeds := {}
 	for i in 128:
 		seeds[Round.new(i).view(0).dealer] = i
