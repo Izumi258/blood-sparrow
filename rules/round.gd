@@ -2,7 +2,8 @@ extends RefCounted
 
 const Wall = preload("res://rules/wall.gd")
 const Selection = preload("res://rules/selection.gd")
-enum Phase { SELECT, DISCARD, END }
+const Hand = preload("res://rules/hand.gd")
+enum Phase { SELECT, DISCARD, RESPONSE, END }
 
 var wall := Wall.new()
 var hands: Array
@@ -11,6 +12,9 @@ var sealed := [[], []]
 var rivers := [[], []]
 var phase := Phase.SELECT
 var drawn := -1
+var actor := -1
+var last_discard := -1
+var tenpai := []
 # 全知回放数据仅供本地调试，不发给界面或 AI。
 var history := []
 
@@ -36,21 +40,41 @@ func act(seat: int, action: StringName, id := -1) -> bool:
 			if phase != Phase.SELECT or not picks[seat].confirm(hand, sealed[seat]):
 				return false
 		&"discard":
-			if phase != Phase.DISCARD or seat != wall.dealer or not hand.has(id):
+			if phase != Phase.DISCARD or seat != actor or not hand.has(id):
 				return false
 			hand.erase(id)
+			hand.sort()
 			rivers[seat].append(id)
+			last_discard = id
 			drawn = -1
-			phase = Phase.END
+			actor = 1 - seat
+			phase = Phase.RESPONSE
+		&"pass":
+			if phase != Phase.RESPONSE or seat != actor or id != -1:
+				return false
 		_:
 			return false
 	history.append([action, seat, id])
 	if phase == Phase.SELECT and picks[0].locked and picks[1].locked:
-		drawn = wall.live.pop_front()
-		hands[wall.dealer].append(drawn)
-		phase = Phase.DISCARD
-		history.append([&"draw", wall.dealer, drawn])
+		actor = wall.dealer
+		_draw()
+	elif action == &"pass":
+		# 最后一摸仍需舍牌并等待对家响应。
+		if wall.live.is_empty():
+			tenpai = [Hand.tenpai(hands[0]), Hand.tenpai(hands[1])]
+			phase = Phase.END
+			actor = -1
+			history.append([&"exhaustive_draw", tenpai[0], tenpai[1]])
+		else:
+			_draw()
 	return true
+
+
+func _draw() -> void:
+	drawn = wall.live.pop_front()
+	hands[actor].append(drawn)
+	phase = Phase.DISCARD
+	history.append([&"draw", actor, drawn])
 
 
 func view(seat: int) -> Dictionary:
@@ -63,7 +87,9 @@ func view(seat: int) -> Dictionary:
 		"hand": hands[seat].duplicate(), "marked": pick.marked.duplicate(),
 		"sealed": sealed[seat].duplicate(), "rivers": rivers.duplicate(true),
 		"other_count": hands[1 - seat].size(), "other_sealed": sealed[1 - seat].size(),
-		"drawn": drawn if seat == wall.dealer else -1,
+		"actor": actor, "drawn": drawn if seat == actor else -1,
+		"last_discard": last_discard, "tenpai": tenpai.duplicate(),
 		"can_select": selecting, "can_confirm": selecting and pick.ready(),
-		"can_discard": phase == Phase.DISCARD and seat == wall.dealer,
+		"can_discard": phase == Phase.DISCARD and seat == actor,
+		"can_pass": phase == Phase.RESPONSE and seat == actor,
 	}

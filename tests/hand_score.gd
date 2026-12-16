@@ -15,6 +15,8 @@ func _init() -> void:
 	# 规划中的单骑白，最后一张是对手打出的白。
 	var example := [8, 12, 16, 20, 24, 28, 48, 52, 56, 68, 72, 76, 96]
 	check(not Hand.complete(example), "十三张未成和")
+	check(Hand.tenpai(example), "单骑白听牌")
+	check(not Hand.tenpai([0, 4, 8, 16, 24, 32, 40, 44, 52, 60, 68, 76, 80]), "散牌未听")
 	var wins := []
 	for id in 108:
 		if Hand.complete(example + [id]):

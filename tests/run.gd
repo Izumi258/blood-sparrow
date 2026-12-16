@@ -2,6 +2,7 @@ extends SceneTree
 
 const Round = preload("res://rules/round.gd")
 const Tiles = preload("res://rules/tiles.gd")
+const Opponent = preload("res://rules/opponent.gd")
 var failures := 0
 
 
@@ -64,7 +65,40 @@ func exercise(seed_value: int) -> Array:
 	check(end.hand.size() == 13 and end.other_count == 13 and end.rivers[dealer] == [turn.hand[0]], "舍后")
 	end.hand.clear()
 	end.rivers[dealer].clear()
-	check(conserved(game) and game.phase == Round.Phase.END, "视图副本及守恒")
+	check(conserved(game) and game.phase == Round.Phase.RESPONSE, "视图副本及守恒")
+	for n in range(1, 37):
+		var responder: int = (dealer + n) % 2
+		var v := game.view(responder)
+		check(v.can_pass and not v.can_discard and v.remaining == 36 - n, "等待过牌")
+		check(v.tenpai.is_empty() and v.last_discard == v.rivers[1 - responder].back(), "最新舍牌")
+		check(v.hand.size() == 13 and v.other_count == 13 and conserved(game), "响应前守恒")
+		check(not game.act(1 - responder, &"pass"), "不能响应自己的舍牌")
+		check(not game.act(responder, &"discard", v.hand[0]), "禁止跳过响应")
+		if n == 36:
+			for action in [&"chi", &"pon", &"kan"]:
+				check(not game.act(responder, action), "末巡禁止鸣牌")
+		if responder == 1:
+			Opponent.play(game)
+		else:
+			check(game.act(0, &"pass"), "玩家过牌")
+		check(not game.act(responder, &"pass"), "拒绝重复过牌")
+		if n == 36:
+			break
+		var next := game.view(responder)
+		check(next.can_discard and next.remaining == 35 - n, "过牌只摸一次")
+		check(next.hand.size() == 14 and next.drawn == next.hand.back() and conserved(game), "摸牌守恒")
+		check(game.view(1 - responder).drawn == -1, "隐藏摸牌")
+		if responder == 1:
+			Opponent.play(game)
+		else:
+			check(game.act(0, &"discard", next.hand[(seed_value + n) % 14]), "玩家舍牌")
+	var result := game.view(0)
+	check(result.phase == Round.Phase.END and result.actor == -1 and result.tenpai.size() == 2, "流局")
+	check(result.rivers[0].size() == 18 and result.rivers[1].size() == 18 and conserved(game), "双方十八舍")
+	var count := game.history.size()
+	for seat in 2:
+		check(not game.act(seat, &"discard", game.hands[seat][0]) and not game.act(seat, &"pass"), "终局锁定")
+	check(game.history.size() == count and game.history.back()[0] == &"exhaustive_draw", "只结算一次")
 	return game.history
 
 
@@ -88,5 +122,7 @@ func _init() -> void:
 				break
 		check(exercise(i) == exercise(i), "固定种子 %d" % i)
 	check(dealers.size() == 2 and pairs > 0, "覆盖双方庄家与重复牌")
-	print("128 seeds x 2, duplicate fixtures: %d, failures: %d" % [pairs, failures])
+	for i in range(128, 1000):
+		exercise(i)
+	print("1000 seeds + 128 repeats, duplicate fixtures: %d, failures: %d" % [pairs, failures])
 	quit(int(failures > 0))

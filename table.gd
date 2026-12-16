@@ -35,13 +35,15 @@ func submit(action: StringName, id := -1) -> void:
 	if not game.act(0, action, id):
 		return
 	refresh()
-	var own := game.view(0)
-	if own.phase == Round.Phase.DISCARD and not own.can_discard:
-		var current := game
-		await get_tree().create_timer(0.85).timeout
-		if current == game:
-			Opponent.play(game)
-			refresh()
+	var current := game
+	var own := current.view(0)
+	while own.actor == 1:
+		await get_tree().create_timer(0.35 if own.phase == Round.Phase.RESPONSE else 0.65).timeout
+		if current != game:
+			return
+		Opponent.play(current)
+		refresh()
+		own = current.view(0)
 
 
 func style(color: Color, radius := 6, depth := 0) -> StyleBoxFlat:
@@ -112,6 +114,16 @@ func tile(id: int, x: int, y: int, small := true, callback := Callable(), marked
 	node.tooltip_text = ("赤" if Tiles.red(id) else "") + face
 
 
+func river(cards: Array, x: int, title: String, latest: int) -> void:
+	label("%s   /   %d" % [title, cards.size()], x, 202, 392, 17, MUTED)
+	for i in cards.size():
+		var tx: int = x + (i % 9) * 44
+		var ty: int = 242 + (i / 9) * 68
+		if cards[i] == latest:
+			panel(Rect2(tx - 2, ty - 3, 44, 68), Color("ef8a46"))
+		tile(cards[i], tx, ty)
+
+
 func refresh() -> void:
 	if layer:
 		remove_child(layer)
@@ -123,8 +135,8 @@ func refresh() -> void:
 	panel(Rect2(24, 78, 1232, 528), Color("102f2e"), 20)
 	panel(Rect2(32, 86, 1216, 512), Color("163c38"), 16)
 	label("死  和", 34, 12, 116, 33, GOLD)
-	label("东 场    /    起手试局", 152, 23, 200, 17, MUTED)
-	label("牌墙   %d" % v.remaining, 553, 18, 174, 23, GOLD)
+	label("东 场    /    摸打练习", 152, 23, 200, 17, MUTED)
+	label("牌墙   %d" % v.remaining, 553, 18, 174, 23, Color("ff9976") if v.remaining <= 4 else GOLD)
 	label("种子  %d" % game_seed, 755, 24, 212, 15, MUTED)
 	button("同局重试", Rect2(983, 16, 116, 46), start.bind(game_seed), JADE, TEXT)
 	button("重新洗牌", Rect2(1112, 16, 130, 46), func(): start(randi()), JADE, GOLD)
@@ -160,12 +172,8 @@ func refresh() -> void:
 		label("已选", 1050, 235, 130, 17, MUTED)
 		label("%d / 4" % v.marked.size(), 1050, 270, 130, 31, GOLD)
 	else:
-		label("对手牌河" if v.dealer == 1 else "我的牌河", 510, 221, 260, 18, MUTED)
-		if v.phase == Round.Phase.END:
-			tile(v.rivers[v.dealer][0], 620, 266)
-			label("首次舍牌完成", 795, 274, 300, 22, GOLD)
-		else:
-			label("等待庄家出牌", 510, 278, 260, 21, GOLD)
+		river(v.rivers[0], 312, "我的牌河", v.last_discard)
+		river(v.rivers[1], 774, "对手牌河", v.last_discard)
 	label("我  ·  " + ("东家 / 庄" if v.dealer == 0 else "南家"), 88, 348, 180, 17, GOLD)
 	var gap := 24 if v.drawn >= 0 else 0
 	var left: int = 640 - v.hand.size() * 34 - gap / 2
@@ -188,7 +196,21 @@ func refresh() -> void:
 		button("确认封存", Rect2(972, 624, 226, 56), confirm,
 			GOLD if v.can_confirm else JADE, INK if v.can_confirm else MUTED, 20)
 	elif v.phase == Round.Phase.END:
-		label("本次试局结束   /   双方各留 13 张，可同局重试或重新洗牌", 100, 631, 1080, 21, GOLD)
+		label("荒牌流局", 60, 624, 214, 26, GOLD)
+		label("我方  %s     /     对手  %s" % ["听牌" if v.tenpai[0] else "未听",
+			"听牌" if v.tenpai[1] else "未听"], 280, 629, 450, 21)
+		label("本局不扣生命", 725, 632, 212, 17, MUTED)
+		button("再来一局", Rect2(972, 624, 226, 56), func(): start(randi()), GOLD, INK, 20)
+	elif v.can_pass:
+		var face := ("赤" if Tiles.red(v.last_discard) else "") + Tiles.face(v.last_discard)
+		label("对手打出  ·  " + face, 50, 626, 390, 24, GOLD)
+		label("末巡，过牌后流局" if v.remaining == 0 else "本次练习只可过牌，过牌后自动摸牌",
+			410, 632, 500, 17, MUTED)
+		button("过 · 流局" if v.remaining == 0 else "过 · 摸牌",
+			Rect2(972, 624, 226, 56), submit.bind(&"pass", -1), GOLD, INK, 20)
+	elif v.can_discard:
+		label("最后一摸，点击手牌舍出" if v.remaining == 0 else "轮到你了，点击一张手牌舍出",
+			100, 631, 1080, 22, GOLD)
 	else:
-		label("你是庄家，点击一张手牌打出" if v.can_discard else "对手正在选择舍牌…",
+		label("等待对手响应…" if v.phase == Round.Phase.RESPONSE else "对手正在选择舍牌…",
 			100, 631, 1080, 22, GOLD)

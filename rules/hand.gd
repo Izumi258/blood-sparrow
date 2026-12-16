@@ -4,6 +4,20 @@ const Tiles = preload("res://rules/tiles.gd")
 const ORPHANS = [0, 1, 2, 10, 11, 19, 20, 21, 22, 23, 24, 25, 26]
 
 
+# 流局只看牌形，每种牌试一张手中没有的实体，不要求牌墙仍有余张。
+static func tenpai(ids: Array) -> bool:
+	if ids.size() != 13:
+		return false
+	for kind in Tiles.FACES.size():
+		for copy in 4:
+			var id: int = kind * 4 + copy
+			if not ids.has(id):
+				if complete(ids + [id]):
+					return true
+				break
+	return false
+
+
 # 只判断牌形。已组成的面子（含杠）按组传入，实体牌由回合层保管。
 static func complete(ids: Array, melds := 0) -> bool:
 	if melds < 0 or melds > 4 or ids.size() != 14 - melds * 3:

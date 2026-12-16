@@ -10,6 +10,8 @@ static func play(game: Round) -> void:
 		for i in 4:
 			game.act(1, &"toggle", choose(game.view(1)))
 		game.act(1, &"confirm")
+	elif own.can_pass:
+		game.act(1, &"pass")
 	elif own.can_discard:
 		game.act(1, &"discard", choose(own))
 
