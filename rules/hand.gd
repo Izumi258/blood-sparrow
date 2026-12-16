@@ -5,14 +5,17 @@ const ORPHANS = [0, 1, 2, 10, 11, 19, 20, 21, 22, 23, 24, 25, 26]
 
 
 # 流局只看牌形，每种牌试一张手中没有的实体，不要求牌墙仍有余张。
-static func tenpai(ids: Array) -> bool:
-	if ids.size() != 13:
+static func tenpai(ids: Array, melds := []) -> bool:
+	if ids.size() != 13 - 3 * melds.size():
 		return false
+	var held := ids.duplicate()
+	for meld in melds:
+		held.append_array(meld.tiles)
 	for kind in Tiles.FACES.size():
 		for copy in 4:
 			var id: int = kind * 4 + copy
-			if not ids.has(id):
-				if complete(ids + [id]):
+			if not held.has(id):
+				if complete(ids + [id], melds.size()):
 					return true
 				break
 	return false

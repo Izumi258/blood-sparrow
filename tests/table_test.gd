@@ -44,7 +44,7 @@ func finish_round(seed_value: int) -> void:
 	table.start(seed_value)
 	select_four()
 	find_button("确认封存").pressed.emit()
-	for step in 37:
+	for step in 64:
 		var deadline := Time.get_ticks_msec() + 3000
 		while table.game.view(0).actor == 1:
 			if Time.get_ticks_msec() > deadline:
@@ -53,14 +53,27 @@ func finish_round(seed_value: int) -> void:
 			await process_frame
 		var v := table.game.view(0)
 		if v.phase == Round.Phase.END:
-			check(step == 36 and v.remaining == 0 and playable().is_empty(), "流局禁出")
+			check(v.remaining == 0 and playable().is_empty(), "流局禁出")
 			var restart := find_button("再来一局")
 			check(restart != null, "流局可重开")
 			if restart:
 				restart.pressed.emit()
 				check(playable().size() == 17 and table.game.view(0).remaining == 36, "重新发牌")
 			return
-		if v.can_pass:
+		if not v.options.is_empty():
+			var option: Dictionary = v.options[0]
+			var title: String = Table.NAMES[option.action] + "  " + table.faces(option.use)
+			var call_button := find_button(title)
+			check(call_button != null, "合法鸣牌按钮")
+			if not call_button:
+				return
+			if v.can_pass and DisplayServer.get_name() != "headless":
+				await RenderingServer.frame_post_draw
+				root.get_texture().get_image().save_png("user://calls.png")
+			call_button.pressed.emit()
+		elif v.phase == Round.Phase.KAN_RESPONSE:
+			find_button("过 · 允许加杠").pressed.emit()
+		elif v.can_pass:
 			var pass_button := find_button("过 · 流局" if v.remaining == 0 else "过 · 摸牌")
 			check(playable().is_empty() and pass_button != null, "只能过牌")
 			if not pass_button:
@@ -69,7 +82,8 @@ func finish_round(seed_value: int) -> void:
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png("user://last_discard.png")
 			pass_button.pressed.emit()
-		elif v.can_discard and playable().size() == 14:
+		elif v.can_discard and not playable().is_empty():
+			check(playable().size() == v.hand.filter(func(id): return (id >> 2) not in v.blocked).size(), "禁打牌")
 			playable().front().pressed.emit()
 		else:
 			check(false, "无可用操作")
@@ -77,9 +91,30 @@ func finish_round(seed_value: int) -> void:
 	check(false, "超过操作上限")
 
 
+func check_choices() -> void:
+	table.start(2)
+	var game := table.game
+	game.phase = Round.Phase.RESPONSE
+	game.actor = 0
+	game.last_discard = 20
+	game.rivers[1] = [20]
+	game.hands[0] = [8, 12, 16, 21, 22, 23, 24, 25, 28, 32, 40, 84, 88]
+	table.refresh()
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("user://choices.png")
+	check(game.view(0).options.size() == 7, "吃碰杠并列及赤五")
+	var button := find_button("明杠  四筒 四筒 四筒")
+	check(button != null, "明杠按钮")
+	if button:
+		button.pressed.emit()
+		check(game.rinshan and playable().size() == 11 and game.wall.kans == 1, "明杠后可打岭上牌")
+
+
 func run() -> void:
 	table = load("res://table.tscn").instantiate()
 	root.add_child(table)
+	await check_choices()
 	var seeds := {}
 	for i in 128:
 		seeds[Round.new(i).view(0).dealer] = i

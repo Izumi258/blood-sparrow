@@ -77,10 +77,7 @@ func exercise(seed_value: int) -> Array:
 		if n == 36:
 			for action in [&"chi", &"pon", &"kan"]:
 				check(not game.act(responder, action), "末巡禁止鸣牌")
-		if responder == 1:
-			Opponent.play(game)
-		else:
-			check(game.act(0, &"pass"), "玩家过牌")
+		check(game.act(responder, &"pass"), "双方选择过牌")
 		check(not game.act(responder, &"pass"), "拒绝重复过牌")
 		if n == 36:
 			break
@@ -89,7 +86,7 @@ func exercise(seed_value: int) -> Array:
 		check(next.hand.size() == 14 and next.drawn == next.hand.back() and conserved(game), "摸牌守恒")
 		check(game.view(1 - responder).drawn == -1, "隐藏摸牌")
 		if responder == 1:
-			Opponent.play(game)
+			check(game.act(1, &"discard", Opponent.choose(next)), "对手舍牌")
 		else:
 			check(game.act(0, &"discard", next.hand[(seed_value + n) % 14]), "玩家舍牌")
 	var result := game.view(0)
