@@ -43,8 +43,6 @@ var _velocity := Vector3.ZERO
 var _roll := 0.0
 var _spin := 0.0
 var _flat := 0.0
-var _delay := 0.0
-var _clock := 0.0
 var _bounced := false
 var _running := false
 
@@ -82,35 +80,70 @@ func rest_at(target: Vector3, angle := 0.0) -> void:
 	_paint()
 
 
-# 新投入的棒：手套松手后只剩最后几厘米。近座是轻推，对座是隔着桌子抛过来。
-func launch(target: Vector3, index: int, seat: int) -> void:
-	yaw = 0.0 if index < 6 else 0.10
+# 新投入的棒：每根的出手高度、方向、翻滚和落姿都随机，但轨迹用同一套积分倒推，
+# 所以松手后是一条自然的抛物线，最后正好停在盘心附近的目标点上。近座轻推，对座抛来。
+func launch(target: Vector3, seat: int) -> void:
 	rest_y = target.y
+	yaw = randf_range(-0.06, 0.06)
+	_roll = randf_range(0.0, TAU)
+	_flat = 0.0
+	var side := -1.0 if randf() < 0.5 else 1.0
 	if seat == 0:
-		position = target + Vector3(0, 0.018, 0.018)
-		_velocity = Vector3(0, -0.03, -0.12)
-		_spin = 0.4
+		position = Vector3(target.x, target.y + randf_range(0.012, 0.026), target.z)
+		_velocity = Vector3(side * randf_range(0.02, 0.08), randf_range(-0.04, 0.015),
+			-randf_range(0.20, 0.38))
+		_spin = side * randf_range(0.4, 2.4)
 	else:
-		position = target + Vector3(0, 0.085, -0.085)
-		_velocity = Vector3(0, -0.05, 0.55)
-		_spin = 13.0
+		position = Vector3(target.x, target.y + randf_range(0.055, 0.095), target.z)
+		_velocity = Vector3(side * randf_range(0.02, 0.09), randf_range(-0.08, -0.02),
+			randf_range(0.30, 0.52))
+		_spin = side * randf_range(5.0, 11.0)
 	_velocity = _velocity.rotated(Vector3.UP, yaw)
-	_delay = 0.30
-	_clock = 0.0
+	var offset := _predict()
+	position.x = target.x - offset.x
+	position.z = target.z - offset.y
 	_bounced = false
 	rebound = 0.0
-	_flat = 0.0
 	_running = true
 	settled = false
 	visible = false
 	_paint()
 
 
+# 用与 _step 相同的积分先跑一遍，返回出手后到停稳的水平位移，用来倒推出手点。
+func _predict() -> Vector2:
+	var dt := 0.004
+	var height := position.y - rest_y
+	var vx := _velocity.x
+	var vz := _velocity.z
+	var vy := _velocity.y
+	var moved := Vector2.ZERO
+	var bounced := false
+	for i in 750:
+		vy -= GRAVITY * dt
+		var damp := 1.0 - DRAG * dt
+		vx *= damp
+		vz *= damp
+		vy *= damp
+		moved += Vector2(vx, vz) * dt
+		height += vy * dt
+		if height <= 0.0:
+			height = 0.0
+			if vy < 0.0:
+				vy = -vy * BOUNCE
+				vx *= 0.38
+				vz *= 0.38
+				bounced = true
+			var step := FRICTION * dt
+			vx = move_toward(vx, 0.0, step)
+			vz = move_toward(vz, 0.0, step)
+		if bounced and absf(vy) < 0.08 and Vector2(vx, vz).length() < 0.04:
+			break
+	return moved
+
+
 func advance(delta: float) -> void:
 	if not _running or settled:
-		return
-	_clock += delta
-	if _clock < _delay:
 		return
 	var steps := maxi(1, ceili(delta / 0.004))
 	for i in steps:
@@ -136,10 +169,12 @@ func _step(dt: float) -> void:
 			_bounced = true
 		_velocity.x = move_toward(_velocity.x, 0.0, FRICTION * dt)
 		_velocity.z = move_toward(_velocity.z, 0.0, FRICTION * dt)
-		_roll = lerpf(_roll, _flat, minf(1.0, 9.0 * dt))
+		_roll = lerpf(_roll, _flat, minf(1.0, 12.0 * dt))
 	if _bounced:
 		rebound = maxf(rebound, position.y - rest_y)
-	if _bounced and absf(_velocity.y) < 0.08 and Vector2(_velocity.x, _velocity.z).length() < 0.04 and absf(_spin) < 1.2:
+	# 停稳前把剩下的半圈空地转完，避免落桌瞬间把滚转硬掰正。
+	var aligned := absf(_spin) < 1.2 and absf(_roll - _flat) < 0.06
+	if _bounced and absf(_velocity.y) < 0.08 and Vector2(_velocity.x, _velocity.z).length() < 0.04 and aligned:
 		position.y = rest_y
 		_roll = _flat
 		settled = true

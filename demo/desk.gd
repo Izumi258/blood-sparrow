@@ -6,7 +6,6 @@ const PITCH := 0.0215
 const HALF := 0.00825
 const TABLE := 0.830
 const MAT := 0.650
-const STICK_PITCH := 0.010
 # 场风盘是有厚度的盘体，厚度取牌厚的一半；立直注落在盘面上。
 const PLATE_Y := 0.0005
 const PLATE_THICK := HALF
@@ -110,12 +109,26 @@ func _ready() -> void:
 	add_child(tiles)
 
 
-# 立直注沿场风盘平放：第一根压住盘心，之后左右交替向外排，六根后小幅错位叠第二层。
-func stick_slot(index: int) -> Vector3:
-	var row: int = index / 6
-	var column: int = index % 6
-	var side := -1.0 if column % 2 == 0 else 1.0
-	return Vector3(0, POOL_Y + Stick.THICK * 0.5 + row * (Stick.THICK + 0.0008), side * ceil(column / 2.0) * STICK_PITCH)
+# 立直注落在盘心附近，位置随机但不压到已有的棒。盘面 140 毫米见方，棒长 69 毫米，
+# 所以横向给 ±28 毫米、纵向给 ±45 毫米；平行摆放，靠纵向间距让开（7 毫米宽留 3 毫米余量）。
+const POOL_SPREAD := Vector2(0.028, 0.045)
+const STICK_CLEAR := Vector2(0.071, 0.010)
+
+
+func stick_slot() -> Vector3:
+	var rest := POOL_Y + Stick.THICK * 0.5
+	for attempt in 24:
+		var spot := Vector3(randf_range(-POOL_SPREAD.x, POOL_SPREAD.x), rest,
+			randf_range(-POOL_SPREAD.y, POOL_SPREAD.y))
+		var clear := true
+		for other in sticks:
+			var at: Vector3 = other.get_meta("spot", other.position)
+			if absf(at.z - spot.z) < STICK_CLEAR.y and absf(at.x - spot.x) < STICK_CLEAR.x:
+				clear = false
+				break
+		if clear:
+			return spot
+	return Vector3(0, rest, 0)
 
 
 # declared 为刚宣告立直的座位：只有它那根播放下落，其余直接摆好；count 变小则收回。
@@ -126,13 +139,15 @@ func sync_pool(count: int, declared := -1) -> void:
 		gone.queue_free()
 	while sticks.size() < count:
 		var index := sticks.size()
+		var spot := stick_slot()
 		var stick = Stick.new()
 		stick.name = "stick%d" % index
+		stick.set_meta("spot", spot)
 		pool.add_child(stick)
 		if index == count - 1 and declared >= 0:
-			stick.launch(stick_slot(index), index, declared)
+			stick.launch(spot, declared)
 		else:
-			stick.rest_at(stick_slot(index), 0.0 if index < 6 else 0.10)
+			stick.rest_at(spot, randf_range(-0.05, 0.05))
 		sticks.append(stick)
 
 

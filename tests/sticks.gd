@@ -14,6 +14,7 @@ func check(ok: bool, description: String) -> void:
 
 
 func _init() -> void:
+	seed(20261217)
 	call_deferred("run")
 
 
@@ -21,7 +22,7 @@ func settle(seat: int) -> Dictionary:
 	var stick = Stick.new()
 	root.add_child(stick)
 	var slot := Vector3(0, Desk.POOL_Y + Stick.THICK * 0.5, 0)
-	stick.launch(slot, 0, seat)
+	stick.launch(slot, seat)
 	var clock := 0.0
 	var peak := 0.0
 	var landed := false
@@ -48,8 +49,9 @@ func run() -> void:
 	var first: Vector3 = desk.sticks[0].position
 	var second: Vector3 = desk.sticks[1].position
 	check(absf(first.y - Desk.POOL_Y - Stick.THICK * 0.5) < 1e-6, "贴盘高度 %.4f" % first.y)
-	check(absf(first.z - second.z) > 0.009 and absf(first.z) < 0.04, "槽距与居中")
-	check(absf(first.x - second.x) < 1e-6, "沿 X 平放")
+	check(absf(first.x) <= Desk.POOL_SPREAD.x + 1e-6 and absf(first.z) <= Desk.POOL_SPREAD.y + 1e-6, "落点在盘心附近随机")
+	check(absf(first.z - second.z) >= Desk.STICK_CLEAR.y or absf(first.x - second.x) >= Desk.STICK_CLEAR.x, "两根立直注互不重叠")
+	check(absf(desk.sticks[1].yaw) <= 0.05 + 1e-6, "平放时只带轻微歪斜")
 	desk.sync_pool(1)
 	check(desk.sticks.size() == 1, "立直注减少时收回")
 	desk.sync_pool(0)
