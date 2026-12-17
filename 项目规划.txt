@@ -112,5 +112,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　vendor 方案复验与校样补充。重跑 vendor_build.py 结果与 ed8097e 已提交图集一致；table_test（二维与 --perspective）、river_ui 复跑全过。修复 v03/desk_proof.gd：桌面环境已移到 WorldEnvironment，校样改为遍历该节点设单色背景，不再读 camera.environment（原写法在新结构下必崩）；新增实桌校样 art/previews/tile28_vendor_desk.png（试玩机位，近排立牌加两排平放，vendor 牌面）。牌面与牌山校样由 check.gd 再次重出（同为 vendor 牌面，1280×720）。M3 真人试玩仍待用户进行。
 
+2026-12-17　美术手模与手型。按先找开源再自制的顺序，采用 GodotVR/godot-xr-tools 的 CC0 低面数裸手（左右各 26 骨骼、1006 三角面）与 relax/open/grip/pinch/pinch_large/hold 六种手型，放在 assets/models/characters/hands/ 并随件保留许可见 art/docs/美术程序对接说明.md。demo/hands.gd 已删除球体拼指，改为手掌朝下的骨骼手模：玩家灰手套色、对座肤色，抓取播捏合、推牌播张开、空手播放松，原有摸牌、摸切、对座打红中、双手推倒荣和四段节奏不变。新增 tests/hand_model.gd 校验骨骼、手型轨道与指尖位移；18 项既有非平衡回归（含透视牌桌、128 场整场与道具 76522 项）与新增手模测试全部通过。未接入 demo/table.tscn 主牌局，前臂、袖口仍是演示占位，抓牌绑定和封存、理牌、加杠待抢、道具动作待逐段制作。
+
 可直接复制给新对话的任务
 请在 E:\AIgame 继续开发《死和》。先读 AGENTS.md、ANGENTS.md 和项目规划.txt，检查 Git 状态与最新交接记录。按当前里程碑完成下一个可验证切片。常规技术决策由你负责，用适合新手的中文说明如何运行和验收。修改前检验，完成后测试、更新交接记录并提交本地 Git。

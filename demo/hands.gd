@@ -4,6 +4,11 @@ const U := Vector3.UP
 const X := Vector3.RIGHT
 const Z := Vector3.BACK
 const HALF := PI / 2
+const HAND_L := preload("res://assets/models/characters/hands/Hand_Nails_low_L.gltf")
+const HAND_R := preload("res://assets/models/characters/hands/Hand_Nails_low_R.gltf")
+const POSE_KEYS := ["relax", "open", "grip", "pinch", "pinch_large", "hold"]
+# 手模原尺寸约 0.21 米长，演示场景的牌体放大了，按同一视觉比例缩放。
+const POSE_SCALE := 7.0
 var row := []
 var hands := []
 var moving: Node3D
@@ -86,54 +91,52 @@ func tile(p, number=0, angle=0.0):
 			oval(n,center+Z*0.016,Vector3(r*0.26,r*0.26,0.01),ink)
 	return n
 
-func hand(side):
+# 手模来自 Godot XR Tools 的低面数裸手（CC0），左右手各 26 根骨骼。
+# 模型手掌法线朝 +X、手指朝 -Z；绕 Z 转 -90° 后手掌朝下、手指朝前。
+func hand(side: int) -> void:
 	var n = group()
-	var skin := "c68965" if side!=0 else "7b8179"
-	var fingers := []
-	for i in 5:
-		var links := []
-		for j in 3:
-			links.append(oval(n,Vector3.ZERO,Vector3.ONE,skin))
-		fingers.append(links)
-	oval(n,Vector3(0,0,0.18),Vector3(1.13,0.52,1.28),skin)
-	oval(n,Vector3(-0.31,-0.06,0.27),Vector3(0.65,0.53,0.96),skin)
-	oval(n,Vector3(0,-0.04,0.85),Vector3(0.87,0.49,1.28),skin)
-	oval(n,Vector3(0,-0.04,7.2),Vector3(1.64,1.42,12.8),"202229" if side else "433535")
-	box(n,Z*1.12,Vector3(0.97,0.71,0.37),"514337")
-	box(n,Z*1.27,Vector3(1.0,0.74,0.044),"af8650")
-	if side<0:
-		n.scale.x = -1
-	hands.append([n,fingers])
+	var right: bool = side > 0
+	var skin := "7b8179" if side != 0 else "c68965"
+	var sleeve := "433535" if side != 0 else "202229"
+	var model: Node3D = (HAND_R if right else HAND_L).instantiate()
+	model.name = "Hand"
+	model.scale = Vector3.ONE*POSE_SCALE
+	# 抵消腕骨相对原点的 27 毫米偏移，让 group 的原点正好落在腕关节。
+	model.position = U*0.027176*POSE_SCALE
+	model.rotation.z = -HALF
+	n.add_child(model)
+	var mesh: MeshInstance3D = model.find_child("mesh_*",true,false)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(skin)
+	mat.roughness = 0.78
+	mesh.set_surface_override_material(0,mat)
+	var arm := CylinderMesh.new()
+	arm.top_radius = 0.52
+	arm.bottom_radius = 0.64
+	arm.height = 13.0
+	var forearm = part(n,arm,Z*6.9,Vector3.ONE,sleeve)
+	forearm.rotation.x = HALF
+	box(n,Z*0.30,Vector3(1.0,0.76,0.34),"514337")
+	box(n,Z*0.48,Vector3(1.04,0.80,0.05),"af8650")
+	var player := AnimationPlayer.new()
+	model.add_child(player)
+	var library := AnimationLibrary.new()
+	var suffix := "R" if right else "L"
+	for key in POSE_KEYS:
+		library.add_animation(key,load("res://assets/models/characters/hands/pose_%s_%s.res" % [key,suffix]))
+	player.add_animation_library("",library)
+	player.play("relax",0.0)
+	hands.append([n,player,"relax"])
 
 func pose(index, p, grip, yaw, pitch, spread=0.0):
 	var n = hands[index][0]
 	n.position = p
 	n.rotation = Vector3(pitch,yaw,0)
-	for i in 5:
-		var base := Vector3(-0.38+0.24*i,0,-0.19+0.07*absf(i-1))
-		var bend := Vector3(base.x+0.04*i,0.02,-0.77+0.065*absf(i-1))
-		var mid := Vector3(bend.x,-0.17,-1.06+0.08*absf(i-1))
-		var tip := Vector3(mid.x,-0.42,mid.z-0.11)
-		if i==4:
-			base = Vector3(-0.36,-0.04,0.25)
-			bend = Vector3(-0.71,-0.12,-0.12)
-			mid = Vector3(-0.86,-0.23,-0.48)
-			tip = Vector3(-0.84,-0.43,-0.71)
-		var aim := Vector3(0.045+i*0.195,-0.57+0.055*i,-0.98+0.13*i)
-		if i==4:
-			aim = Vector3(-0.75,-0.56,-0.82)
-		tip = tip.lerp(aim,grip)
-		mid = mid.lerp(aim+Vector3(0,-0.02,0.02)+U*0.29,grip)
-		bend.x = lerpf(bend.x,aim.x,grip*0.72)
-		bend.z += grip*0.095
-		tip.z -= spread*0.16
-		var points := [base,bend,mid,tip]
-		for j in 3:
-			var link = hands[index][1][i][j]
-			var d: Vector3 = points[j+1]-points[j]
-			link.position = points[j]+d*0.5
-			var radius := (0.27 if i==4 else 0.245-i*0.012)-j*0.018
-			link.basis = Basis(Quaternion(Z,d.normalized())).scaled_local(Vector3(radius,radius,d.length()+radius*0.8))
+	var player: AnimationPlayer = hands[index][1]
+	var target := "open" if spread > 0.3 else ("pinch" if grip > 0.3 else "relax")
+	if target != hands[index][2]:
+		hands[index][2] = target
+		player.play(target,0.12)
 
 func _ready():
 	clicks()
