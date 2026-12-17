@@ -260,7 +260,8 @@ func run() -> void:
 	check(table.game.view(0) == selected, "切换提示不改牌局")
 	if "--perspective" in OS.get_cmdline_user_args():
 		var desk = table.get_node("Desk")
-		check(desk.compass.mesh.size.is_equal_approx(Vector2(0.14,0.14)), "场风盘 140 毫米")
+		check(desk.compass.plate.mesh.size.is_equal_approx(Vector3(0.14,0.00825,0.14)), "场风盘 140 毫米见方、厚 8.25 毫米")
+		check(desk.compass.face.position.y > 0.00825 and desk.compass.winds[0].position.y > 0.00825, "图案与风位坐在盘面上")
 		check(desk.TABLE == 0.830 and desk.MAT == 0.650, "桌体与帆布")
 		check(desk.camera.current and desk.bindings.size() == 17 + 13 + selected.other_count, "三维手牌、预览与对手牌背")
 		for id in selected.hand:
@@ -346,6 +347,7 @@ func check_projection(seed_value: int) -> void:
 		check(table.pieces[id].position.y > 400, "我方摊牌仍在近端")
 	var children_before := table.layer.get_child_count()
 	check(table.play_hands({}, {}, {}, g.view(0)) == 0.0 and table.layer.get_child_count() == children_before, "三维版不再生成二维手部动画")
+	check(table.play_hands({}, table.pieces, {}, g.view(0)) > 0.0, "开局有三维起牌动画")
 	for seat in 2:
 		for id in g.rivers[seat]:
 			var node: Button = table.pieces[id]

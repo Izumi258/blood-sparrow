@@ -18,9 +18,31 @@ func ui_root() -> Node:
 	return ui
 
 
-# 三维试玩不再绘制二维牌面与手套动画，实体牌直接到位；正式手部动作由三维手模接替。
-func play_hands(_old: Dictionary, _now: Dictionary, _a: Dictionary, _b: Dictionary, _tap := -1) -> float:
-	return 0.0
+# 三维试玩不再绘制二维牌面与手套动画。开局用三维实体牌做起牌：双方从两侧牌墙分批搬到本人手牌位；
+# 其余动作直接到位，正式手部动作由三维手模接替。
+func play_hands(_old: Dictionary, now: Dictionary, a: Dictionary, b: Dictionary, _tap := -1) -> float:
+	if not a.is_empty():
+		return 0.0
+	var duration := 0.0
+	for seat in 2:
+		var keys: Array = []
+		if seat == 0:
+			keys = b.hand.duplicate()
+		else:
+			for i in b.other_count:
+				keys.append("back%d" % i)
+		for i in keys.size():
+			var key = keys[i]
+			if not now.has(key) or not desk.bindings.has(now[key]):
+				continue
+			var body: Node3D = desk.bindings[now[key]]
+			var target := body.position
+			var delay: float = (i/4)*0.14 + seat*0.05
+			body.position = Vector3(-0.258 if seat == 0 else 0.258, target.y+0.024, 0.086)
+			var tween := body.create_tween()
+			tween.tween_property(body,"position",target,0.34).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			duration = maxf(duration, delay+0.34)
+	return duration
 
 
 func _ready() -> void:
@@ -49,6 +71,7 @@ func draw_board(v: Dictionary) -> void:
 	button("试玩记录", Rect2(128,62,100,34), report_dialog, WOOD, TEXT, 15)
 	if v.phase != Round.Phase.END:
 		button("提示开" if guide_enabled else "提示关", Rect2(238,62,90,34), toggle_guide, WOOD, TEXT, 15)
+		button("声音开" if sound_on else "声音关", Rect2(336,62,90,34), toggle_sound, WOOD, TEXT, 15)
 		button("同局重试", Rect2(1002,17,112,35), retry, WOOD, TEXT, 15)
 		button("重新开场", Rect2(1126,17,120,35), confirm_restart, WOOD, GOLD, 15)
 	for seat in 2:
