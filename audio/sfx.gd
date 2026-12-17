@@ -12,6 +12,12 @@ const AMBIENT_DUCKED := -27.0
 ## 背景音乐直接读取 mp3 字节，不依赖 Godot 导入缓存；版权说明见同目录 README.txt。
 const BGM_PATH := "res://assets/audio/bgm/jakki_no_sukutsu.mp3"
 const BGM_DB := -13.0
+## 吃碰杠语音包：每位配音者一个目录，按人分组，便于切换。来源与授权见 assets/audio/calls/README.txt。
+const CALL_DIR := "res://assets/audio/calls/"
+const CALL_PACKS := ["hisa", "kai", "sakurai"]
+const CALL_ACTIONS := ["chi", "pon", "kan"]
+const CALL_DEFAULT := "hisa"
+const CALL_DB := -6.0
 
 ## UI 点击优先用 CC0 素材（Kenney UI Audio，见 assets/audio/ui/LICENSE.txt），缺失时回落到合成音。
 const CC0 := {
@@ -48,6 +54,9 @@ var cc0_loaded := {}
 var voices: Array = []
 var ambient: AudioStreamPlayer
 var music: AudioStreamPlayer
+var call_streams := {}
+var call_voice := CALL_DEFAULT
+var last_call := ""
 var next_voice := 0
 var muted := false
 var ducked := false
@@ -59,6 +68,7 @@ var last_pitch := 1.0
 func _ready() -> void:
 	_setup_buses()
 	_build()
+	_build_calls()
 	for i in VOICES:
 		var player := AudioStreamPlayer.new()
 		player.bus = &"SFX"
@@ -97,6 +107,23 @@ func _build() -> void:
 		streams["item"] = Synth.ui_click(1200.0, 103)
 
 
+## 按配音者分组载入吃碰杠语音；缺文件时该人该动作回落到合成牌声。
+func _build_calls() -> void:
+	for pack_name in CALL_PACKS:
+		var pack := {}
+		for action in CALL_ACTIONS:
+			var path: String = CALL_DIR + pack_name + "/" + pack_name + "_" + action + ".mp3"
+			if not FileAccess.file_exists(path):
+				continue
+			var bytes := FileAccess.get_file_as_bytes(path)
+			if bytes.is_empty():
+				continue
+			var stream := AudioStreamMP3.new()
+			stream.data = bytes
+			pack[action] = stream
+		call_streams[pack_name] = pack
+
+
 func play(key: String, db_offset := 0.0, pitch := 1.0) -> void:
 	if muted or not streams.has(key) or voices.is_empty():
 		return
@@ -111,6 +138,44 @@ func play(key: String, db_offset := 0.0, pitch := 1.0) -> void:
 	player.volume_db = last_db
 	player.pitch_scale = last_pitch
 	player.play()
+
+
+## 播放吃/碰/杠语音；当前语音包缺少该动作时回落到合成牌声。
+func play_call(action: String, db_offset := 0.0) -> void:
+	if muted:
+		return
+	var pack: Dictionary = call_streams.get(call_voice, {})
+	var stream = pack.get(action)
+	if stream == null:
+		play("kan" if action == "kan" else "meld", db_offset)
+		return
+	if voices.is_empty():
+		return
+	last_call = action
+	var player: AudioStreamPlayer = voices[next_voice]
+	next_voice = (next_voice + 1) % voices.size()
+	player.stream = stream
+	player.volume_db = CALL_DB + db_offset
+	player.pitch_scale = 1.0
+	player.play()
+
+
+## 切换吃碰杠语音包；只在已有可用素材时成功，便于以后接设置界面。
+func set_call_voice(pack_name: String) -> bool:
+	var pack = call_streams.get(pack_name)
+	if pack == null or pack.is_empty():
+		return false
+	call_voice = pack_name
+	return true
+
+
+func cycle_call_voice() -> String:
+	var index := CALL_PACKS.find(call_voice)
+	for step in CALL_PACKS.size():
+		var next: String = CALL_PACKS[(index + 1 + step) % CALL_PACKS.size()]
+		if set_call_voice(next):
+			return next
+	return call_voice
 
 
 func ambient_on() -> void:
@@ -174,7 +239,9 @@ static func cues(before: Dictionary, after: Dictionary) -> Array:
 		if after.rivers[seat].size() > before.rivers[seat].size():
 			out.append({"key": "tile_discard", "seat": seat})
 		if _meld_tiles(after.melds[seat]) > _meld_tiles(before.melds[seat]):
-			out.append({"key": "kan" if _kan_count(after.melds[seat]) > _kan_count(before.melds[seat]) else "meld", "seat": seat})
+			var kan: bool = _kan_count(after.melds[seat]) > _kan_count(before.melds[seat])
+			var call := "kan" if kan else _new_meld_action(before.melds[seat], after.melds[seat])
+			out.append({"key": "kan" if kan else "meld", "seat": seat, "call": call})
 	if int(after.remaining) < int(before.remaining):
 		out.append({"key": "tile_draw", "seat": int(after.actor)})
 	if before.result.is_empty() and not after.result.is_empty():
@@ -206,3 +273,10 @@ static func _kan_count(groups: Array) -> int:
 		if String(group.get("action", "")) in ["kan", "ankan", "kakan"]:
 			total += 1
 	return total
+
+
+## 新增副露的动作：chi / pon；用于选择同一位配音者的吃碰语音。
+static func _new_meld_action(before_groups: Array, after_groups: Array) -> String:
+	if after_groups.size() > before_groups.size():
+		return String(after_groups.back().get("action", "pon"))
+	return "pon"

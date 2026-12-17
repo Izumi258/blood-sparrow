@@ -104,6 +104,20 @@ func _test_sfx() -> void:
 	check(sfx.music.stream is AudioStreamMP3 and sfx.music.stream.loop, "背景音乐循环")
 	check(sfx.music.stream.get_length() > 180.0, "背景音乐可解码（约 3.5 分钟）")
 	check(sfx.music.bus == &"Music", "背景音乐走 Music 总线")
+	check(sfx.call_streams.size() == Sfx.CALL_PACKS.size(), "吃碰杠语音包数量")
+	for pack_name in Sfx.CALL_PACKS:
+		var pack: Dictionary = sfx.call_streams.get(pack_name, {})
+		for action in Sfx.CALL_ACTIONS:
+			var stream = pack.get(action)
+			check(stream is AudioStream and stream.get_length() > 0.2, "%s_%s 语音可解码" % [pack_name, action])
+	check(sfx.call_voice == Sfx.CALL_DEFAULT, "默认吃碰杠语音包")
+	sfx.play_call("pon")
+	check(sfx.last_call == "pon", "播放碰语音")
+	var first_voice: String = sfx.call_voice
+	var next_voice: String = sfx.cycle_call_voice()
+	check(next_voice != first_voice and sfx.call_voice == next_voice, "可切换吃碰杠语音包")
+	check(not sfx.set_call_voice("nope"), "拒绝不存在的语音包")
+	check(sfx.set_call_voice(first_voice), "切回原语音包")
 	silence(sfx)
 	sfx.queue_free()
 	await process_frame
@@ -112,8 +126,12 @@ func _test_cues() -> void:
 	check(keys(fake(), fake()) == [], "无变化不发声")
 	check(keys(fake(), fake({"rivers": [[3], []], "last_discard": 3})) == ["tile_discard"], "舍牌声")
 	check(keys(fake(), fake({"remaining": 35})) == ["tile_draw"], "摸牌声")
-	check(keys(fake(), fake({"melds": [[], [{"action": &"pon", "tiles": [1, 2, 3]}]]})) == ["meld"], "碰声")
-	check(keys(fake(), fake({"melds": [[], [{"action": &"kan", "tiles": [4, 5, 6, 7]}]]})) == ["kan"], "明杠声")
+	var chi_cues := Sfx.cues(fake(), fake({"melds": [[], [{"action": &"chi", "tiles": [1, 2, 3]}]]}))
+	check(chi_cues.size() == 1 and chi_cues[0].get("call") == "chi", "吃的事件带吃语音")
+	var pon_cues := Sfx.cues(fake(), fake({"melds": [[], [{"action": &"pon", "tiles": [1, 2, 3]}]]}))
+	check(pon_cues.size() == 1 and pon_cues[0].get("call") == "pon", "碰的事件带碰语音")
+	var kan_cues := Sfx.cues(fake(), fake({"melds": [[], [{"action": &"kan", "tiles": [4, 5, 6, 7]}]]}))
+	check(kan_cues.size() == 1 and kan_cues[0].get("call") == "kan", "杠的事件带杠语音")
 	var kakan_before := fake({"melds": [[], [{"action": &"pon", "tiles": [1, 2, 3]}]]})
 	var kakan_after := fake({"melds": [[], [{"action": &"kakan", "tiles": [1, 2, 3, 4]}]]})
 	check(keys(kakan_before, kakan_after) == ["kan"], "加杠升级为杠声")
@@ -154,6 +172,16 @@ func _test_table() -> void:
 	table.play_cues(fake(), fake({"remaining": 3}))
 	check(table.sfx.last_key == "tile_draw" and table.sfx.last_db > -7.0 and table.sfx.last_pitch > 1.0,
 		"最后四张摸牌声抬高")
+	table.sfx.last_call = ""
+	table.play_cues(fake(), fake({"melds": [[], [{"action": &"pon", "tiles": [1, 2, 3]}]]}))
+	check(table.sfx.last_call == "pon", "牌桌转发碰语音")
+	table.sfx.last_call = ""
+	table.play_cues(fake(), fake({"melds": [[], [{"action": &"kan", "tiles": [1, 2, 3, 4]}]]}))
+	check(table.sfx.last_call == "kan", "牌桌转发杠语音")
+	var voice_before: String = table.sfx.call_voice
+	table.cycle_call_voice()
+	check(table.sfx.call_voice != voice_before and table.notice_text.begins_with("吃碰杠语音"),
+		"V 键轮换语音包并提示")
 	silence(table.sfx)
 	table.queue_free()
 	await process_frame

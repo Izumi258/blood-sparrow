@@ -152,5 +152,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　BGM 接入。用户提供网易云 NCM 缓存 たつろー《雀鬼の巣窟》，本机用临时目录里的纯标准库脚本离线解密（AES-128-ECB 取 RC4 key，NCM 的 key box 异或解音频），得到 320 kbps、48 kHz、约 3.5 分钟的 MP3，放在 assets/audio/bgm/jakki_no_sukutsu.mp3，附 README.txt 说明来源与授权限制。audio/sfx.gd 新增 music_on()：用 FileAccess 读 mp3 字节构造 AudioStreamMP3（loop=true），单开一个走 Music 总线的播放器，-13 dB，整场连续不随小局重开；table.gd 的 _ready 同时启动环境音与 BGM，声音开关已覆盖 Music 总线。tests/audio.gd 增加 BGM 文件存在、循环、走 Music 总线、get_length 约 208 秒（确认 Godot 能解码）与牌桌自动播放检查，0 失败；二维/三维 table_test（headless 与真实窗口）0 失败。注意该曲目版权不属于本项目，仅供本地试玩，导出或发布前必须替换原创或授权音乐并删除该文件。
 
+2026-12-17　吃碰杠语音接入（Gr1t258/Mahjong）。用户指定用该仓库语音替换吃碰杠的合成牌声，并按配音者分组便于切换。已取用 hisa、kai、sakurai 三组各 chi/pon/kan 共 9 个 mp3，按人存放于 assets/audio/calls/<人>/<人>_<动作>.mp3，仓库内 rich/ron/tumo 暂未下载，后续按同命名补入即可。audio/sfx.gd 新增 CALL_PACKS/CALL_DEFAULT/CALL_DB、_build_calls()（运行时按人载入 mp3、构造 AudioStreamMP3）、play_call()（缺文件回落到合成牌声）、set_call_voice() 与 cycle_call_voice()；Sfx.cues 的副露事件新增 call 字段（chi/pon/kan，加杠/暗杠/明杠统一为 kan）。table.gd 的 play_cues 把 meld/kan 路由到 play_call，新增 `V` 键轮换语音包，底部提示条显示当前人选。tests/audio.gd 增加三组语音可解码、默认人、切换与拒绝无效包、吃碰杠事件 call 字段、牌桌转发碰/杠语音与 V 键提示检查，0 失败；二维/三维 table_test（headless 与真实窗口）0 失败。该仓库无 LICENSE/README，未声明授权，目前仅供本地试玩，发布前需取得许可或替换。
+
 可直接复制给新对话的任务
 请在 E:\AIgame 继续开发《死和》。先读 AGENTS.md、ANGENTS.md 和项目规划.txt，检查 Git 状态与最新交接记录。按当前里程碑完成下一个可验证切片。常规技术决策由你负责，用适合新手的中文说明如何运行和验收。修改前检验，完成后测试、更新交接记录并提交本地 Git。

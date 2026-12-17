@@ -70,8 +70,21 @@ func toggle_sound() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
-		toggle_sound()
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_M:
+			toggle_sound()
+		elif event.keycode == KEY_V:
+			cycle_call_voice()
+
+
+## 吃碰杠语音按配音者分组，运行中轮流切换，底部提示条显示当前人选。
+func cycle_call_voice() -> void:
+	if sfx == null:
+		return
+	var voice: String = sfx.cycle_call_voice()
+	notice_text = "吃碰杠语音：" + voice
+	notice_ms = Time.get_ticks_msec()
+	refresh()
 
 
 func skip_tutorial() -> void:
@@ -206,6 +219,9 @@ func play_cues(before: Dictionary, after: Dictionary) -> void:
 		return
 	for cue in Sfx.cues(before, after):
 		var key: String = cue.key
+		if key == "meld" or key == "kan":
+			sfx.play_call(String(cue.get("call", "kan" if key == "kan" else "pon")))
+			continue
 		var offset := 0.0
 		var pitch := 1.0
 		if key == "tile_draw" and int(after.get("remaining", 36)) <= 4:
