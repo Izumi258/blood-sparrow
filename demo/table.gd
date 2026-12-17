@@ -109,15 +109,17 @@ func draw_walls(v: Dictionary) -> void:
 			if stack == start/2:
 				pieces["draw_origin"] = desk.project(wall)
 	# 右起第三墩开始翻表指示。亮里指示时将该墩两层并排放下。
+	# 王牌七墩放在近端一侧（牌河与手牌之间），方便玩家读取指示牌。
 	var ura: Array = v.result.get("ura_indicators",[])
+	var dead_z := 0.172
 	for stack in 7:
 		var x := -0.094-stack*desk.PITCH
 		var index := stack-2
 		var reveal := index>=0 and index<ura.size()
 		var top_id: int = v.indicators[index] if index>=0 and index<v.indicators.size() else -1
 		var bottom_id: int = ura[index] if reveal else -1
-		var bottom := desk.flat(bottom_id,x,0.032 if reveal else 0.0)
-		var top := desk.flat(top_id,x,0.0,0.0,0.0 if reveal else 0.0165)
+		var bottom := desk.flat(bottom_id,x,dead_z+0.032 if reveal else dead_z)
+		var top := desk.flat(top_id,x,dead_z,0.0,0.0 if reveal else 0.0165)
 		for part in [top,bottom]:
 			part.set_meta("pile","dead")
 		if top_id>=0:
