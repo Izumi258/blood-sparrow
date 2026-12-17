@@ -336,6 +336,14 @@ func check_projection(seed_value: int) -> void:
 			check(not previous.intersects(child.get_rect()), "相邻道具点击范围不交叠")
 			previous = child.get_rect()
 	check(slots == 6, "六个道具槽")
+	# 对手和牌时展示列必须在远端，近端仍是我方摊开的手牌，两列不得重叠。
+	var win_ids := available.slice(40,54)
+	table.show_win({"winner":1,"hand":win_ids,"tile":win_ids[13],"yaku":{"断幺九":1},
+		"yakuman":false,"action":&"ron","han":2,"dora":0,"red":0,"ura":0,"ura_indicators":[]})
+	for id in win_ids:
+		check(table.pieces[id].position.y < 350, "对手和牌牌列在远端")
+	for id in g.view(0).hand:
+		check(table.pieces[id].position.y > 400, "我方摊牌仍在近端")
 	var children_before := table.layer.get_child_count()
 	check(table.play_hands({}, {}, {}, g.view(0)) == 0.0 and table.layer.get_child_count() == children_before, "三维版不再生成二维手部动画")
 	for seat in 2:

@@ -249,8 +249,11 @@ func show_win(r: Dictionary) -> void:
 	ids.erase(r.tile)
 	ids.sort()
 	ids.append(r.tile)
+	# 胜方牌列摆在本人一侧：近端平放，远端转 180° 面向玩家，避免与对方摊开的手牌重叠。
+	var side := 1.0 if r.winner == 0 else -1.0
 	for i in ids.size():
-		bind_piece(ids[i],desk.flat(ids[i],(i-(ids.size()-1)*0.5)*desk.PITCH,0.232))
+		var x := (i-(ids.size()-1)*0.5)*desk.PITCH*side
+		bind_piece(ids[i],desk.flat(ids[i],x,0.232*side,0.0 if r.winner == 0 else PI))
 	var names := []
 	for key in r.yaku:
 		names.append(str(key) if r.yakuman else "%s %d" % [key,r.yaku[key]])
