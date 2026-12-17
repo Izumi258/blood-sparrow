@@ -1,4 +1,4 @@
-extends Node3D
+﻿extends Node3D
 
 # 立直棒：65×7×3 毫米，象牙底、顶面一排 8 个红点，不到两克重。
 # 轻的东西在空中会被带着翻，落在呢面只弹起几毫米，滑一小段就停住。
@@ -6,23 +6,24 @@ extends Node3D
 const LENGTH := 0.065
 const WIDTH := 0.007
 const THICK := 0.003
-const IVORY := Color("e6dcc0")
-const INKS := {"red": Color("b4282c"), "green": Color("1f6b45"), "black": Color("23201c")}
-# 面值按实物照片：百点是两行黑点，千点一排红点，五千点两端绿点夹红点，万点是两行红点。
-# 点坐标为沿棒长的比例与沿棒宽的比例，长度单位米。
+const IVORY := Color("e7d8c6")
+const INKS := {"red": Color("c0273a"), "green": Color("1f6b45"), "black": Color("2a2724")}
+# 面值按实物照片：四根同长同截面，靠点数认面值——百点 8 个黑点，千点 1 个红点，
+# 五千点 5 个红点，万点 10 个红点并在两端各压一个黑点。
+# 点坐标为沿棒长、沿棒宽的比例；半径按面值给，万点最密所以最小。
 const KINDS := {
-	100: {"length": 0.045, "dots": [
-		[-0.30, -0.30, "black"], [-0.10, -0.30, "black"], [0.10, -0.30, "black"], [0.30, -0.30, "black"],
-		[-0.30, 0.30, "black"], [-0.10, 0.30, "black"], [0.10, 0.30, "black"], [0.30, 0.30, "black"]]},
-	1000: {"length": 0.065, "dots": [
-		[-0.41, 0.0, "red"], [-0.29, 0.0, "red"], [-0.17, 0.0, "red"], [-0.06, 0.0, "red"],
-		[0.06, 0.0, "red"], [0.17, 0.0, "red"], [0.29, 0.0, "red"], [0.41, 0.0, "red"]]},
-	5000: {"length": 0.082, "dots": [
-		[-0.41, 0.0, "green"], [0.41, 0.0, "green"], [-0.20, 0.0, "red"],
-		[0.0, 0.30, "red"], [0.0, -0.30, "red"], [0.20, 0.0, "red"]]},
-	10000: {"length": 0.095, "dots": [
-		[-0.30, -0.30, "red"], [-0.10, -0.30, "red"], [0.10, -0.30, "red"], [0.30, -0.30, "red"],
-		[-0.30, 0.30, "red"], [-0.10, 0.30, "red"], [0.10, 0.30, "red"], [0.30, 0.30, "red"]]},
+	100: {"length": 0.065, "radius": 0.0013, "dots": [
+		[-0.127, -0.286, "black"], [-0.127, 0.286, "black"], [-0.042, -0.286, "black"], [-0.042, 0.286, "black"],
+		[0.042, -0.286, "black"], [0.042, 0.286, "black"], [0.127, -0.286, "black"], [0.127, 0.286, "black"]]},
+	1000: {"length": 0.065, "radius": 0.0016, "dots": [[0.0, 0.0, "red"]]},
+	5000: {"length": 0.065, "radius": 0.0013, "dots": [
+		[-0.09, -0.286, "red"], [-0.09, 0.286, "red"], [0.0, 0.0, "red"],
+		[0.09, -0.286, "red"], [0.09, 0.286, "red"]]},
+	10000: {"length": 0.065, "radius": 0.0012, "dots": [
+		[-0.20, -0.286, "red"], [-0.20, 0.286, "red"], [-0.10, -0.286, "red"], [-0.10, 0.286, "red"],
+		[0.0, -0.286, "red"], [0.0, 0.286, "red"], [0.10, -0.286, "red"], [0.10, 0.286, "red"],
+		[0.20, -0.286, "red"], [0.20, 0.286, "red"],
+		[-0.30, 0.0, "black"], [0.30, 0.0, "black"]]},
 }
 const GRAVITY := 6.4
 const BOUNCE := 0.14
@@ -59,10 +60,10 @@ func _ready() -> void:
 	body.material_override = paper
 	add_child(body)
 	var print := CylinderMesh.new()
-	print.top_radius = 0.0011
-	print.bottom_radius = 0.0011
+	print.top_radius = spec.radius
+	print.bottom_radius = spec.radius
 	print.height = 0.0003
-	print.radial_segments = 12
+	print.radial_segments = 16
 	for dot in spec.dots:
 		var face := MeshInstance3D.new()
 		face.mesh = print
