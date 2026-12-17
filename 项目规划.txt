@@ -122,5 +122,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　点棒补齐四种面值（按照片分组）：万点 95 mm 两行红点、五千点 82 mm 两端绿点夹红点、千点 65 mm 一排红点（立直棒同款）、百点 45 mm 两行黑点，截面统一 7×3 mm，几何全部由 `demo/stick.gd` 的 `KINDS` 生成。牌局仍然只用千点做立直注，其余三种等结算接入点数后可直接取用。校样 art/previews/stick_kinds.png，tests/sticks.gd 仍 0 失败。
 
+2026-12-17　稳定试玩副本。E:\AIgame-stable 为 git worktree（detached fb4f818），不受主工作区并行编辑影响；引擎仍引用主工作区 .tools（未复制），副本内“开始试玩.cmd”以绝对路径启动并写独立日志 %TEMP%\sihe-stable.log，退出后停窗显示退出码。副本内二维/三维 table_test、hands、match_test（128 场 1001 局）、items_ui、report_ui、tutorial 及真实窗口透视测试全部通过。试玩记录与开发版共用 user://playtest.jsonl。后续交付试玩前先把该 worktree 更新到指定稳定提交并重跑核心测试；闪退调试记录 debug-round-end-crash.md 仍未关闭，玩家在副本中若再闪退，读 %TEMP%\sihe-stable.log 即可定位。
+
 可直接复制给新对话的任务
 请在 E:\AIgame 继续开发《死和》。先读 AGENTS.md、ANGENTS.md 和项目规划.txt，检查 Git 状态与最新交接记录。按当前里程碑完成下一个可验证切片。常规技术决策由你负责，用适合新手的中文说明如何运行和验收。修改前检验，完成后测试、更新交接记录并提交本地 Git。
