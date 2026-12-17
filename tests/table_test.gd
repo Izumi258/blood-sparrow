@@ -336,6 +336,8 @@ func check_projection(seed_value: int) -> void:
 			check(not previous.intersects(child.get_rect()), "相邻道具点击范围不交叠")
 			previous = child.get_rect()
 	check(slots == 6, "六个道具槽")
+	var children_before := table.layer.get_child_count()
+	check(table.play_hands({}, {}, {}, g.view(0)) == 0.0 and table.layer.get_child_count() == children_before, "三维版不再生成二维手部动画")
 	for seat in 2:
 		for id in g.rivers[seat]:
 			var node: Button = table.pieces[id]

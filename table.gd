@@ -107,6 +107,11 @@ func confirm_restart() -> void:
 	dialog.popup_centered()
 
 
+# 二维手部动画只属于二维牌桌；三维版覆盖为直接到位，由三维实体与正式手模承担表现。
+func play_hands(old: Dictionary, now: Dictionary, a: Dictionary, b: Dictionary, tap := -1) -> float:
+	return Hands.play(layer, old, now, a, b, tap)
+
+
 func open_round() -> void:
 	choosing = false
 	declaration = -1
@@ -126,7 +131,7 @@ func open_round() -> void:
 		guard += 1
 	game.act(0, &"sort")
 	refresh()
-	Hands.play(layer, {}, pieces, {}, game.view(0))
+	play_hands({}, pieces, {}, game.view(0))
 
 
 # id 可能是牌编号（int）或道具键（StringName），不要写成 `id := -1`（会被推断成 int，道具点击会失败）。
@@ -145,7 +150,7 @@ func submit(action: StringName, id = -1) -> void:
 	refresh()
 	var current := game
 	var own := current.view(0)
-	var delay := Hands.play(layer, old, pieces, before, own, id if action == &"toggle" else -1)
+	var delay := play_hands(old, pieces, before, own, id if action == &"toggle" else -1)
 	var turns := 0
 	while own.actor == 1 and own.phase != Round.Phase.END and turns < 64:
 		turns += 1
@@ -162,7 +167,7 @@ func submit(action: StringName, id = -1) -> void:
 			notice_ms = Time.get_ticks_msec()
 		refresh()
 		own = after_ai
-		delay = Hands.play(layer, old, pieces, before, own)
+		delay = play_hands(old, pieces, before, own)
 
 
 func style(color: Color, radius := 6, depth := 0) -> StyleBoxFlat:

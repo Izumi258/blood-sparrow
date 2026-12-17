@@ -18,6 +18,11 @@ func ui_root() -> Node:
 	return ui
 
 
+# 三维试玩不再绘制二维牌面与手套动画，实体牌直接到位；正式手部动作由三维手模接替。
+func play_hands(_old: Dictionary, _now: Dictionary, _a: Dictionary, _b: Dictionary, _tap := -1) -> float:
+	return 0.0
+
+
 func _ready() -> void:
 	var background := CanvasLayer.new()
 	background.layer = -2
