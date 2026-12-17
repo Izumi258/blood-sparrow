@@ -221,7 +221,8 @@ func check_match_end() -> void:
 
 
 func run() -> void:
-	table = load("res://table.tscn").instantiate()
+	var scene := "res://demo/table.tscn" if "--perspective" in OS.get_cmdline_user_args() else "res://table.tscn"
+	table = load(scene).instantiate()
 	# 必须在入树前替换：否则 _ready 会先创建默认 Playtest 并开始写真实 user://playtest.jsonl。
 	table.playtest = Playtest.new("")
 	root.add_child(table)
@@ -243,6 +244,13 @@ func run() -> void:
 	check(not table.layer.has_node("Guide"), "关闭提示")
 	find_button("提示关").pressed.emit()
 	check(table.game.view(0) == selected, "切换提示不改牌局")
+	if "--perspective" in OS.get_cmdline_user_args():
+		var desk = table.get_node("Desk")
+		check(desk.camera.current and desk.bindings.size() == 17 + 13 + selected.other_count, "三维手牌、预览与对手牌背")
+		for id in selected.hand:
+			var node = table.pieces[id]
+			var projected: Vector2 = desk.camera.unproject_position(desk.bindings[node].global_position)
+			check(projected.distance_to(node.get_rect().get_center()) < 1, "手牌与点击位置一致")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://selection.png")
@@ -274,5 +282,32 @@ func run() -> void:
 	await finish_round(seeds[0])
 	await finish_round(seeds[1])
 	Engine.time_scale = 1.0
+	if "--perspective" in OS.get_cmdline_user_args():
+		await check_projection(seeds[0])
 	print("Table test failures: ", failures)
 	quit(int(failures > 0))
+
+
+func check_projection(seed_value: int) -> void:
+	table.start(seed_value)
+	select_four()
+	find_button("确认封存").pressed.emit()
+	var g := table.game
+	var view := g.view(0)
+	var available := range(108).filter(func(id): return id not in view.hand + view.sealed + view.indicators)
+	g.rivers = [available.slice(0,20), available.slice(20,40)]
+	g.sideways = [[available[19]], [available[24]]]
+	g.last_discard = available[19]
+	table.refresh()
+	var desk = table.get_node("Desk")
+	for seat in 2:
+		for id in g.rivers[seat]:
+			var node: Button = table.pieces[id]
+			var body: Node3D = desk.bindings[node]
+			var center := node.get_global_transform() * (node.size * 0.5)
+			check(desk.camera.unproject_position(body.global_position).distance_to(center) < 1, "牌河字面与牌体对齐")
+			check(body.global_position.y > 0 and body.visible, "长牌河牌体在桌面上")
+			check((absf(body.basis.x.z) > 0.99) == (id in g.sideways[seat]), "立直牌体横置")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("user://perspective.png")

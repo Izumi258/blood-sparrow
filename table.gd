@@ -265,7 +265,7 @@ func river(cards: Array, x: int, title: String, latest: int, sideways := []) -> 
 		if cx > x and cx + step > x + RIVER_LINE:
 			cx = x
 			cy += RIVER_ROW
-		if id == latest:
+		if id == latest and use_river_frame():
 			if rotated:
 				panel(Rect2(cx - 2, cy + 7, RIVER_SIDE_W + 4, RIVER_W + 6), Color("ef8a46"))
 			else:
@@ -275,6 +275,10 @@ func river(cards: Array, x: int, title: String, latest: int, sideways := []) -> 
 		else:
 			tile(id, cx, cy, true, Callable(), false, false, Vector2(RIVER_W, RIVER_H))
 		cx += step
+
+
+func use_river_frame() -> bool:
+	return true
 
 
 func faces(ids: Array) -> String:
@@ -430,6 +434,11 @@ func show_settlement(v: Dictionary) -> void:
 			Rect2(972, 624, 226, 60), func(): start(randi()), GOLD, INK, 20)
 
 
+func draw_surface() -> void:
+	panel(Rect2(24, 78, 1232, 528), Color("102f2e"), 20)
+	panel(Rect2(32, 86, 1216, 512), Color("163c38"), 16)
+
+
 func refresh() -> void:
 	pieces = {}
 	if layer:
@@ -439,8 +448,7 @@ func refresh() -> void:
 	layer.size = Vector2(1280, 720)
 	add_child(layer)
 	var v := game.view(0)
-	panel(Rect2(24, 78, 1232, 528), Color("102f2e"), 20)
-	panel(Rect2(32, 86, 1216, 512), Color("163c38"), 16)
+	draw_surface()
 	label("死  和", 34, 12, 116, 33, GOLD)
 	label("东场  /  第 %d 局" % duel.number, 148, 23, 165, 17, MUTED)
 	button("役种表", Rect2(336, 16, 106, 46), rules_dialog, JADE, GOLD)

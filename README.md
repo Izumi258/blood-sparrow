@@ -4,6 +4,8 @@ Windows 中文原型，使用 Godot 4.5.1 stable 标准版和 GDScript。与 AI 
 
 ## 开始
 
+体验 M4 牌桌原型可双击 `3D牌桌试玩.cmd`，或在 Godot 中打开 `demo/table.tscn` 按 F6。鼠标操作和试玩记录与二维版共用。当前是固定视角的三维桌面和牌体，文字、手部动作、道具和血罐仍用二维层。
+
 本机双击 `启动死和.cmd`。首次在其他电脑上运行时，用 Godot 4.5.1 打开 `project.godot`，按 F5。便携引擎不入库。
 
 1. 点下方手牌，上移并标有“封”的牌将被移除。再点一次取消。中间一排预览保留的牌。
@@ -82,6 +84,7 @@ $godot = '.\.tools\Godot_v4.5.1-stable_win64_console.exe'
 & $godot --headless --path . --script res://tests/items_match.gd
 & $godot --headless --path . --script res://tests/playtest.gd
 & $godot --headless --path . --script res://tests/table_test.gd
+& $godot --headless --path . --script res://tests/table_test.gd -- --perspective
 & $godot --headless --path . --script res://tests/river_ui.gd
 & $godot --headless --path . --script res://tests/hands.gd
 & $godot --headless --path . --script res://tests/tutorial.gd
