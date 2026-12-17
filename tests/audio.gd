@@ -64,7 +64,7 @@ func _test_synth() -> void:
 			check(stream.mix_rate in [Synth.RATE, Synth.AMBIENT_RATE], "%s 采样率" % key)
 	check(lib["ambient"].loop_mode == AudioStreamWAV.LOOP_FORWARD, "环境音循环")
 	check(lib["ambient"].get_length() > 7.0, "环境音约 8 秒")
-	check(lib["tile_draw"].get_length() > lib["tile_discard"].get_length(), "摸牌余韵长于打牌")
+	check(lib["tile_discard"].get_length() > lib["tile_draw"].get_length(), "打牌尾音长于摸牌")
 	check(lib["tile_draw"].data != lib["tile_discard"].data, "摸牌与打牌音色不同")
 	# 固定种子：两次合成结果逐字节一致，便于回归。
 	var again: Dictionary = Synth.library()
