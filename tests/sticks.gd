@@ -48,7 +48,7 @@ func run() -> void:
 	var first: Vector3 = desk.sticks[0].position
 	var second: Vector3 = desk.sticks[1].position
 	check(absf(first.y - 0.0005 - Stick.THICK * 0.5) < 1e-6, "贴盘高度 %.4f" % first.y)
-	check(absf(first.z - second.z) > 0.014 and absf(first.z) < 0.04, "槽距与居中")
+	check(absf(first.z - second.z) > 0.009 and absf(first.z) < 0.04, "槽距与居中")
 	check(absf(first.x - second.x) < 1e-6, "沿 X 平放")
 	desk.sync_pool(1)
 	check(desk.sticks.size() == 1, "立直注减少时收回")

@@ -1,11 +1,11 @@
 extends Node3D
 
-# 立直棒：72×12×5.5 毫米，象牙底、顶面一排 8 个红点，约两克重。
+# 立直棒：65×7×3 毫米，象牙底、顶面一排 8 个红点，不到两克重。
 # 轻的东西在空中会被带着翻，落在呢面只弹起几毫米，滑一小段就停住。
 # 物理量按“羽毛感”取值：重力与摩擦被放大、弹性被压小，读起来比牌轻得多。
-const LENGTH := 0.072
-const WIDTH := 0.012
-const THICK := 0.0055
+const LENGTH := 0.065
+const WIDTH := 0.007
+const THICK := 0.003
 const DOTS := 8
 const IVORY := Color("e6dcc0")
 const INK := Color("b4282c")
@@ -44,8 +44,8 @@ func _ready() -> void:
 	ink.albedo_color = INK
 	ink.roughness = 0.55
 	var print := CylinderMesh.new()
-	print.top_radius = 0.0013
-	print.bottom_radius = 0.0013
+	print.top_radius = 0.0011
+	print.bottom_radius = 0.0011
 	print.height = 0.0003
 	print.radial_segments = 12
 	for i in DOTS:
