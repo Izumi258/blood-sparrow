@@ -227,6 +227,8 @@ func run() -> void:
 	table = load(scene).instantiate()
 	# 必须在入树前替换：否则 _ready 会先创建默认 Playtest 并开始写真实 user://playtest.jsonl。
 	table.playtest = Playtest.new("")
+	# 同样在入树前清空设置路径，避免读到本机 settings.json 里关掉的提示开关导致界面断言失败。
+	table.settings_path = ""
 	root.add_child(table)
 	await check_choices()
 	await check_immediate_riichi()

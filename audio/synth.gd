@@ -104,16 +104,52 @@ static func load_wav(path: String) -> AudioStreamWAV:
 	return stream
 
 
+## 玉石轻碰：高频泛音为主，没有低频撞击，残余衰减慢，听起来像两块玉轻轻擦碰。
+static func _jade_ping(seconds: float, base: float, decay: float, seed: int, noise := 0.14) -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	var buffer := _buffer(seconds)
+	for i in buffer.size():
+		var t := i / float(RATE)
+		var attack := clampf(t / 0.0015, 0.0, 1.0)
+		var value := rng.randf_range(-1.0, 1.0) * exp(-t * 1500.0) * noise
+		value += sin(TAU * base * t) * exp(-decay * t)
+		value += 0.42 * sin(TAU * base * 1.42 * t) * exp(-decay * 1.35 * t)
+		value += 0.2 * sin(TAU * base * 2.05 * t) * exp(-decay * 1.9 * t)
+		buffer[i] = value * attack
+	return buffer
+
+
+## 摸牌：玉石之间的轻微碰撞。两声很轻的高频碰触，尾部留一点余韵，没有桌面低频。
 static func _draw_sound() -> PackedFloat32Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 21
-	var buffer := _buffer(0.24)
-	var slide := _buffer(0.09)
+	var buffer := _buffer(0.42)
+	_add(buffer, 0, _jade_ping(0.4, 2460.0, 58.0, 21, 0.12))
+	_add(buffer, int(0.024 * RATE), _jade_ping(0.28, 3010.0, 82.0, 22, 0.1), 0.32)
+	# 极轻的摩擦，避免只剩铃声、没有实体感。
+	var slide := _buffer(0.05)
 	for i in slide.size():
 		var t := i / float(RATE)
-		slide[i] = rng.randf_range(-1.0, 1.0) * sin(PI * t / 0.09) * 0.12
+		slide[i] = rng.randf_range(-1.0, 1.0) * sin(PI * t / 0.05) * 0.035
 	_add(buffer, 0, slide)
-	_add(buffer, int(0.07 * RATE), _tap(0.17, 1210.0, 96.0, 0.5, 0.25, 22), 0.65)
+	return buffer
+
+
+## 打牌：玉石砸在铺桌布的桌面上。短促清脆的撞击加上被桌布闷住的中低频，衰减比摸牌快。
+static func _discard_sound() -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 23
+	var buffer := _buffer(0.28)
+	for i in buffer.size():
+		var t := i / float(RATE)
+		var click := rng.randf_range(-1.0, 1.0) * exp(-t * 1100.0) * 0.75
+		var ring := sin(TAU * 1720.0 * t) * exp(-120.0 * t)
+		ring += 0.5 * sin(TAU * 2970.0 * t) * exp(-170.0 * t)
+		ring += 0.22 * sin(TAU * 4360.0 * t) * exp(-240.0 * t)
+		var cloth := sin(TAU * 168.0 * t) * exp(-55.0 * t) * 0.28
+		cloth += sin(TAU * 430.0 * t) * exp(-95.0 * t) * 0.14
+		buffer[i] = click + ring + cloth
 	return buffer
 
 
@@ -235,8 +271,8 @@ static func _ambient() -> AudioStreamWAV:
 ## 牌桌核心音效表。键名与 sfx.gd 的分贝设置一一对应。
 static func library() -> Dictionary:
 	return {
-		"tile_select": wav(_tap(0.1, 1320.0, 150.0, 0.35, 0.15, 11)),
-		"tile_discard": wav(_tap(0.22, 1160.0, 88.0, 0.9, 0.45, 12)),
+		"tile_select": wav(_jade_ping(0.14, 2900.0, 210.0, 11, 0.1)),
+		"tile_discard": wav(_discard_sound()),
 		"tile_draw": wav(_draw_sound()),
 		"meld": wav(_meld()),
 		"kan": wav(_kan()),

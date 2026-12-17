@@ -34,7 +34,7 @@ const CC0 := {
 const MIX := {
 	"tile_select": [-12.0, 0.03],
 	"tile_discard": [-4.0, 0.05],
-	"tile_draw": [-7.0, 0.05],
+	"tile_draw": [-9.0, 0.05],
 	"meld": [-5.0, 0.04],
 	"kan": [-4.0, 0.04],
 	"riichi": [-4.0, 0.02],
