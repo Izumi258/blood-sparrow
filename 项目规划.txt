@@ -196,6 +196,8 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　桌布/木框/血罐 PS1 化 + 血罐改抽血入罐（按用户要求）。桌布着色器重写为 96 格像素粗织纹、10 级色阶；新增 demo/ps1_wood.gdshader（48 格像素木纹、10 级棕色），桌体与四边木框改用该材质。demo/reservoir.gd 玻璃罐与液体改六棱柱、unshaded 平涂，LED 改 32 号字 + 最近邻。机制不改数值：sync(life) 内部显示 12-life（已抽走的血量），受伤时液面上升、满罐即死，LED 同步抽走量；二维 blood_jar.gd 仍显示剩余血量。tests/table_test.gd 的血罐断言改为校验抽走量。点棒测试 0 失败；ps1_table.png、ps1_jar.png 已出。
 
+2026-12-17　按用户要求撤回桌布与桌框的 PS1 风格化。felt.gdshader 恢复为 512 格像素的柔和织纹（保留原有池心光晕），demo/desk.gd 的桌体与四边木框恢复纯色 box()、不再挂木纹材质，删除 demo/ps1_wood.gdshader。血罐保持六棱柱 + 抽血入罐（12-life）不变。校样 ps1_table.png 作废，改为 blood_jar_table.png（正常桌布 + PS1 血罐）；ps1_jar.png 保留。二维/三维 table_test、sticks 复跑 0 失败。
+
 2026-12-17　牌山统一为整圈并修浮牌（按玩家截图反馈）。浮牌根因：未轮到的手牌停在牌首上方 2 cm 等待起飞；改为拿起前藏在牌首对应墩内（ceremony.stack_top(index,layer)，与墙顶牌重合），轮到该批才飞出翻正，take 按张先顶后底消耗。整圈常态化：对局 draw_walls 重写为与仪式共用 desk.ring_stack 序列，**42 墩 84 张**（34 手牌+36 常规墙+14 王牌，不使用牌不摆；此前误用 108 张被 check_walls 契约纠正：live==remaining、dead 恒 14、exposed==kans+1）。四边分配右 11/远 11/左 10/近 10，牌首在右墙近端，王牌在近边、指示牌朝玩家 yaw=0、亮里指示时该墩两层向桌心并排 0.032。消耗模型：常规墙从牌首逐张（used=36-remaining），单张剩余墩只画底层；draw_origin=17+used/2（used<36），replacement_origin 在王牌区 kans/2 墩。仪式结束不再切回两侧旧墙。另修并行工作新增血罐测试的类型错误（var drawn: int）。二维/三维 table_test（headless+窗口）0 失败，校样确认无浮牌、乱序可见、整理后仍整圈。稳定副本同步到本提交。
 
 可直接复制给新对话的任务

@@ -82,11 +82,7 @@ func _ready() -> void:
 	light.shadow_enabled = true
 	light.directional_shadow_max_distance = 2
 	add_child(light)
-	# 桌体与边框都换成 PS1 的低像素木纹，和场风盘同一套颗粒。
-	var wood := ShaderMaterial.new()
-	wood.shader = preload("res://demo/ps1_wood.gdshader")
-	var body := box(self, Vector3(0,-0.026,0), Vector3(TABLE,0.046,TABLE), Color("321e19"))
-	body.material_override = wood
+	box(self, Vector3(0,-0.026,0), Vector3(TABLE,0.046,TABLE), Color("321e19"))
 	var felt := box(self, Vector3(0,-0.0015,0), Vector3(MAT,0.003,MAT), Color("14443f"))
 	var cloth := ShaderMaterial.new()
 	cloth.shader = preload("res://demo/felt.gdshader")
@@ -96,8 +92,7 @@ func _ready() -> void:
 		var edge := Node3D.new()
 		add_child(edge)
 		edge.rotation.y = PI*i/2
-		var rim := box(edge, Vector3(0,0.0045,(TABLE+MAT)/4), Vector3(TABLE if i%2==0 else MAT,0.015,trim), Color("392a22"))
-		rim.material_override = wood
+		box(edge, Vector3(0,0.0045,(TABLE+MAT)/4), Vector3(TABLE if i%2==0 else MAT,0.015,trim), Color("392a22"))
 		box(edge, Vector3(0,0.012,MAT/2+0.004), Vector3(MAT,0.001,0.0015), BRASS)
 		box(edge, Vector3(0,0,0.210), Vector3(0.415,0.0004,0.001), Color("100d09"))
 	compass.position.y = PLATE_Y
