@@ -154,7 +154,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　吃碰杠语音接入（Gr1t258/Mahjong）。用户指定用该仓库语音替换吃碰杠的合成牌声，并按配音者分组便于切换。已取用 hisa、kai、sakurai 三组各 chi/pon/kan 共 9 个 mp3，按人存放于 assets/audio/calls/<人>/<人>_<动作>.mp3，仓库内 rich/ron/tumo 暂未下载，后续按同命名补入即可。audio/sfx.gd 新增 CALL_PACKS/CALL_DEFAULT/CALL_DB、_build_calls()（运行时按人载入 mp3、构造 AudioStreamMP3）、play_call()（缺文件回落到合成牌声）、set_call_voice() 与 cycle_call_voice()；Sfx.cues 的副露事件新增 call 字段（chi/pon/kan，加杠/暗杠/明杠统一为 kan）。table.gd 的 play_cues 把 meld/kan 路由到 play_call，新增 `V` 键轮换语音包，底部提示条显示当前人选。tests/audio.gd 增加三组语音可解码、默认人、切换与拒绝无效包、吃碰杠事件 call 字段、牌桌转发碰/杠语音与 V 键提示检查，0 失败；二维/三维 table_test（headless 与真实窗口）0 失败。该仓库无 LICENSE/README，未声明授权，目前仅供本地试玩，发布前需取得许可或替换。
 
-2026-12-17　删除选牌保留预览牌排（按玩家要求）。三维 demo/table.gd 选牌时不再平铺保留牌（原 z=0.143 预览列移除），只显示“已选 n/4”；二维 table.gd 同步删除“保留预览”标签与平铺循环，保留右侧已选计数。tests/table_test.gd 的实体数量断言改为 17+对手牌背。二维/三维 table_test、tutorial 通过。稳定副本同步到本提交。
+2026-12-17　删除选牌保留预览牌排（按玩家要求）。三维 demo/table.gd 选牌时不再平铺保留牌（原 z=0.143 预览列移除），只显示“已选 n/4”；二维 table.gd 同步删除“保留预览”标签与平铺循环，保留右侧已选计数。tests/table_test.gd 的实体数量断言改为 17+对手牌背。二维/三维 table_test、tutorial 通过。稳定副本同步到本提交。注意：a566b10 同时带入了并行工作已暂存的角色语音（hisa/kai/sakurai 各 rich/ron/tumo 共 9 个 mp3）、audio/sfx.gd、tests/audio.gd、README 与 table.gd 的音效改动；tests/audio.gd 已复验 0 失败。后续提交前先查暂存区，避免再次带入他人半成品。
 
 2026-12-17　配音补齐。上一条只接入吃碰杠，本次把同仓库 hisa、kai、sakurai 三人的 rich（立直）、ron（荣和/抢杠）、tumo（自摸）共 9 个文件一并下载，按原目录结构放入 assets/audio/calls/<人>/，每人六个动作齐全。audio/sfx.gd 的 CALL_ACTIONS 扩为六项，新增 CALL_FALLBACK 映射：吃/碰回落合成牌声、杠回落合成杠声、荣和/自摸回落和牌钟声、立直只保留点棒声不回落到合成音；Sfx.cues 的 riichi 事件带 call=rich，win 事件按 result.action 带 call=tumo/ron（抢杠按 ron）。table.gd 的 play_cues 对 riichi 同时播点棒声与立直语音，对 win 路由到语音；V 键仍轮换整包（六项一起换）。tests/audio.gd 扩展为检查每人六项可解码、立直/自摸/荣和/抢杠事件与落表、缺失语音回落和切换，0 失败；二维/三维 table_test（headless 与真实窗口）0 失败。授权状态不变：仓库未声明许可，仍仅供本地试玩。
 
