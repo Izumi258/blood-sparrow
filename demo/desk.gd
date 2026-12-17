@@ -1,13 +1,18 @@
 extends Node3D
 
 const Tile = preload("res://assets/models/mahjong/tile28.gd")
+const Stick = preload("res://demo/stick.gd")
 const PITCH := 0.0215
 const HALF := 0.00825
 const TABLE := 0.830
 const MAT := 0.650
+const STICK_PITCH := 0.015
+const POOL_Y := 0.0005
 var compass := preload("res://demo/compass.gd").new()
 var jars := []
 var sockets := []
+var pool := Node3D.new()
+var sticks := []
 const IVORY := Color("d8cba8")
 const BRASS := Color("bc8950")
 var camera := Camera3D.new()
@@ -98,7 +103,34 @@ func _ready() -> void:
 		var pos := Vector3(0.364,0.013,-0.039+i*0.036)
 		box(self,pos,Vector3(0.075,0.003,0.030),Color("16100e"))
 		sockets.append(pos+Vector3.UP*0.002)
+	add_child(pool)
 	add_child(tiles)
+
+
+# 立直注沿场风盘平放：第一根压住盘心，之后左右交替向外排，六根后小幅错位叠第二层。
+func stick_slot(index: int) -> Vector3:
+	var row: int = index / 6
+	var column: int = index % 6
+	var side := -1.0 if column % 2 == 0 else 1.0
+	return Vector3(0, POOL_Y + Stick.THICK * 0.5 + row * (Stick.THICK + 0.0008), side * ceil(column / 2.0) * STICK_PITCH)
+
+
+# declared 为刚宣告立直的座位：只有它那根播放下落，其余直接摆好；count 变小则收回。
+func sync_pool(count: int, declared := -1) -> void:
+	while sticks.size() > count:
+		var gone: Node3D = sticks.pop_back()
+		pool.remove_child(gone)
+		gone.queue_free()
+	while sticks.size() < count:
+		var index := sticks.size()
+		var stick = Stick.new()
+		stick.name = "stick%d" % index
+		pool.add_child(stick)
+		if index == count - 1 and declared >= 0:
+			stick.launch(stick_slot(index), index, declared)
+		else:
+			stick.rest_at(stick_slot(index), 0.0 if index < 6 else 0.10)
+		sticks.append(stick)
 
 
 func clear_tiles() -> void:

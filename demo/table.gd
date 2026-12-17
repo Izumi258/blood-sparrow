@@ -2,6 +2,7 @@ extends "res://table.gd"
 
 var desk := preload("res://demo/desk.gd").new()
 var latest := -1
+var seen_riichi := [false, false]
 # 画布背景模式下根画布会被画在三维之后，界面必须放进独立画布层才能压在牌桌上方。
 var ui := CanvasLayer.new()
 
@@ -67,12 +68,15 @@ func draw_board(v: Dictionary) -> void:
 	for seat in 2:
 		draw_row(v.rivers[seat], v.sideways[seat], seat)
 		draw_groups(v.melds[seat], seat)
-		if v.riichi[seat]:
-			var point := Vector3(0.113,0.002,0.04 if seat==0 else -0.04)
-			var stick := desk.box(desk.tiles, point, Vector3(0.068,0.004,0.007), TEXT)
-			var dot := desk.box(desk.tiles, point+Vector3.UP*0.002,Vector3(0.004,0.001,0.004),RED)
-			dot.reparent(stick)
-			bind_piece("stick%d" % seat, stick)
+	# 立直注落在场风盘上：近座由手套轻推、对座从对岸抛来，落定后平躺在盘心。
+	var declared := -1
+	for seat in 2:
+		if v.riichi[seat] and not seen_riichi[seat]:
+			declared = seat
+		seen_riichi[seat] = v.riichi[seat]
+	desk.sync_pool(maxi(v.pool, int(v.riichi[0]) + int(v.riichi[1])), declared)
+	if declared >= 0 and not desk.sticks.is_empty():
+		bind_piece("stick%d" % declared, desk.sticks.back())
 	draw_walls(v)
 	if v.can_select:
 		label("保留预览   /   %d 张       已选 %d / 4" % [17-v.marked.size(), v.marked.size()], 310,446,660,17,GOLD)
