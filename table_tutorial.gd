@@ -45,7 +45,7 @@ func setup(text: String, on_skip: Callable) -> void:
 	size = Vector2(1150, 24)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color("0b2322")
+	box.bg_color = Color(0.043,0.137,0.133,0.78)
 	box.set_corner_radius_all(5)
 	box.border_width_left = 1
 	box.border_width_top = 1

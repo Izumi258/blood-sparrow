@@ -40,8 +40,11 @@ func setup(v: Dictionary, buttons: Dictionary, declaration: int) -> void:
 	size = Vector2(1064, 26)
 	var left := Guide.unseen(v)
 	if v.can_select:
-		position = Vector2(300, 347)
+		# 选牌教学提示缩小并移到引导条上方，不压牌桌中央。
+		position = Vector2(300, 552)
 		size.x = 840
+		add_theme_font_size_override("font_size", 13)
+		add_theme_color_override("font_color", Color("9fbeb5"))
 		if not v.can_confirm:
 			display("选满 4 张后可比较向听数和有效牌。向听数越小，离听牌越近。")
 			return

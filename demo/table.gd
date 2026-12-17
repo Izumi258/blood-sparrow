@@ -122,16 +122,18 @@ func draw_board(v: Dictionary) -> void:
 	latest = v.last_discard
 	desk.compass.show_remaining(v.remaining)
 	desk.compass.set_dealer(v.dealer)
-	panel(Rect2(0,624,1280,96), Color("121311"), 0)
-	label("死  和", 16, 9, 116, 29, GOLD)
-	label("东场   第 %d 局   ·   立直注 %d" % [duel.number, v.pool], 140, 16, 210, 16, TEXT)
-	button("役种表", Rect2(30,62,88,34), rules_dialog, WOOD, GOLD, 15)
-	button("试玩记录", Rect2(128,62,100,34), report_dialog, WOOD, TEXT, 15)
-	button("设置", Rect2(238,62,90,34), settings_dialog, WOOD, TEXT, 15)
+	# 沉浸感：顶栏收拢为一条半透明细栏，底部操作条半透明，信息不压牌桌。
+	panel(Rect2(0,0,1280,46), Color(0.05,0.06,0.05,0.66), 0)
+	panel(Rect2(0,624,1280,96), Color(0.07,0.075,0.066,0.88), 0)
+	label("死  和", 12, 8, 86, 18, GOLD)
+	label("东场   第 %d 局   ·   立直注 %d" % [duel.number, v.pool], 96, 12, 220, 13, TEXT)
+	button("役种表", Rect2(330,8,74,30), rules_dialog, WOOD, GOLD, 12)
+	button("试玩记录", Rect2(412,8,86,30), report_dialog, WOOD, TEXT, 12)
+	button("设置", Rect2(506,8,74,30), settings_dialog, WOOD, TEXT, 12)
 	if v.phase != Round.Phase.END:
-		button(voice_label(), Rect2(336,62,120,34), cycle_call_voice, WOOD, TEXT, 15)
-		button("同局重试", Rect2(1002,17,112,35), retry, WOOD, TEXT, 15)
-		button("重新开场", Rect2(1126,17,120,35), confirm_restart, WOOD, GOLD, 15)
+		button(voice_label(), Rect2(588,8,104,30), cycle_call_voice, WOOD, TEXT, 12)
+		button("同局重试", Rect2(1000,8,100,30), retry, WOOD, TEXT, 13)
+		button("重新开场", Rect2(1112,8,110,30), confirm_restart, WOOD, GOLD, 13)
 	for seat in 2:
 		var state := "宣告中" if v.declaring == seat else ("立直" if v.riichi[seat] else "")
 		if v.double_riichi[seat]:
@@ -139,7 +141,7 @@ func draw_board(v: Dictionary) -> void:
 		var title := ("我方" if seat == 0 else "对手") + (" · 东 " if v.dealer == seat else " · 南 ") + state
 		var jar = desk.jars[seat]
 		jar.sync(v.life[seat], v.can_select)
-		label(title, 5 if seat == 0 else 1090, 223 if seat == 0 else 108, 165, 16, GOLD)
+		label(title, 5 if seat == 0 else 1090, 223 if seat == 0 else 108, 130, 13, GOLD)
 	label("封存 %d" % v.other_sealed, 966, 105, 100, 14, MUTED)
 	var known: Array = v.glimpse.get("hand", []) if v.glimpse.get("seat") == 1 else []
 	if v.result.is_empty() or v.result.winner == 0:
@@ -150,7 +152,7 @@ func draw_board(v: Dictionary) -> void:
 	for i in v.sealed.size():
 		var id: int = v.sealed[i]
 		bind_piece(id, desk.flat(id, -0.305, 0.025+i*0.031))
-	label("我的封存", 116,344,134,15,GOLD)
+	label("我的封存", 60,330,120,12,MUTED)
 	for seat in 2:
 		draw_row(v.rivers[seat], v.sideways[seat], seat)
 		draw_groups(v.melds[seat], seat)
@@ -167,8 +169,8 @@ func draw_board(v: Dictionary) -> void:
 	if not ceremony_active:
 		draw_walls(v)
 	if v.can_select:
-		# 不再单独摆保留预览牌排，只提示已选数量；保留牌直接从手牌选中状态辨认。
-		label("已选 %d / 4" % v.marked.size(), 310,446,660,17,GOLD)
+		# 已选数量放在底部操作条内、确认按钮左侧，不占用牌桌中央。
+		label("已选 %d / 4" % v.marked.size(), 740,634,200,15,GOLD)
 
 
 const WOOD := Color("392a22")
