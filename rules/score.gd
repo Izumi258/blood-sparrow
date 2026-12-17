@@ -5,11 +5,15 @@ const MAX_LIFE = 12
 
 
 # life 已扣除通过的立直注。返回本局结算快照，不修改输入。
-static func settle(life: Array, pool: int, dealer: int, result: Dictionary, tenpai: Array) -> Dictionary:
+# guard 为护身符抵消的伤害（0 或 2）；result.damage 保持原始伤害，damage 为抵消后的有效伤害。
+static func settle(life: Array, pool: int, dealer: int, result: Dictionary, tenpai: Array, guard := 0) -> Dictionary:
 	var after := life.duplicate()
 	var paid := 0
 	var recovered := 0
 	var next_dealer := dealer
+	var raw_damage := 0
+	var damage := 0
+	var used := 0
 	if result.is_empty():
 		var penalty := 1 if tenpai[0] == tenpai[1] else 2
 		for seat in 2:
@@ -20,7 +24,10 @@ static func settle(life: Array, pool: int, dealer: int, result: Dictionary, tenp
 	else:
 		var winner: int = result.winner
 		next_dealer = winner
-		after[1 - winner] = maxi(0, life[1 - winner] - result.damage)
+		raw_damage = result.damage
+		used = maxi(0, guard)
+		damage = maxi(0, raw_damage - used)
+		after[1 - winner] = maxi(0, life[1 - winner] - damage)
 		paid = pool
 		recovered = mini(pool, MAX_LIFE - life[winner])
 		after[winner] += recovered
@@ -32,7 +39,8 @@ static func settle(life: Array, pool: int, dealer: int, result: Dictionary, tenp
 	elif after[1] == 0:
 		outcome = &"win"
 	return {"before": life.duplicate(), "after": after, "pool": pool - paid,
-		"paid": paid, "recovered": recovered, "next_dealer": next_dealer, "outcome": outcome}
+		"paid": paid, "recovered": recovered, "next_dealer": next_dealer, "outcome": outcome,
+		"raw_damage": raw_damage, "damage": damage, "guard": used}
 
 
 # 返回 0 表示无有效得分，不能据此结算。

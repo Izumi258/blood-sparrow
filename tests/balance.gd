@@ -67,11 +67,13 @@ func _init() -> void:
 	var control := Stats.new()
 	var first_dealer_wins := 0
 	for value in MATCHES:
-		var duel := Duel.new(value)
+		# 无道具基线显式关闭道具，保证输出与 M2 记录一致。
+		var duel := Duel.new(value, false)
 		var first := duel.current.wall.dealer
 		while true:
 			var g := duel.current
-			var other := Round.new(duel.round_seed, {"life": g.life, "pool": g.pool, "dealer": g.wall.dealer})
+			var other := Round.new(duel.round_seed,
+				{"life": g.life, "pool": g.pool, "dealer": g.wall.dealer, "with_items": false})
 			if g.hands != other.hands or g.wall.live != other.wall.live or g.wall.dead != other.wall.dead:
 				push_error("对照发牌不一致")
 				quit(1)

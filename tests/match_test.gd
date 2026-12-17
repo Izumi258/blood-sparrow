@@ -30,7 +30,9 @@ func fixed() -> void:
 	check(s.after == [0, 5] and s.next_dealer == 1 and s.outcome == &"loss", "庄家独未听出局")
 	s = Score.settle([4, 5], 2, 1, {}, [false, false])
 	check(s.after == [3, 4] and s.pool == 2 and s.next_dealer == 0, "双方未听换庄")
-	var duel := Duel.new(7)
+	# 旧测试显式关闭道具，保持无道具基线。
+	var duel := Duel.new(7, false)
+	check(not duel.items_enabled and not duel.current.items_enabled, "Duel.new(value, false) 关闭道具")
 	check(not duel.advance(), "未结算禁止下一局")
 	var g := duel.current
 	g.life = [1, 1]
@@ -43,12 +45,12 @@ func fixed() -> void:
 		[1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49]]
 	check(g.act(0, &"pass") and g.settlement.outcome == &"tie" and not duel.advance(), "同时归零只能重赛")
 	check(not g.act(0, &"pass") and g.life == [0, 0], "不能重复结算")
-	duel = Duel.new(8)
+	duel = Duel.new(8, false)
 	check(duel.current.life == [12, 12] and duel.current.pool == 0 and duel.number == 1, "重赛清零")
 
 
 func simulate(value: int) -> void:
-	var duel := Duel.new(value)
+	var duel := Duel.new(value, false)
 	for index in 100:
 		var g := duel.current
 		var opening := g.life.duplicate()
