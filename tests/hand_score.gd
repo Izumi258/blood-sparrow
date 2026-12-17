@@ -27,6 +27,8 @@ func _init() -> void:
 	check(not Hand.complete([0, 1, 2, 3, 8, 9, 44, 45, 80, 81, 96, 97, 104, 105]), "四张非两对")
 	var orphans := [0, 4, 8, 40, 44, 76, 80, 84, 88, 92, 96, 100, 104, 105]
 	check(Hand.complete(orphans), "国士")
+	check(Hand.waits(orphans.slice(0, 13)) == Hand.ORPHANS, "国士十三面仅听幺九")
+	check(not Hand.complete(orphans.slice(0, 13) + [12]), "国士必须有雀头")
 	orphans[0] = 12
 	check(not Hand.complete(orphans), "缺一万")
 	check(Hand.complete([80, 81, 82, 96, 97], 3), "副露后刻子与雀头")

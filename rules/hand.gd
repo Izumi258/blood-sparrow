@@ -66,7 +66,7 @@ static func complete(ids: Array, melds := 0, forms = null) -> bool:
 			if forms == null:
 				return true
 			forms.append({"special": "七对子"})
-		if ORPHANS.all(func(kind): return counts[kind] > 0):
+		if ORPHANS.all(func(kind): return counts[kind] > 0) and counts.has(2):
 			if forms != null:
 				forms.append({"special": "国士无双"})
 			return true
