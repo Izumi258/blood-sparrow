@@ -4,6 +4,7 @@ extends Node3D
 ## 所有动作都按时间轴重算，因此可以暂停、拖动和逐段跳转。
 const HandRig = preload("res://demo/hand_rig.gd")
 const Tile28 = preload("res://assets/models/mahjong/tile28.gd")
+const Stick = preload("res://demo/stick.gd")
 
 const GOLD := Color("ebc68a")
 const TEXT := Color("e8ebdd")
@@ -18,6 +19,11 @@ const SEAL_POS := Vector3(-0.305, 0.00825, 0.125)
 const MELD_POS := Vector3(0.205, 0.014, 0.06)
 const KAN_POS := Vector3(0.205 + 2*PITCH, 0.030, 0.06)
 const ITEM_POS := Vector3(0.30, 0.009, 0.205)
+const CLAIM_POS := Vector3(0.06, 0.00825, -0.06)
+const CLAIM_MELD := Vector3(MELD_POS.x + 3*PITCH, MELD_POS.y, MELD_POS.z)
+const RIVER_POS := Vector3(0.10, 0.00825, 0.06)
+const STICK_TRAY := Vector3(0.34, 0.004, 0.12)
+const STICK_POS := Vector3(0.10, 0.004, 0.02)
 const IDLE_R := Vector3(0.34, 0.10, 0.48)
 const IDLE_L := Vector3(-0.34, 0.10, 0.48)
 
@@ -30,6 +36,10 @@ var drawn: Node3D
 var kan_tile: Node3D
 var kan_still: Node3D
 var item: Node3D
+var claim_tile: Node3D
+var claim_base := Transform3D.IDENTITY
+var stick: Node3D
+var stick_base := Transform3D.IDENTITY
 var tiles_root := Node3D.new()
 var labels := {}
 var markers := []
@@ -72,7 +82,7 @@ func _ready() -> void:
 	_build_labels()
 	_build_ui()
 	var at := 0.0
-	for def in [["起牌", &"deal", 5.0], ["封存", &"seal", 4.2], ["理牌", &"sort", 3.2], ["加杠待抢", &"kan", 3.8], ["道具操作", &"item", 3.0]]:
+	for def in [["起牌", &"deal", 5.0], ["封存", &"seal", 4.2], ["理牌", &"sort", 3.2], ["加杠待抢", &"kan", 3.8], ["道具操作", &"item", 3.0], ["鸣牌取牌", &"claim", 4.0], ["立直横摆", &"riichi", 3.6], ["立直点棒", &"stick", 3.2]]:
 		segments.append({"name": def[0], "key": def[1], "dur": def[2], "start": at})
 		at += def[2]
 	total = at
@@ -115,8 +125,12 @@ func _build_room() -> void:
 	_box(Vector3(0, -0.012, 0), Vector3(0.94, 0.024, 0.94), Color("14443f"))
 	_box(Vector3(0, -0.034, 0), Vector3(1.02, 0.044, 1.02), Color("392a22"))
 	_box(Vector3(-0.305, 0.0015, 0.175), Vector3(0.062, 0.002, 0.145), Color("0b302c"))
-	_box(Vector3(0.228, 0.0015, 0.06), Vector3(0.080, 0.002, 0.042), Color("0b302c"))
+	_box(Vector3(0.228, 0.0015, 0.06), Vector3(0.095, 0.002, 0.042), Color("0b302c"))
 	_box(Vector3(0.30, 0.0015, 0.205), Vector3(0.070, 0.002, 0.090), Color("0b302c"))
+	_box(Vector3(CLAIM_POS.x, 0.0015, CLAIM_POS.z), Vector3(0.080, 0.002, 0.050), Color("0b302c"))
+	_box(Vector3(RIVER_POS.x, 0.0015, RIVER_POS.z), Vector3(0.100, 0.002, 0.060), Color("0b302c"))
+	_box(Vector3(STICK_POS.x, 0.0015, STICK_POS.z), Vector3(0.100, 0.002, 0.022), Color("0b302c"))
+	_box(Vector3(STICK_TRAY.x, 0.0015, STICK_TRAY.z), Vector3(0.080, 0.002, 0.050), Color("0b302c"))
 	var edge := Color("bc8950")
 	_box(Vector3(0, 0.001, 0.468), Vector3(0.94, 0.002, 0.004), edge)
 	_box(Vector3(0, 0.001, -0.468), Vector3(0.94, 0.002, 0.004), edge)
@@ -192,6 +206,14 @@ func _build_tiles() -> void:
 	band.material_override = band_mat
 	band.position = Vector3(0, 0.001, 0)
 	item.add_child(band)
+	claim_tile = _tile(36)
+	claim_base = _flat(CLAIM_POS.x, CLAIM_POS.z, false, CLAIM_POS.y)
+	claim_tile.visible = false
+	stick = Stick.new()
+	tiles_root.add_child(stick)
+	stick.rest_at(STICK_TRAY, 0.0)
+	stick_base = stick.transform
+	stick.visible = false
 
 
 func _build_hands() -> void:
@@ -245,6 +267,12 @@ func _build_labels() -> void:
 	labels["zone_seal"] = _text_label("封存槽", Vector3(-0.305, 0.030, 0.285), 26, MUTED)
 	labels["zone_row"] = _text_label("手牌", Vector3(-0.02, 0.030, 0.285), 26, MUTED)
 	labels["zone_meld"] = _text_label("碰牌 / 道具", Vector3(0.285, 0.030, 0.285), 26, MUTED)
+	labels["zone_opp"] = _text_label("对手弃牌", Vector3(CLAIM_POS.x - 0.085, 0.030, CLAIM_POS.z), 22, MUTED)
+	labels["zone_river"] = _text_label("立直牌", Vector3(RIVER_POS.x + 0.085, 0.030, RIVER_POS.z), 22, MUTED)
+	labels["zone_stick"] = _text_label("立直棒", Vector3(STICK_POS.x - 0.085, 0.030, STICK_POS.z), 22, MUTED)
+	labels["claim"] = _text_label("碰", Vector3(CLAIM_MELD.x, 0.060, CLAIM_MELD.z), 32, GOLD)
+	labels["riichi"] = _text_label("立直", Vector3(RIVER_POS.x, 0.075, RIVER_POS.z + 0.030), 32, RED)
+	labels["stick"] = _text_label("点棒", Vector3(STICK_POS.x, 0.065, STICK_POS.z), 26, GOLD)
 
 
 func _text_label(text: String, at: Vector3, size: int, color: Color) -> Label3D:
@@ -307,7 +335,7 @@ func _build_ui() -> void:
 	add_child(ui)
 	panel = Panel.new()
 	panel.position = Vector2(16, 16)
-	panel.size = Vector2(380, 354)
+	panel.size = Vector2(380, 386)
 	var theme := Theme.new()
 	theme.default_font = font
 	panel.theme = theme
@@ -327,23 +355,23 @@ func _build_ui() -> void:
 	slider.value_changed.connect(seek)
 	panel.add_child(slider)
 	time_label = _label("", Vector2(14, 94), Vector2(352, 18), 13, TEXT)
-	var names := ["1 起牌", "2 封存", "3 理牌", "4 加杠待抢", "5 道具"]
+	var names := ["1 起牌", "2 封存", "3 理牌", "4 加杠待抢", "5 道具", "6 鸣牌", "7 立直横摆", "8 立直点棒"]
 	for i in names.size():
 		var b := _button(names[i], Vector2(14 + (i%3)*120, 118 + (i/3)*32), Vector2(112, 26), jump.bind(i))
 		segment_buttons.append(b)
-	info_label = _label("", Vector2(14, 188), Vector2(352, 58), 13, TEXT)
+	info_label = _label("", Vector2(14, 220), Vector2(352, 58), 13, TEXT)
 	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail_label = _label("", Vector2(14, 250), Vector2(352, 42), 13, MUTED)
+	detail_label = _label("", Vector2(14, 282), Vector2(352, 42), 13, MUTED)
 	detail_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	grip_check = CheckBox.new()
 	grip_check.text = "显示抓握点"
-	grip_check.position = Vector2(12, 296)
+	grip_check.position = Vector2(12, 328)
 	grip_check.size = Vector2(150, 26)
 	grip_check.button_pressed = true
 	grip_check.focus_mode = Control.FOCUS_NONE
 	grip_check.toggled.connect(func(on): show_grip = on)
 	panel.add_child(grip_check)
-	_label("空格 播放/暂停 · 1-5 跳段 · ←→ 微调 · Tab 隐藏 · Esc 退出", Vector2(14, 326), Vector2(352, 20), 12, MUTED)
+	_label("空格 播放/暂停 · 1-8 跳段 · ←→ 微调 · Tab 隐藏 · Esc 退出", Vector2(14, 358), Vector2(352, 20), 12, MUTED)
 	var inset := Panel.new()
 	inset_panel = inset
 	inset.position = Vector2(884, 16)
@@ -384,7 +412,7 @@ func _input(event: InputEvent) -> void:
 	match event.keycode:
 		KEY_SPACE:
 			toggle_play()
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
 			jump(event.keycode - KEY_1)
 		KEY_LEFT, KEY_RIGHT:
 			playing = false
@@ -481,6 +509,9 @@ func apply(t: float) -> void:
 		&"sort": _sample_sort(u)
 		&"kan": _sample_kan(u)
 		&"item": _sample_item(u)
+		&"claim": _sample_claim(u)
+		&"riichi": _sample_riichi(u)
+		&"stick": _sample_stick(u)
 	for hand in hands:
 		hand.sync()
 	_update_ui(seg, u)
@@ -510,12 +541,16 @@ func _reset(key: StringName) -> void:
 	for entry in sealed:
 		_hide(entry.node)
 	for entry in meld:
-		entry.node.visible = key == &"kan"
+		entry.node.visible = key == &"kan" or key == &"claim"
 		entry.node.transform = entry.base
 	_hide(drawn)
 	_hide(kan_tile)
 	_hide(kan_still)
 	_hide(item)
+	_hide(claim_tile)
+	claim_tile.transform = claim_base
+	_hide(stick)
+	stick.transform = stick_base
 	for key_name in labels:
 		labels[key_name].visible = false
 	for zone in ["zone_seal", "zone_row", "zone_meld"]:
@@ -704,6 +739,69 @@ func _sample_item(u: float) -> void:
 	hand.set_pose("open")
 
 
+func _sample_claim(u: float) -> void:
+	claim_tile.visible = true
+	claim_tile.transform = claim_base
+	labels["zone_opp"].visible = true
+	var hand: Node3D = hands[0]
+	var p0: Vector3 = claim_base.origin
+	var p1: Vector3 = CLAIM_MELD
+	var from: Basis = claim_base.basis
+	var to := Basis(Vector3.UP, PI/2)
+	var w := _hand_window(u, 0.05, 0.86)
+	if u < 0.05:
+		return
+	if u >= 0.92:
+		claim_tile.global_transform = Transform3D(to, p1)
+		labels["claim"].visible = true
+		hand.aim(CLAIM_MELD + Vector3(0, 0.050, 0.040), -0.62, 0.0)
+		hand.set_pose("open")
+		return
+	_pick_and_carry(hand, claim_tile, p0, p1, w, from, to, -0.62, 0.0, Vector3(0,0.014,0))
+	labels["claim"].visible = u >= 0.75
+
+
+func _sample_riichi(u: float) -> void:
+	var entry: Dictionary = row[6]
+	var tile: Node3D = entry.node
+	tile.visible = true
+	tile.transform = entry.base
+	labels["zone_river"].visible = true
+	var hand: Node3D = hands[0]
+	var p0: Vector3 = entry.base.origin
+	var p1: Vector3 = RIVER_POS
+	var to := Basis(Vector3.UP, PI/2) * Basis(Vector3.RIGHT, -PI/2)
+	var w := _hand_window(u, 0.06, 0.86)
+	if u < 0.06:
+		return
+	if u >= 0.92:
+		tile.global_transform = Transform3D(to, p1)
+		labels["riichi"].visible = true
+		hand.aim(RIVER_POS + Vector3(0, 0.050, 0.030), -0.62, 0.0)
+		hand.set_pose("open")
+		return
+	_pick_and_carry(hand, tile, p0, p1, w, Basis(), to, -0.62, 0.0, Vector3(0,0.014,0))
+	labels["riichi"].visible = u >= 0.75
+
+
+func _sample_stick(u: float) -> void:
+	stick.visible = true
+	stick.global_transform = stick_base
+	labels["zone_stick"].visible = true
+	var hand: Node3D = hands[0]
+	var w := _hand_window(u, 0.05, 0.86)
+	if u < 0.05:
+		return
+	if u >= 0.92:
+		stick.global_transform = Transform3D(Basis(), STICK_POS)
+		labels["stick"].visible = true
+		hand.aim(STICK_POS + Vector3(0, 0.050, 0.040), -0.62, 0.0)
+		hand.set_pose("open")
+		return
+	_pick_and_carry(hand, stick, STICK_TRAY, STICK_POS, w, Basis(), Basis(), -0.62, 0.0, Vector3.ZERO)
+	labels["stick"].visible = u >= 0.75
+
+
 func _update_ui(seg: Dictionary, u: float) -> void:
 	syncing = true
 	slider.value = time
@@ -746,4 +844,10 @@ func _detail(key: StringName, u: float) -> String:
 			return "加杠成立：窗口结束，第四张落到碰牌上，翻出新指示牌。"
 		&"item":
 			return "道具操作：拿起绷带、移到桌前使用、再放回托盘。绿色提示为恢复 1 点生命。"
+		&"claim":
+			return "鸣牌取牌：右手越过牌河取回对手弃牌，横放到碰牌右端，表示这张是鸣来的。"
+		&"riichi":
+			return "立直横摆：从手牌抽一张，平放到牌河并把长边横过来，作为立直宣言牌。"
+		&"stick":
+			return "立直点棒：从右侧托盘取千点点棒，放到面前中线，棒身横放。"
 	return ""

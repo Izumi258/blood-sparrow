@@ -18,10 +18,10 @@ func run() -> void:
 	root.add_child(lab)
 	await process_frame
 	lab.playing = false
-	check(lab.segments.size() == 5, "五个动作分段")
-	check(absf(lab.total - 19.2) < 0.01, "总时长 19.2 秒")
+	check(lab.segments.size() == 8, "八个动作分段")
+	check(absf(lab.total - 30.0) < 0.01, "总时长 30.0 秒")
 	check(lab.slider.max_value == lab.total, "时间轴上限等于总时长")
-	check(lab.segment_buttons.size() == 5, "五个分段按钮")
+	check(lab.segment_buttons.size() == 8, "八个分段按钮")
 	check(lab.close_cam is Camera3D and lab.close_cam.cull_mask == 0xFFFFD, "手部特写相机排除文字层")
 	check(lab.close_cam.get_parent() is SubViewport, "手部特写使用独立视口")
 	# 左右手模互为镜像，绕 Z 的符号必须相反；抓握点应在腕关节的掌侧（y 为负）。
@@ -67,6 +67,35 @@ func run() -> void:
 	check(lab.labels["use"].visible, "道具使用提示可见")
 	lab.apply(lab.segments[4].start + lab.segments[4].dur*0.99)
 	check(lab.item.global_position.distance_to(Vector3(0.30, 0.009, 0.205)) < 0.001, "道具放回托盘")
+
+	# 鸣牌：越过牌河抓对手弃牌，横放到碰牌右端。
+	lab.apply(lab.segments[5].start + lab.segments[5].dur*0.45)
+	check(_bound_count(lab) == 1, "鸣牌中段抓对手牌")
+	_check_binding(lab, "鸣牌")
+	lab.apply(lab.segments[5].start + lab.segments[5].dur*0.99)
+	var claim_at := Vector3(0.205 + 3*0.0225, 0.014, 0.06)
+	check(lab.claim_tile.visible and lab.claim_tile.global_position.distance_to(claim_at) < 0.001, "鸣牌牌落到碰牌右端")
+	var claim_x: Vector3 = lab.claim_tile.global_basis.x
+	check(absf(claim_x.y) < 0.1 and absf(claim_x.z) > 0.9, "鸣牌牌横放")
+	check(lab.meld[0].node.visible and lab.labels["claim"].visible, "鸣牌碰牌与提示可见")
+
+	# 立直横摆：从手牌抽一张，平放横摆到牌河。
+	lab.apply(lab.segments[6].start + lab.segments[6].dur*0.45)
+	check(_bound_count(lab) == 1, "立直横摆中段抓牌")
+	_check_binding(lab, "立直横摆")
+	lab.apply(lab.segments[6].start + lab.segments[6].dur*0.99)
+	check(lab.row[6].node.global_position.distance_to(Vector3(0.10, 0.00825, 0.06)) < 0.001, "立直牌横摆到牌河")
+	var riichi_basis: Basis = lab.row[6].node.global_basis
+	check(riichi_basis.z.y > 0.9 and absf(riichi_basis.x.y) < 0.1, "立直牌面朝上且长边横放")
+	check(lab.labels["riichi"].visible, "立直提示可见")
+
+	# 立直点棒：取千点点棒，横放到面前中线。
+	lab.apply(lab.segments[7].start + lab.segments[7].dur*0.45)
+	check(_bound_count(lab) == 1, "点棒中段抓棒")
+	_check_binding(lab, "点棒")
+	lab.apply(lab.segments[7].start + lab.segments[7].dur*0.99)
+	check(lab.stick.visible and lab.stick.global_position.distance_to(Vector3(0.10, 0.004, 0.02)) < 0.001, "点棒放到面前中线")
+	check(lab.labels["stick"].visible, "点棒提示可见")
 
 	# 分段跳转和播放控制。
 	lab.jump(3)
