@@ -311,6 +311,9 @@ func play_cues(before: Dictionary, after: Dictionary) -> void:
 		return
 	for cue in Sfx.cues(before, after):
 		var key: String = cue.key
+		if key == "life_down":
+			play_life_down()
+			continue
 		if key == "meld" or key == "kan":
 			sfx.play_call(String(cue.get("call", "kan" if key == "kan" else "pon")))
 			continue
@@ -329,6 +332,10 @@ func play_cues(before: Dictionary, after: Dictionary) -> void:
 			offset = 4.0
 			pitch = 1.06
 		sfx.play(key, offset, pitch)
+
+
+func play_life_down() -> void:
+	sfx.play("life_down")
 
 
 func style(color: Color, radius := 6, depth := 0) -> StyleBoxFlat:

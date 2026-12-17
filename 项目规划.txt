@@ -211,10 +211,11 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 【当前状态（2026-12-17，最新提交见 git log）】
 - 阶段：M1/M2 完成；M3 自动验收完成，真人试玩已多轮进行（用户反馈已驱动迭代，统计在顶栏“试玩记录”，记录共享于 user://）；M4 第一人称三维版进行中。
-- 三维版已具备：开源牌面（art/source/tiles28/vendor_build.py，29 面 mahjong_graphic，M+ 许可）、米制牌桌与固定机位、整圈牌山（42 墩 84 张）、三维双血罐与右侧六格道具托盘、四种面值立直棒、开局仪式（围圈→骰子→轮流起牌→乱序理牌）、对手和牌远端展示、开始菜单（ui/menu.tscn，主场景）、设置菜单（音量/声音/提示，user://settings.json 持久化）、立直后 BGM《Raise or Fold》。
+- 三维版已具备：开源牌面（art/source/tiles28/vendor_build.py，29 面 mahjong_graphic，M+ 许可）、米制牌桌与第一人称动态镜头、整圈牌山（42 墩 84 张）、三维双血罐与右侧六格道具托盘、四种面值立直棒、开局仪式（围圈→骰子→轮流起牌→乱序理牌）、对手和牌远端展示、开始菜单（ui/menu.tscn，主场景）、设置菜单（音量/声音/提示，user://settings.json 持久化）、立直后 BGM《Raise or Fold》。
 - 全部测试通过：tests/table_test.gd 二维与 -- --perspective（headless 与真实窗口）、rules/calls/items/yaku/furiten/report/guide/settings/items_ui/report_ui/menu/audio 等。
 
 【关键约定（踩过的坑，勿回退）】
+- 三维运镜参数在 demo/shots.gd。按 settlement.before 与 after 的实际损失逐座展示抽血，无损失直接结算。兼容渲染使用屏幕局部虚化。用 Godot -s tests/shots.gd 验证连续结算与致死自摸。
 - 规则唯一口径：108 张=34 手牌+36 常规墙+14 王牌+24 不使用（不摆）；remaining=wall.live.size() 开局 36；王牌区恒 14 张（杠补由常规墙尾补入）。tests/table_test.gd 的 check_walls 是契约：live==remaining、dead==14、exposed==kans+1。
 - 牌山序列：desk.ring_stack(index)（0..41），牌首在右墙近端（x=+0.20），王牌在近边；ceremony 与 draw_walls 共用，禁止切回两侧旧墙。起牌前手牌藏在墩内（ceremony.stack_top），防止浮牌。
 - 底部操作按钮位置（确认封存 Rect2(972,624,226,56) 等）被 items_ui.gd 位置断言锁定，不要移动。

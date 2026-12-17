@@ -1,0 +1,161 @@
+extends CanvasLayer
+
+# 时间为秒，距离为米，blur 是屏幕纹理的 mip 层级。
+@export var pause := 0.68
+@export var approach := 1.55
+@export var return_time := 1.24
+@export var hold := 0.58
+@export var drain_base := 1.24
+@export var per_unit := 0.21
+@export var distance := 0.277
+@export var push := 0.016
+@export var drift := 0.00052
+@export var shake := 0.00028
+@export var blur := 3.2
+@export var close_fov := 39.0
+
+var camera: Camera3D
+var backdrop: CanvasLayer
+var home: Transform3D
+var fov: float
+var jars: Array
+var hud: Control
+var focus := ColorRect.new()
+var fx := ShaderMaterial.new()
+var pump := AudioStreamPlayer.new()
+var timeline: Tween
+var current
+var active := false
+var settled := false
+var tension := 0.0
+var pressure := 0.0
+var clock := 0.0
+
+
+func mount(desk, background: CanvasLayer) -> void:
+	layer = 2
+	backdrop = background
+	camera = desk.camera
+	home = camera.transform
+	fov = camera.fov
+	jars = desk.jars
+	for jar in jars:
+		jar.fit_pipe(desk)
+	fx.shader = preload("res://demo/focus.gdshader")
+	focus.material = fx
+	focus.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	focus.hide()
+	add_child(focus)
+	focus.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pump.bus = &"SFX"
+	pump.volume_db = -9
+	add_child(pump)
+
+
+func _process(delta: float) -> void:
+	if settled:
+		return
+	pressure = move_toward(pressure, tension, delta * 0.32)
+	clock += delta * (0.72 + 0.49 * pressure)
+	var breath := sin(clock)
+	var sway := Vector3(sin(clock * 0.61), breath * 0.48, breath - pressure)
+	camera.position = home.origin + sway * drift * (1.0 + pressure)
+
+
+func sync(game, v: Dictionary, controls: Control) -> void:
+	hud = controls
+	if current != game:
+		if timeline:
+			timeline.kill()
+		current = game
+		settled = false
+		clock = 0.0
+		pressure = 0.0
+		restore()
+	if settled:
+		hud.visible = not active
+		return
+	tension = clampf((12 - v.life.min()) / 18.0 + (36 - v.remaining) / 108.0
+		+ (0.25 if true in v.riichi else 0.0), 0.0, 1.0)
+	var s: Dictionary = v.settlement
+	if s.is_empty():
+		for i in jars.size():
+			jars[i].sync(v.life[i], v.can_select)
+		return
+	settled = true
+	var seats := []
+	for i in jars.size():
+		if s.before[i] > s.after[i]:
+			seats.append(i)
+			jars[i].sync(s.before[i], true)
+		else:
+			jars[i].sync(s.after[i])
+	if seats.is_empty():
+		restore()
+		return
+	active = true
+	hud.hide()
+	timeline = create_tween()
+	timeline.tween_interval(pause)
+	for seat in seats:
+		queue_shot(jars[seat], s.before[seat], s.after[seat], camera.transform if seat == seats.front() else home)
+	timeline.tween_callback(restore)
+
+
+func restore() -> void:
+	camera.transform = home
+	backdrop.offset = Vector2.ZERO
+	camera.fov = fov
+	focus.hide()
+	pump.stop()
+	for jar in jars:
+		jar.flow(0.0)
+	active = false
+	hud.show()
+
+
+func queue_shot(jar, before: int, after: int, start: Transform3D) -> void:
+	var risk := 0.65 * (1.0 - after / 12.0) + 0.35 * minf((before - after) / 6.0, 1.0)
+	var duration := drain_base + per_unit * (before - after)
+	var period := lerpf(0.84, 0.48, risk)
+	var audio := preload("res://demo/pump.gd").sound(duration, period)
+	timeline.tween_method(frame.bind(jar, start, 0.0, risk), 0.0, 1.0, approach - 0.28 * risk)
+	timeline.tween_callback(func():
+		pump.stream = audio
+		pump.play()
+	)
+	timeline.tween_method(draw_blood.bind(jar, before, after, duration, period, risk), 0.0, 1.0, duration)
+	timeline.tween_callback(jar.sync.bind(after, true))
+	timeline.tween_interval(hold + 0.40 * risk)
+	timeline.tween_method(frame.bind(jar, home, 1.0, risk), 1.0, 0.0, return_time)
+
+
+func draw_blood(t: float, jar, before: int, after: int, duration: float, period: float, risk: float) -> void:
+	var beat := fmod(t * duration, period)
+	var pulse := exp(-beat * 14.0) * sin(beat * 46.0)
+	var ramp := smoothstep(0.0, 0.11, t) * smoothstep(0.0, 0.09, 1.0 - t)
+	var level := lerpf(12 - before, 12 - after, smoothstep(0.06, 1.0, t))
+	jar.fill(level)
+	jar.led.text = "%02d" % floori(level)
+	jar.flow(ramp * (0.84 + pulse * 0.25), t)
+	frame(1.0, jar, home, smoothstep(0.0, 1.0, t), risk, pulse * ramp)
+
+
+func frame(t: float, jar, start: Transform3D, progress: float, risk: float, pulse := 0.0) -> void:
+	var u := smoothstep(0.0, 1.0, t)
+	var aim: Vector3 = jar.position + Vector3.UP * 0.076
+	var offset: Vector3 = jar.basis.z * (distance - push * (progress + risk)) + Vector3.UP * 0.036
+	var close := Transform3D(Basis.IDENTITY, aim + offset).looking_at(aim)
+	camera.transform = start.interpolate_with(close, u)
+	camera.position.y += shake * (0.4 + risk) * pulse
+	camera.fov = lerpf(fov, close_fov, u)
+	# 房间是二维布景，水平跟随转头，避免对手始终贴在罐顶。
+	backdrop.offset.x = -signf(jar.position.x) * u * 216
+	focus.visible = t > 0
+	var viewport := camera.get_viewport().get_visible_rect().size
+	var center := camera.unproject_position(aim)
+	var height := camera.unproject_position(aim - Vector3.UP * 0.084).y - center.y
+	fx.set_shader_parameter("center", center / viewport)
+	fx.set_shader_parameter("radius", Vector2(0.48, 1.06) * height / viewport)
+	fx.set_shader_parameter("amount", u)
+	fx.set_shader_parameter("blur", blur * (0.84 + 0.16 * progress + 0.08 * pulse))

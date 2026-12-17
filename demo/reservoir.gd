@@ -8,6 +8,8 @@ var level := -1.0
 var target := -1
 var animation: Tween
 var led := Label3D.new()
+var stream: MeshInstance3D
+var pipe := []
 
 
 func cylinder(radius: float, height: float, y: float, tint: Color) -> MeshInstance3D:
@@ -82,3 +84,38 @@ func fill(value: float) -> void:
 	liquid.visible = value>0
 	liquid.scale.y = maxf(value/12.0,0.0001)
 	liquid.position.y = BOTTOM+value*STEP*0.5
+
+
+func fit_pipe(desk) -> void:
+	# 从底座背面绕回罐顶，外壁半透明，内芯与流入液柱同步。
+	var path := [Vector3(0,0.126,0), Vector3(0,0.141,0), Vector3(-0.008,0.148,-0.004),
+		Vector3(-0.024,0.148,-0.012), Vector3(-0.032,0.14,-0.018), Vector3(-0.032,0.024,-0.022),
+		Vector3(-0.024,0.014,-0.028),
+		Vector3(0,0.014,-0.018)]
+	for i in range(1, path.size()):
+		var axis: Vector3 = path[i] - path[i-1]
+		for core in [false, true]:
+			var tube := cylinder(0.002 if core else 0.0034, axis.length()+0.001, 0,
+				Color("cc1421") if core else Color("78928b65"))
+			tube.position = (path[i]+path[i-1])*0.5
+			tube.quaternion = Quaternion(Vector3.UP, axis.normalized())
+			if core:
+				pipe.append(tube)
+	stream = cylinder(0.0018, STEP*12, 0, Color("e02a32"))
+	for side in [-1, 1]:
+		var glint: MeshInstance3D = desk.box(self, Vector3(side*0.014,0.074,0.011),
+			Vector3(0.0009,0.080,0.0006),Color("f7ffff68"))
+		glint.material_override = glint.material_override.duplicate()
+		glint.material_override.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		glint.material_override.render_priority = 2
+
+
+func flow(width: float, t := 0.0) -> void:
+	for i in pipe.size():
+		var tube: MeshInstance3D = pipe[i]
+		var arrival := 0.06 * (1.0 - (i+1.0)/pipe.size())
+		tube.visible = width > 0 and t >= arrival and t < 0.94 + arrival
+		tube.scale = Vector3(maxf(width*1.2,0.001),1,maxf(width*1.2,0.001))
+	stream.visible = width > 0 and t >= 0.06 and level < 12
+	stream.scale = Vector3(maxf(width,0.001),maxf(1.0-level/12,0.001),maxf(width,0.001))
+	stream.position.y = BOTTOM + (12 + level)*STEP*0.5

@@ -8,6 +8,7 @@ var seen_riichi := [false, false]
 var ui := CanvasLayer.new()
 var ceremony_active := false
 var blocker: Control
+var shots := preload("res://demo/shots.gd").new()
 
 
 class HandButton extends Button:
@@ -116,10 +117,13 @@ func _ready() -> void:
 	desk.name = "Desk"
 	add_child(desk)
 	tray.mount(desk)
+	add_child(shots)
+	shots.mount(desk, background)
 	super()
 
 
 func draw_board(v: Dictionary) -> void:
+	shots.sync(game, v, layer)
 	desk.clear_tiles()
 	latest = v.last_discard
 	desk.compass.show_remaining(v.remaining)
@@ -141,8 +145,6 @@ func draw_board(v: Dictionary) -> void:
 		if v.double_riichi[seat]:
 			state = "双立直"
 		var title := ("我方" if seat == 0 else "对手") + (" · 东 " if v.dealer == seat else " · 南 ") + state
-		var jar = desk.jars[seat]
-		jar.sync(v.life[seat], v.can_select)
 		label(title, 5 if seat == 0 else 1090, 223 if seat == 0 else 108, 130, 13, GOLD)
 	label("封存 %d" % v.other_sealed, 966, 105, 100, 14, MUTED)
 	var known: Array = v.glimpse.get("hand", []) if v.glimpse.get("seat") == 1 else []
@@ -263,6 +265,11 @@ func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candida
 		tag = "岭上" if v.rinshan else "摸"
 	if tag != "":
 		label(tag,int(center.x)-20,int(node.position.y)-20,40,12,GOLD,18).mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func play_life_down() -> void:
+	if not shots.active:
+		super()
 
 
 func draw_row(cards: Array, sideways: Array, seat: int) -> void:
