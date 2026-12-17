@@ -2,6 +2,8 @@ extends "res://table.gd"
 
 var desk := preload("res://demo/desk.gd").new()
 var latest := -1
+# 画布背景模式下根画布会被画在三维之后，界面必须放进独立画布层才能压在牌桌上方。
+var ui := CanvasLayer.new()
 
 
 class HandButton extends Button:
@@ -11,7 +13,19 @@ class HandButton extends Button:
 		return Rect2(Vector2.ZERO,size).has_point(point) and desk.pick(position+point) == self
 
 
+func ui_root() -> Node:
+	return ui
+
+
 func _ready() -> void:
+	var background := CanvasLayer.new()
+	background.layer = -2
+	add_child(background)
+	var room := preload("res://demo/room.gd").new()
+	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	background.add_child(room)
+	ui.layer = 1
+	add_child(ui)
 	desk.name = "Desk"
 	add_child(desk)
 	super()
@@ -20,12 +34,8 @@ func _ready() -> void:
 func draw_board(v: Dictionary) -> void:
 	desk.clear_tiles()
 	latest = v.last_discard
-	var room := preload("res://demo/room.gd").new()
-	room.life = v.life
 	desk.compass.digits.text = "%02d" % v.remaining
 	desk.compass.set_dealer(v.dealer)
-	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(room)
 	panel(Rect2(0,624,1280,96), Color("121311"), 0)
 	label("死  和", 16, 9, 116, 29, GOLD)
 	label("东场   第 %d 局   ·   立直注 %d" % [duel.number, v.pool], 140, 16, 210, 16, TEXT)
@@ -40,11 +50,9 @@ func draw_board(v: Dictionary) -> void:
 		if v.double_riichi[seat]:
 			state = "双立直"
 		var title := ("我方" if seat == 0 else "对手") + (" · 东 " if v.dealer == seat else " · 南 ") + state
-		label(title, 20 if seat == 0 else 1100, 400 if seat == 0 else 103, 160, 16, GOLD)
-		preload("res://blood_jar.gd").mount(layer, seat, v.life[seat])
-		var jar := layer.get_node("BloodJar%d" % seat) as Control
-		jar.position = Vector2(56,249) if seat == 0 else Vector2(1180,136)
-		jar.scale = Vector2(1.35,1.27)
+		var jar = desk.jars[seat]
+		jar.sync(v.life[seat], v.can_select)
+		label(title, 5 if seat == 0 else 1090, 223 if seat == 0 else 108, 165, 16, GOLD)
 	label("封存 %d" % v.other_sealed, 966, 105, 100, 14, MUTED)
 	var known: Array = v.glimpse.get("hand", []) if v.glimpse.get("seat") == 1 else []
 	if v.result.is_empty() or v.result.winner == 0:
@@ -199,16 +207,16 @@ func refresh() -> void:
 	var slot := 0
 	for node in layer.get_children():
 		if node.has_meta("item_key"):
-			node.position = Vector2(1060+(slot%2)*92, 282+(slot/2)*39)
-			node.size = Vector2(87,32)
+			node.size = Vector2(80,20)
+			node.position = desk.camera.unproject_position(desk.sockets[slot])-node.size*0.5
 			node.visible = game.phase != Round.Phase.END
 			node.add_theme_stylebox_override("disabled", style(Color("271e17"), 3, 2))
 			node.add_theme_stylebox_override("normal", style(Color("774225"), 3, 2))
-			node.add_theme_font_size_override("font_size", 14)
+			node.add_theme_font_size_override("font_size", 13)
 			slot += 1
 	if slot:
 		if game.phase != Round.Phase.END:
-			label("我的道具", 1060,248,95,15,GOLD)
+			label("我的道具", 1154,333,95,15,GOLD)
 		layer.get_node("OpponentItems").position = Vector2(995,68)
 	if layer.has_node("Guide"):
 		var guide := layer.get_node("Guide") as Label

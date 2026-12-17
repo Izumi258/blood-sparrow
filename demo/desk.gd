@@ -6,6 +6,8 @@ const HALF := 0.00825
 const TABLE := 0.830
 const MAT := 0.650
 var compass := preload("res://demo/compass.gd").new()
+var jars := []
+var sockets := []
 const IVORY := Color("d8cba8")
 const BRASS := Color("bc8950")
 var camera := Camera3D.new()
@@ -56,12 +58,16 @@ func _ready() -> void:
 	camera.fov = 42
 	camera.current = true
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
+	env.background_mode = Environment.BG_CANVAS
+	env.background_canvas_max_layer = -1
 	env.background_color = Color("080e10")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color("c5dce3")
 	env.ambient_light_energy = 0.47
-	camera.environment = env
+	# 只有 WorldEnvironment 会让画布背景真的落在三维之后，挂在相机上会盖住整张桌子。
+	var world := WorldEnvironment.new()
+	world.environment = env
+	add_child(world)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-62, -29, 0)
 	light.light_color = Color("fff0d6")
@@ -84,6 +90,14 @@ func _ready() -> void:
 		box(edge, Vector3(0,0,0.210), Vector3(0.415,0.0004,0.001), Color("100d09"))
 	compass.position.y = 0.0005
 	add_child(compass)
+	for seat in 2:
+		var jar := preload("res://demo/reservoir.gd").new()
+		jar.mount(self,seat)
+		jars.append(jar)
+	for i in 6:
+		var pos := Vector3(0.364,0.013,-0.039+i*0.036)
+		box(self,pos,Vector3(0.075,0.003,0.030),Color("16100e"))
+		sockets.append(pos+Vector3.UP*0.002)
 	add_child(tiles)
 
 

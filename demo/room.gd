@@ -1,21 +1,5 @@
 extends Control
 
-var life: Array
-const DIGITS := [63,6,91,79,102,109,125,7,127,111]
-const SEGMENTS := [Rect2(2,0,10,2), Rect2(12,2,2,8), Rect2(12,12,2,8),
-	Rect2(2,20,10,2), Rect2(0,12,2,8), Rect2(0,2,2,8), Rect2(2,10,10,2)]
-
-
-func display_at(pos: Vector2, number: int) -> void:
-	draw_rect(Rect2(pos-Vector2(3,2), Vector2(60,36)), Color("52382a"))
-	draw_rect(Rect2(pos, Vector2(54,32)), Color("100706"))
-	for i in 2:
-		var digit := number / 10 if i == 0 else number % 10
-		for j in 7:
-			var rect: Rect2 = SEGMENTS[j]
-			rect.position += pos + Vector2(10+i*20,5)
-			draw_rect(rect, Color("ff5944") if DIGITS[digit] & (1<<j) else Color("2d1411"))
-
 # 构图占位，保留中间的对手剪影和吊灯，两侧留给牌局操作。
 func polygon(points: Array, tint: String) -> void:
 	var vertices := PackedVector2Array()
@@ -25,6 +9,7 @@ func polygon(points: Array, tint: String) -> void:
 
 
 func _draw() -> void:
+	draw_rect(Rect2(0,0,1280,720),Color("0a0c0b"))
 	draw_set_transform(Vector2(-320,0),0,Vector2(1.5,1.5))
 	draw_rect(Rect2(0,0,1280,134), Color("0c0908"))
 	for x in [349,912]:
@@ -68,5 +53,3 @@ func _draw() -> void:
 			draw_line(start,start+Vector2(6*side,23), Color("49281f"),1)
 	draw_rect(Rect2(650,54,7,2), Color("ffce88"))
 	draw_set_transform(Vector2.ZERO)
-	display_at(Vector2(49,357), life[0])
-	display_at(Vector2(1173,244), life[1])

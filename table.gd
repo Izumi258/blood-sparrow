@@ -63,6 +63,10 @@ func skip_tutorial() -> void:
 	refresh()
 
 
+func ui_root() -> Node:
+	return self
+
+
 func _ready() -> void:
 	var font := SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei"])
@@ -539,11 +543,11 @@ func draw_hand_tile(v: Dictionary, id: int, x: int, callback: Callable, candidat
 func refresh() -> void:
 	pieces = {}
 	if layer:
-		remove_child(layer)
+		layer.get_parent().remove_child(layer)
 		layer.queue_free()
 	layer = Control.new()
 	layer.size = Vector2(1280, 720)
-	add_child(layer)
+	ui_root().add_child(layer)
 	var v := game.view(0)
 	draw_board(v)
 	var candidates := []

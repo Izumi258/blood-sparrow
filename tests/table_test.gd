@@ -319,14 +319,22 @@ func check_projection(seed_value: int) -> void:
 	g.last_discard = available[19]
 	table.refresh()
 	var desk = table.get_node("Desk")
-	var near := table.layer.get_node("BloodJar0") as Control
-	var far := table.layer.get_node("BloodJar1") as Control
-	check(near.position.x < 120 and near.position.y > far.position.y and far.position.x > 1100, "左近右远双血罐")
+	var near = desk.jars[0]
+	var far = desk.jars[1]
+	check(near.position.x < -0.325 and near.position.z > far.position.z and far.position.x > 0.325, "左近右远双血罐")
+	for life in [12,6,1,0]:
+		near.sync(life,true)
+		check(near.liquid.visible == (life>0) and near.led.text=="%02d"%life, "血罐与数字同步")
+		check(is_equal_approx(near.liquid.position.y,near.BOTTOM+life*0.0035),"七毫米一格")
+	near.sync(view.life[0],true)
 	var slots := 0
+	var previous := Rect2()
 	for child in table.layer.get_children():
 		if child.has_meta("item_key"):
 			slots += 1
 			check(child.position.x > 1040 and child.get_rect().end.x < 1280, "道具放在右侧托盘")
+			check(not previous.intersects(child.get_rect()), "相邻道具点击范围不交叠")
+			previous = child.get_rect()
 	check(slots == 6, "六个道具槽")
 	for seat in 2:
 		for id in g.rivers[seat]:
