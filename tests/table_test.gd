@@ -242,7 +242,7 @@ func run() -> void:
 	table.start(seeds[0], false)
 	var initial := table.game.view(0)
 	if "--perspective" in OS.get_cmdline_user_args():
-		await create_timer(4.2).timeout
+		await create_timer(5.4).timeout
 		var target: int = initial.hand[8]
 		var at: Vector2 = table.pieces[target].get_rect().get_center()
 		for pressed in [true,false]:

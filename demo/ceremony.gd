@@ -31,13 +31,13 @@ func play(host, dealer: int, audio) -> float:
 
 
 ## 起牌音效挂在本节点的并行时间轴上，到该批动作时刻才响；节点销毁时未播的自动取消。
-func deal_sound(at: float) -> void:
-	track.tween_callback(_play_deal).set_delay(at)
+func deal_sound(at: float, key := "tile_draw") -> void:
+	track.tween_callback(_play_key.bind(key)).set_delay(at)
 
 
-func _play_deal() -> void:
+func _play_key(key: String) -> void:
 	if sound != null:
-		sound.play("tile_draw")
+		sound.play(key)
 
 
 ## 起牌全部结束后的收尾时刻由调用方给出。

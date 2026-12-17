@@ -32,6 +32,9 @@ func play_hands(_old: Dictionary, now: Dictionary, a: Dictionary, b: Dictionary,
 	desk.add_child(ceremony)
 	var base: float = ceremony.play(desk, b.dealer, sfx)
 	var duration := base
+	# 全部轮流拿完后停顿片刻，再统一整理我方手牌。
+	var settle := base + 9*0.22 + 0.34 + 0.2
+	ceremony.deal_sound(settle, "wall")
 	for seat in 2:
 		var keys: Array = []
 		if seat == 0:
@@ -50,11 +53,25 @@ func play_hands(_old: Dictionary, now: Dictionary, a: Dictionary, b: Dictionary,
 			var delay: float = base + order*0.22
 			if i%4 == 0:
 				ceremony.deal_sound(delay)
-			body.position = Vector3(-0.258 if seat == 0 else 0.258, target.y+0.024, 0.086)
-			var tween := body.create_tween()
-			tween.tween_property(body,"position",target,0.34).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-			duration = maxf(duration, delay+0.34)
-	ceremony.finish(duration+0.6)
+			# 牌从右手边以背面平放进入，随后翻成正面。
+			body.position = Vector3(0.258, target.y+0.024, 0.086)
+			body.rotation = Vector3(PI/2,0,0)
+			var tween := body.create_tween().set_parallel(true)
+			if seat == 0:
+				# 我方手牌先落在歪斜的乱位，拿完后统一整理归位（独立 Tween，按绝对时刻执行）。
+				var messy := target+Vector3(randf_range(-0.018,0.018),0,randf_range(-0.014,0.014))
+				tween.tween_property(body,"position",messy,0.34).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				tween.tween_property(body,"rotation",Vector3(0,randf_range(-0.22,0.22),0),0.34).set_delay(delay)
+				var at := settle + i*0.012
+				var tidy := body.create_tween().set_parallel(true)
+				tidy.tween_property(body,"position",target,0.4).set_delay(at).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+				tidy.tween_property(body,"rotation",Vector3.ZERO,0.4).set_delay(at)
+				duration = maxf(duration, at+0.4)
+			else:
+				tween.tween_property(body,"position",target,0.34).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				tween.tween_property(body,"rotation",Vector3(0,PI,0),0.34).set_delay(delay)
+				duration = maxf(duration, delay+0.34)
+	ceremony.finish(duration+0.4)
 	return duration
 
 
