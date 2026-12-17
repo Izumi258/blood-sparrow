@@ -4,6 +4,9 @@ const Round = preload("res://rules/round.gd")
 const Duel = preload("res://rules/match.gd")
 const Tiles = preload("res://rules/tiles.gd")
 const Hands = preload("res://table_hands.gd")
+const Playtest = preload("res://rules/playtest.gd")
+const Tutorial = preload("res://table_tutorial.gd")
+const ItemsUI = preload("res://table_items.gd")
 var pieces := {}
 const Opponent = preload("res://rules/opponent.gd")
 const GOLD = Color("ebc68a")
@@ -21,10 +24,28 @@ const WINS = {&"tsumo": "自摸", &"ron": "荣和", &"chankan": "抢杠"}
 var choosing := false
 var declaration := -1
 var guide_enabled := true
+# 试玩记录：界面只负责在建立对局/小局、确认封存和小局结束时上报；测试需替换为空路径实例或 null。
+var playtest: Playtest
+var selection_started_ms := 0
+# 首局引导条：会话级开关，仅第一小局展示；跳过或首局结束后关闭，不随重开/重试恢复。
+var tutorial_on := true
+var tutorial_text := ""
+# 道具效果提示：使用道具后显示在底部情报条，超时后只保留持续情报。
+const NOTICE_MS := 9000
+var notice_text := ""
+var notice_ms := 0
+var tutorial_active: bool:
+	get:
+		return tutorial_on and duel != null and game != null and duel.number == 1 and game.phase != Round.Phase.END
 
 
 func toggle_guide() -> void:
 	guide_enabled = not guide_enabled
+	refresh()
+
+
+func skip_tutorial() -> void:
+	tutorial_on = false
 	refresh()
 
 
@@ -33,11 +54,15 @@ func _ready() -> void:
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei"])
 	theme = Theme.new()
 	theme.default_font = font
+	if playtest == null:
+		playtest = Playtest.new()
 	start(randi())
 
 
-func start(value: int) -> void:
-	duel = Duel.new(value)
+func start(value: int, with_items := true) -> void:
+	duel = Duel.new(value, with_items)
+	if playtest != null:
+		playtest.begin_match(duel)
 	open_round()
 
 
@@ -54,7 +79,7 @@ func advance() -> void:
 func confirm_restart() -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "重新开场"
-	dialog.dialog_text = "结束当前对战？双方生命将恢复到 12，立直注清零，重新定庄。"
+	dialog.dialog_text = "结束当前对战？生命恢复 12，立直注清零，道具重置并重新定庄。"
 	dialog.ok_button_text = "重新开场"
 	dialog.cancel_button_text = "继续对战"
 	dialog.confirmed.connect(func(): start(randi()))
@@ -67,33 +92,58 @@ func confirm_restart() -> void:
 func open_round() -> void:
 	choosing = false
 	declaration = -1
+	notice_text = ""
+	notice_ms = 0
 	game = duel.current
-	Opponent.play(game)
+	selection_started_ms = Time.get_ticks_msec()
+	if playtest != null:
+		playtest.begin_round(duel, selection_started_ms)
+	# 封存阶段先让对手完成封存（actor 此时为 -1），之后才轮到庄家摸牌。
+	var guard := 0
+	while guard < 12 and game.phase != Round.Phase.END:
+		var need_ai: bool = game.actor == 1 or (game.phase == Round.Phase.SELECT and game.view(1).can_select)
+		if not need_ai:
+			break
+		Opponent.play(game)
+		guard += 1
 	game.act(0, &"sort")
 	refresh()
 	Hands.play(layer, {}, pieces, {}, game.view(0))
 
 
-func submit(action: StringName, id := -1) -> void:
+# id 可能是牌编号（int）或道具键（StringName），不要写成 `id := -1`（会被推断成 int，道具点击会失败）。
+func submit(action: StringName, id = -1) -> void:
 	var before := game.view(0)
 	var old := pieces
 	if not game.act(0, action, id):
 		return
 	choosing = false
 	declaration = -1
+	if action == &"confirm" and playtest != null:
+		playtest.note_selection(Time.get_ticks_msec() - selection_started_ms)
+	if action == &"item":
+		notice_text = ItemsUI.notice(before, game.view(0), 0)
+		notice_ms = Time.get_ticks_msec()
 	refresh()
 	var current := game
 	var own := current.view(0)
 	var delay := Hands.play(layer, old, pieces, before, own, id if action == &"toggle" else -1)
-	while own.actor == 1:
+	var turns := 0
+	while own.actor == 1 and own.phase != Round.Phase.END and turns < 64:
+		turns += 1
 		await get_tree().create_timer(maxf(delay, 0.35 if own.phase == Round.Phase.RESPONSE else 0.65)).timeout
 		if current != game:
 			return
 		old = pieces
 		before = own
 		Opponent.play(current)
+		var after_ai := current.view(0)
+		var ai_notice := ItemsUI.notice(before, after_ai, 1)
+		if ai_notice != "":
+			notice_text = ai_notice
+			notice_ms = Time.get_ticks_msec()
 		refresh()
-		own = current.view(0)
+		own = after_ai
 		delay = Hands.play(layer, old, pieces, before, own)
 
 
@@ -114,19 +164,20 @@ func panel(rect: Rect2, color: Color, radius := 6) -> void:
 	layer.add_child(node)
 
 
-func label(value: String, x: int, y: int, w: int, px := 18, color := TEXT) -> void:
+func label(value: String, x: int, y: int, w: int, px := 18, color := TEXT, h := -1) -> Label:
 	var node := Label.new()
 	node.position = Vector2(x, y)
-	node.size = Vector2(w, px + 12)
+	node.size = Vector2(w, h if h > 0 else px + 12)
 	node.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	node.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	node.text = value
 	node.add_theme_font_size_override("font_size", px)
 	node.add_theme_color_override("font_color", color)
 	layer.add_child(node)
+	return node
 
 
-func button(value: String, rect: Rect2, callback: Callable, bg: Color, fg: Color, px := 18) -> Button:
+func button(value: String, rect: Rect2, callback: Callable, bg: Color, fg: Color, px := 18, depth := 4) -> Button:
 	var node := Button.new()
 	node.position = rect.position
 	node.size = rect.size
@@ -136,7 +187,7 @@ func button(value: String, rect: Rect2, callback: Callable, bg: Color, fg: Color
 	node.add_theme_constant_override("line_spacing", 0)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var tint := bg.lightened(0.14) if state == "hover" else bg
-		node.add_theme_stylebox_override(state, style(tint, 5, 4))
+		node.add_theme_stylebox_override(state, style(tint, 5, depth))
 		var key: String = "font_color" if state == "normal" else "font_" + state + "_color"
 		node.add_theme_color_override(key, fg)
 	node.disabled = not callback.is_valid()
@@ -144,6 +195,8 @@ func button(value: String, rect: Rect2, callback: Callable, bg: Color, fg: Color
 		node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		node.pressed.connect(callback)
 	layer.add_child(node)
+	# 入树后再定尺寸：否则尺寸会被默认主题的最小高度（约 31）钳制，紧凑按钮会变高。
+	node.size = rect.size
 	return node
 
 
@@ -202,10 +255,11 @@ func show_options(options: Array) -> void:
 	for i in options.size():
 		var choice: Dictionary = options[i]
 		var title: String = NAMES[choice.action] + "  " + faces(choice.use)
-		var rect := Rect2(292 + (i % 4) * 183, 636, 176, 52)
+		# 底边不超过 y684，给底部情报条（y690..718）留出空隙；超过 4 个选项时排成两行（596..638 / 642..684）。
+		var rect := Rect2(292 + (i % 4) * 183, 632, 176, 52)
 		if options.size() > 4:
-			rect.position.y = 611 + (i / 4) * 50
-			rect.size.y = 46
+			rect.position.y = 596 + (i / 4) * 46
+			rect.size.y = 42
 		button(title, rect, submit.bind(choice.action, i), JADE, GOLD, 15)
 
 
@@ -217,11 +271,36 @@ func choose_riichi(enabled: bool, id := -1) -> void:
 
 func rules_dialog() -> void:
 	var dialog := AcceptDialog.new()
-	dialog.title = "本版支持的役种"
+	dialog.title = "规则与役种"
 	dialog.dialog_text = "1 番　立直、一发、门前清自摸和、断幺九、役牌、平和、一杯口\n　　　海底摸月、河底捞鱼、岭上开花、抢杠\n2 番　七对子、对对和\n混一色 3 番、清一色 6 番，副露各减 1 番。国士无双为役满。\n\n宝牌、赤五和里宝牌不能单独成役。振听时仍可自摸。\n立直押 1 点生命，立直后只能摸切、和牌或进行符合限制的暗杠。"
 	dialog.dialog_text += "\n双立直 2 番：本人首次舍牌宣告，之前双方均未吃、碰、杠。\n不叠加普通立直，同样押 1 点生命。"
 	dialog.dialog_text += "\n\n和牌者收回全部立直注，生命上限 12。庄家和牌多造成 1 点伤害。\n流局时独自未听扣 2，双方未听各扣 1，立直注留到下一局。\n生命归零即出局，双方同时归零则重赛。"
+	dialog.dialog_text += "\n\n道具规则\n开局双方各补 2 件；每种最多 2 件、每方最多 6 件；已有道具与生效护身符带入下一局。道具公开，查看结果仅使用者可见。\n正常摸牌后、出牌前可用 1 件；立直后不可主动使用；和牌优先于道具；杠后补摸、吃碰杠后本次出牌不能用。\n老花镜：查看对手手牌，持续到本次出牌结束。\n铜镜：查看常规牌墙顶 2 张。\n收音机：得知对手当前向听数。\n磁铁：从对手随机夺取 1 件（受双方上限限制）；护身符：抵消本局下一次和牌伤害 2 点后消失，不叠加；绷带：恢复 1 点生命，不超过 12。"
+	dialog.dialog_text += "\n\n当前种子：%d（第 %d 局）" % [duel.round_seed, duel.number]
 	dialog.ok_button_text = "知道了"
+	add_child(dialog)
+	dialog.visibility_changed.connect(func():
+		if not dialog.visible:
+			dialog.queue_free())
+	dialog.popup_centered()
+
+
+func report_dialog() -> void:
+	var body := "本次种子：%d（当前第 %d 局）" % [duel.round_seed, duel.number]
+	if playtest != null:
+		# report_text() 自带标题行“试玩记录”，这里去掉以免与对话框标题重复（report_text 本身保持不变）。
+		var report_lines := playtest.report_text().split("\n")
+		if not report_lines.is_empty() and report_lines[0].strip_edges() == "试玩记录":
+			report_lines.remove_at(0)
+		body += "\n\n" + "\n".join(report_lines).strip_edges()
+	else:
+		body += "\n\n试玩记录未启用（测试模式）"
+	var dialog := AcceptDialog.new()
+	dialog.title = "试玩记录"
+	dialog.dialog_text = body
+	dialog.ok_button_text = "关闭"
+	dialog.dialog_autowrap = true
+	dialog.min_size = Vector2i(660, 0)
 	add_child(dialog)
 	dialog.visibility_changed.connect(func():
 		if not dialog.visible:
@@ -274,6 +353,7 @@ func show_settlement(v: Dictionary) -> void:
 		var name_text := "我方" if seat == 0 else "对手"
 		var delta := "%d → %d" % [s.before[seat], s.after[seat]]
 		var detail := ""
+		var detail_px := 16
 		if v.result.is_empty():
 			detail = "听牌" if v.tenpai[seat] else "未听"
 		elif seat == v.result.winner:
@@ -281,10 +361,18 @@ func show_settlement(v: Dictionary) -> void:
 			if s.paid > s.recovered:
 				detail += "（溢出 %d）" % (s.paid - s.recovered)
 		else:
-			detail = "受到 %d 点伤害" % v.result.damage
+			# 有效伤害取 settlement.damage（已扣除护身符）；result.damage 是原始伤害，不再重复扣减。
+			var raw: int = int(s.get("raw_damage", v.result.damage))
+			var effective: int = int(s.get("damage", v.result.damage))
+			detail = "受到 %d 点伤害" % effective
+			if s.get("guard_used", false) == true:
+				# 抵消数按实际生效值写（原伤害 1 点时只抵消 1，不写成抵消 2）。
+				var offset: int = mini(2, raw - effective)
+				detail = "受到 %d 点伤害（护身符抵消 %d，原 %d）" % [effective, offset, raw]
+				detail_px = 14
 		var x: int = 253 + seat * 270
 		label(name_text + "   " + delta, x, 620, 270, 22, TEXT)
-		label(detail, x, 661, 270, 16, MUTED)
+		label(detail, x, 661, 270, detail_px, MUTED)
 	label("立直注", 792, 620, 160, 17, MUTED)
 	var pot := "留存 %d" % v.pool if more else "重开清零"
 	label(pot if v.result.is_empty() else "已清空", 792, 657, 160, 17, GOLD)
@@ -311,7 +399,7 @@ func refresh() -> void:
 	button("役种表", Rect2(336, 16, 106, 46), rules_dialog, JADE, GOLD)
 	label("立直注 %d" % v.pool, 450, 24, 110, 15, MUTED)
 	label("牌墙   %d" % v.remaining, 553, 18, 174, 23, Color("ff9976") if v.remaining <= 4 else GOLD)
-	label("种子  %d" % duel.round_seed, 822, 24, 156, 15, MUTED)
+	button("试玩记录", Rect2(822, 16, 156, 46), report_dialog, JADE, GOLD)
 	if v.phase != Round.Phase.END:
 		button("提示开" if guide_enabled else "提示关", Rect2(723, 16, 94, 46), toggle_guide, JADE, GOLD)
 	if v.phase != Round.Phase.END:
@@ -324,22 +412,32 @@ func refresh() -> void:
 		if v.double_riichi[seat]:
 			state = "双立直"
 		status.append("%s  %d命  %s" % ["东" if v.dealer == seat else "南", v.life[seat], state])
-	label("对手  " + status[1], 48, 108, 212, 17, GOLD)
+	# 左上空区自上而下：对手状态(102..131) → 血条(136..142) → 已封存(142..160) → 对手道具栏(164..188) → 分隔线(188)。
+	label("对手  " + status[1], 48, 102, 212, 17, GOLD)
 	preload("res://blood_jar.gd").mount(layer, 1, v.life[1])
-	life_bar(v.life[1], 70, 140)
-	label("已封存  %d 张" % v.other_sealed, 64, 144, 174, 15, MUTED)
-	var hidden_count: int = 0 if not v.result.is_empty() and v.result.winner == 1 else v.other_count
-	for i in hidden_count:
-		var x: int = 576 - v.other_count * 19 + i * 38
-		panel(Rect2(x, 96, 35, 45), Color("ac7448"), 4)
-		pieces["back%d" % i] = layer.get_child(-1)
-		panel(Rect2(x + 3, 99, 29, 37), Color("794532"), 3)
-		layer.get_child(-1).reparent(pieces["back%d" % i])
-	show_melds(v.melds[1], 720, 148)
+	life_bar(v.life[1], 70, 136)
+	label("已封存  %d 张" % v.other_sealed, 64, 142, 174, 13, MUTED, 18)
+	var glimpse: Dictionary = v.get("glimpse", {})
+	if not glimpse.is_empty() and int(glimpse.get("seat", -1)) == 1:
+		# 老花镜：对手暗牌改为明牌（沿用对手手牌区，窄牌面，持续到本次出牌结束）。
+		var known: Array = glimpse.get("hand", [])
+		for i in known.size():
+			tile(known[i], 576 - known.size() * 18 + i * 36, 86, true, Callable(), false, true)
+		label("老花镜", 310, 148, 100, 14, GOLD)
+	else:
+		var hidden_count: int = 0 if not v.result.is_empty() and v.result.winner == 1 else v.other_count
+		for i in hidden_count:
+			var x: int = 576 - v.other_count * 19 + i * 38
+			panel(Rect2(x, 96, 35, 45), Color("ac7448"), 4)
+			pieces["back%d" % i] = layer.get_child(-1)
+			panel(Rect2(x + 3, 99, 29, 37), Color("794532"), 3)
+			layer.get_child(-1).reparent(pieces["back%d" % i])
+	# 副露锚点右移到 758：对手 4 组副露时最左一组落在 x302..451，不压左侧道具栏（x80..300）。
+	show_melds(v.melds[1], 758, 148)
 	for seat in 2:
 		if v.riichi[seat] and v.result.is_empty():
 			var y := 414 if seat == 0 else 161
-			var sx := 548 if seat == 0 else 893
+			var sx := 548 if seat == 0 else 911
 			panel(Rect2(sx, y, 66, 9), TEXT)
 			pieces["stick%d" % seat] = layer.get_child(-1)
 			panel(Rect2(sx + 30, y + 1, 7, 7), RED)
@@ -392,7 +490,7 @@ func refresh() -> void:
 			callback = submit.bind(&"toggle", id)
 		elif id in candidates:
 			callback = choose_riichi.bind(true, id)
-			label("选中" if declaration == id else "可立直", left + i * 68 + 4 + (gap if id == v.drawn else 0), 561, 60, 15, GOLD)
+			label("选中" if declaration == id else "可立直", left + i * 68 + 4 + (gap if id == v.drawn else 0), 561, 60, 12, GOLD, 17)
 		elif not choosing and v.can_discard and (id >> 2) not in v.blocked and (not v.riichi[0] or id == v.drawn):
 			callback = submit.bind(&"discard", id)
 		var x: int = left + i * 68 + 4
@@ -405,16 +503,38 @@ func refresh() -> void:
 		if v.can_discard and callback.is_valid():
 			discards[id] = pieces[id]
 		if (id >> 2) in v.blocked:
-			label("禁打", x, 560, 60, 15, GOLD)
+			label("禁打", x, 560, 60, 12, GOLD, 17)
 	if v.phase == Round.Phase.END:
+		if playtest != null:
+			playtest.note_round_end(duel, Time.get_ticks_msec())
+		if duel.number == 1:
+			tutorial_on = false
+		tutorial_text = ""
+		notice_text = ""
+		notice_ms = 0
 		if not v.result.is_empty():
 			show_win(v.result)
 		show_settlement(v)
+		ItemsUI.bars(self, v)
 		return
+	# 首局引导条：仅小局第一局且未跳过时显示；不拦截点击、不暂停计时。
+	if tutorial_active:
+		tutorial_text = Tutorial.describe(v, choosing, v.phase)
+		var tutorial := Tutorial.new()
+		layer.add_child(tutorial)
+		tutorial.setup(tutorial_text, skip_tutorial)
+	else:
+		tutorial_text = ""
 	if guide_enabled and (v.can_select or v.can_discard or v.can_pass):
 		var guide := preload("res://table_guide.gd").new()
 		layer.add_child(guide)
 		guide.setup(v, discards, declaration)
+	# 道具栏与情报条：旧无道具模式（items_enabled=false）不显示，布局与旧测试保持不变。
+	ItemsUI.bars(self, v)
+	var fresh_notice := ""
+	if notice_text != "" and Time.get_ticks_msec() - notice_ms < NOTICE_MS:
+		fresh_notice = notice_text
+	ItemsUI.intel(self, v, fresh_notice)
 	if choosing:
 		var kind := "双立直 2 番" if v.first_uninterrupted else "立直 1 番"
 		var prompt := "点击标记为可立直的牌" if declaration < 0 else "打出 %s  ·  %s  ·  押 1 点生命" % [faces([declaration]), kind]

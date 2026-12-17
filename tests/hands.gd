@@ -3,6 +3,7 @@ extends SceneTree
 const Table = preload("res://table.gd")
 const Round = preload("res://rules/round.gd")
 const Hands = preload("res://table_hands.gd")
+const Playtest = preload("res://rules/playtest.gd")
 var errors := 0
 
 
@@ -18,9 +19,10 @@ func check(ok: bool, message: String) -> void:
 
 func run() -> void:
 	var table := Table.new()
+	table.playtest = Playtest.new("")
 	root.add_child(table)
 	for action in [&"chi", &"pon", &"kan"]:
-		table.start(2)
+		table.start(2, false)
 		var game := table.game
 		game.phase = Round.Phase.RESPONSE
 		game.actor = 0
@@ -49,7 +51,7 @@ func run() -> void:
 			if DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png("res://.godot/pon_done.png")
-	table.start(2)
+	table.start(2, false)
 	var g := table.game
 	g.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 68, 72, 76, 96, 97]
 	g.actor = 0
@@ -68,7 +70,7 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/reveal.png")
 	check(win.moves.back().flip and win.moves.back().ids == [23], "立直和牌后最后翻里指示")
-	table.start(2)
+	table.start(2, false)
 	var before := table.game.view(0)
 	before.indicators = []
 	var after := table.game.view(0)

@@ -2,6 +2,7 @@ extends SceneTree
 
 const Table = preload("res://table.gd")
 const Round = preload("res://rules/round.gd")
+const Playtest = preload("res://rules/playtest.gd")
 var table: Table
 var failures := 0
 
@@ -41,7 +42,7 @@ func select_four() -> void:
 
 
 func finish_round(seed_value: int) -> void:
-	table.start(seed_value)
+	table.start(seed_value, false)
 	select_four()
 	find_button("确认封存").pressed.emit()
 	for step in 64:
@@ -99,7 +100,7 @@ func finish_round(seed_value: int) -> void:
 
 
 func check_choices() -> void:
-	table.start(2)
+	table.start(2, false)
 	var game := table.game
 	game.phase = Round.Phase.RESPONSE
 	game.actor = 0
@@ -119,7 +120,7 @@ func check_choices() -> void:
 
 
 func check_immediate_riichi() -> void:
-	table.start(2)
+	table.start(2, false)
 	var game := table.game
 	# 摸七索补齐七八九索，打东后单骑白，摸牌前尚未听牌。
 	game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
@@ -140,7 +141,7 @@ func check_immediate_riichi() -> void:
 	find_button("东").pressed.emit()
 	find_button("确认立直").pressed.emit()
 	check(game.declaring == 0 and game.rivers[0] == [80], "同一巡宣告并出牌")
-	table.start(2)
+	table.start(2, false)
 	table.game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 68, 72, 76, 96, 80]
 	table.game.actor = 0
 	table.game.drawn = 80
@@ -152,7 +153,7 @@ func check_immediate_riichi() -> void:
 
 
 func check_win() -> void:
-	table.start(2)
+	table.start(2, false)
 	var game := table.game
 	game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 68, 72, 76, 96, 97]
 	game.actor = 0
@@ -176,7 +177,7 @@ func check_win() -> void:
 	find_button("再来一场").pressed.emit()
 	check(table.game.life == [12, 12] and table.game.pool == 0 and table.duel.number == 1, "胜利后重开")
 	for rob in [false, true]:
-		table.start(2)
+		table.start(2, false)
 		game = table.game
 		game.hands[0] = [12, 16, 44, 48, 52, 56, 60, 64, 68, 72, 76, 88, 89]
 		game.actor = 0
@@ -196,7 +197,7 @@ func check_win() -> void:
 
 func check_match_end() -> void:
 	for life in [[1, 1], [1, 3], [6, 4]]:
-		table.start(2)
+		table.start(2, false)
 		var g := table.game
 		g.life = life.duplicate()
 		g.pool = 2
@@ -221,6 +222,8 @@ func check_match_end() -> void:
 
 func run() -> void:
 	table = load("res://table.tscn").instantiate()
+	# 必须在入树前替换：否则 _ready 会先创建默认 Playtest 并开始写真实 user://playtest.jsonl。
+	table.playtest = Playtest.new("")
 	root.add_child(table)
 	await check_choices()
 	await check_immediate_riichi()
@@ -231,7 +234,7 @@ func run() -> void:
 		seeds[Round.new(i).view(0).dealer] = i
 		if seeds.size() == 2:
 			break
-	table.start(seeds[0])
+	table.start(seeds[0], false)
 	var initial := table.game.view(0)
 	select_four()
 	check(table.layer.get_node("Guide").text.contains("保留后"), "封存预览")
@@ -260,11 +263,11 @@ func run() -> void:
 	check(table.game.phase == Round.Phase.RESPONSE and playable().is_empty(), "玩家首次舍牌")
 	find_button("同局重试").pressed.emit()
 	check(table.game.view(0) == initial, "复现开局")
-	table.start(seeds[1])
+	table.start(seeds[1], false)
 	select_four()
 	find_button("确认封存").pressed.emit()
 	check(playable().is_empty(), "等待对手时禁止点击手牌")
-	table.start(seeds[0])
+	table.start(seeds[0], false)
 	await create_timer(1.1).timeout
 	check(table.game.view(0) == initial, "旧局定时器隔离")
 	Engine.time_scale = 12.0
