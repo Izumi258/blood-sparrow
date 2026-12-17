@@ -2,17 +2,17 @@
 from pathlib import Path
 import json
 from math import sin, cos, pi
-from functools import lru_cache
+from brush import glyph
 import numpy as np
-from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
+from PIL import Image, ImageDraw, ImageFilter, ImageChops
 from mesh import write_glb
 
 OUT = Path("assets/models/mahjong")
 OUT.mkdir(parents=True, exist_ok=True)
 S = 4
 W,H = 120,160
-navy,green,red,black = "#102843","#104736","#b01b21","#241c1f"
-bone = "#f3e8cc"
+navy,green,red,black = "#00243d","#003812","#990519","#211718"
+bone = "#fffcf4"
 rng = np.random.default_rng(28)
 
 def xy(*p):
@@ -25,74 +25,93 @@ def oval(x,y,r,c,h=None):
 def line(p,c,w):
     d.line(xy(*p),fill=c,width=round(w*S),joint="curve")
 
-@lru_cache(None)
-def font(sz):
-    f = ImageFont.truetype("C:/Windows/Fonts/NotoSerifJP-VF.ttf",sz)
-    f.set_variation_by_axes([850])
-    return f
-
-def glyph(ch,y,w,h,c):
-    mask = Image.new("L",(600,600))
-    ImageDraw.Draw(mask).text((15,0),ch,255,font(480),anchor="lt")
-    mask = mask.crop(mask.getbbox()).resize(xy(w,h),Image.Resampling.LANCZOS)
-    ink.paste(c,xy(60-w/2,y-h/2,60+w/2,y+h/2),mask)
-
 def disc(x,y,r,c):
-    oval(x,y,r,c)
-    oval(x,y,r*.81,bone)
-    oval(x,y,r*.71,c)
-    n = 6 if r<30 else 16
-    for j in range(n):
-        a = 2*pi*j/n
-        u,v = r*cos(a),r*sin(a)
-        line([x+u*.34,y+v*.34,x+u*.61,y+v*.61],bone,r*.095)
-    if r>30:
-        oval(x,y,r*.48,bone)
-        disc(x,y,r*.437,red)
-    else:
-        oval(x,y,r*.21,bone)
-        oval(x,y,r*.098,c)
+    def dot(radius, color):
+        oval(x,y,r*radius,color)
+    dot(1,c)
+    dot(.84,bone)
+    dot(.75,c)
+    if r>32:
+        for j in range(24):
+            a = j*pi/12
+            p = []
+            for b,k in [(a-.115,.59),(a,.745),(a+.115,.59),(a,.655)]:
+                p.extend([x+r*k*cos(b),y+r*k*sin(b)])
+            d.polygon(xy(*p),fill=bone)
+        dot(.58,bone)
+        disc(x,y,r*.535,red)
+        return
+    # Six lobed petals, each open at the central ring.
+    for j in range(6):
+        a = j*pi/3-pi/2
+        p = []
+        for b in np.linspace(-2.32,2.32,19):
+            u,v = r*(.432+.19*cos(b)),r*.137*sin(b)
+            p.extend([x+u*cos(a)-v*sin(a),y+u*sin(a)+v*cos(a)])
+        line(p,bone,r*.095)
+    dot(.222,bone)
+    dot(.133,c)
 
 def bird():
-    # Fan of seven eye feathers above a crane with a folded wing.
-    for j in range(-3,4):
-        a = j*.347
-        x,y = 61+47*sin(a),75-52*cos(a)
-        line([60,90,x,y],green,10)
-        oval(x,y,9,green,12)
-        oval(x,y,6,bone,8)
-        oval(x,y,4,red if j==0 else navy,5)
-    for x in (44,68):
-        line([x,110,x,137,x-9,144],red,4)
-    oval(58,100,36,green,19)
-    line([68,110,104,94,84,91,103,78,64,91],green,6)
-    line([41,110,26,98,25,77,34,70],green,16)
-    line([41,110,26,98,25,77,34,70],bone,7)
-    line([32,72,8,67],red,4)
-    oval(30,70,10,green)
-    oval(30,70,6,bone)
-    oval(29,69,3,black)
-    oval(33,60,6,red,4)
-    for j in range(3):
-        line([45+j*6,91+j*6,60+j*5,95+j*6,83,89+j*6],bone,2.8)
+    # Peacock with a russet fan, ivory eyespots, layered wing and red feet.
+    brown = "#321c17"
+    fan = []
+    for j in range(112):
+        a = pi*j/56
+        u = 1 if j%2 else 1.13
+        fan.extend([60+35*u*cos(a),47+34*u*sin(a)])
+    d.polygon(xy(*fan),fill=brown)
+    for row,count in enumerate((2,3,4,3)):
+        for j in range(count):
+            x,y = 60+14*(j-(count-1)/2),27+13*row
+            oval(x,y,6.2,bone)
+            oval(x,y,3.8,brown)
+    for x in (46,68):
+        line([x,119,x,139,x-9,139,x-3,141,x-8,147],red,3)
+    for j in range(5):
+        x = 37+j*11
+        line([x,72,x+9,105],green,11)
+        line([x,72,x+9,105],bone,4)
+    for j in range(4):
+        line([57,110,75,95+j*6,87+j*6,78+j*13],green,6)
+        line([57,110,75,95+j*6,87+j*6,78+j*13],bone,1.8)
+    for j in range(4):
+        line([34,95,20,98+j*8,11,107+j*7],green,7)
+        line([34,95,20,98+j*8,11,107+j*7],bone,2)
+    oval(58,115,28,green,13)
+    oval(58,115,24,bone,9)
+    line([51,118,37,104,39,91],green,13)
+    line([51,118,37,104,39,91],bone,7)
+    line([30,94,13,90],red,3)
+    line([34,85,25,75,35,79,34,71,43,84],red,3)
+    oval(39,93,10,green)
+    oval(39,93,7,bone)
+    oval(39,92,3,black)
 
 def bamboo(x,y,h,c,a=0):
     def pt(u,v):
-        return [x+u*cos(a)-v*sin(a),y+u*sin(a)+v*cos(a)]
-    line(pt(0,-h*.4)+pt(0,h*.4),c,h*.33)
-    for v in (-.4,0,.4):
-        line(pt(-h*.207,h*v)+pt(h*.207,h*v),c,h*.177)
-    line(pt(-h*.025,-h*.39)+pt(-h*.025,h*.39),bone,h*.075)
-    line(pt(-h*.14,0)+pt(h*.14,0),c,h*.17)
-    line(pt(-h*.1,0)+pt(h*.1,0),bone,h*.052)
+        return [x+h*(u*cos(a)-v*sin(a)),y+h*(u*sin(a)+v*cos(a))]
+    def cap(u,v,r,color):
+        oval(*pt(u,v),h*r,color)
+    line(pt(0,-.385)+pt(0,.385),c,h*.274)
+    for sign in [-1,1]:
+        cap(0,sign*.403,.102,c)
+        for u in (-.089,.089):
+            cap(u,sign*.366,.112,c)
+        line(pt(0,sign*.33)+pt(0,sign*.075),bone,h*.078)
+        cap(0,sign*.343,.058,bone)
+    for u in [-.09,0,.09]:
+        cap(u,0,.11,c)
+    for v in [-.038,.038]:
+        line(pt(-.09,v)+pt(.09,v),bone,h*.036)
 
 def layout(n):
     if n==1: return [(60,80)]
     if n==2: return [(60,46),(60,114)]
-    if n==3: return [(29,36),(60,80),(91,124)]
-    if n<=5: return [(x,y) for y in (39,121) for x in (31,89)]+([(60,80)] if n==5 else [])
-    if n==6: return [(x,y) for y in (33,80,127) for x in (34,86)]
-    if n==7: return [(25,24),(60,40),(95,56)]+[(x,y) for y in (92,130) for x in (40,80)]
+    if n==3: return [(34,35),(60,80),(86,125)]
+    if n<=5: return [(x,y) for y in (39,121) for x in (34,86)]+([(60,80)] if n==5 else [])
+    if n==6: return [(x,y) for y in (33,80,127) for x in (36,84)]
+    if n==7: return [(27,23),(60,41),(93,59)]+[(x,y) for y in (95,132) for x in (41,79)]
     if n==8: return [(x,y) for y in (26,62,98,134) for x in (40,80)]
     return [(x,y) for y in (33,80,127) for x in (25,60,95)]
 
@@ -101,12 +120,11 @@ def paint(i):
     ink = Image.new("RGBA",xy(W,H))
     d = ImageDraw.Draw(ink)
     if i<2:
-        glyph("一九"[i],42,86,16 if i==0 else 54,black)
-        glyph("萬",111,83,68,red)
+        glyph(oval,"一九"[i],black)
+        glyph(oval,"萬","#8c0513")
     elif 20<=i<=26:
         if i!=24:
-            glyph("東南西北白發中"[i-20],80,92 if i!=26 else 78,103 if i!=26 else 114,
-                  {25:green,26:red}.get(i,black))
+            glyph(oval,"東南西北白發中"[i-20],{25:green,26:"#880316"}.get(i,black))
     else:
         pin = i<=10 or i==27
         n = 5 if i>=27 else i-(1 if pin else 10)
@@ -114,7 +132,7 @@ def paint(i):
         if pin:
             for j,(x,y) in enumerate(points):
                 hot = i==27 or (n==3 and j==1) or (n==5 and j==4) or (n==6 and j>=2) or (n==7 and j<3) or (n==9 and 3<=j<6)
-                disc(x,y,[0,48,29,22,23,21,21,16,16,16][n],red if hot else navy)
+                disc(x,y,[0,51,32,23,23,23,22,17,17,17][n],"#ce1026" if i==27 else red if hot else navy)
         elif n==1:
             bird()
         else:
@@ -122,22 +140,25 @@ def paint(i):
             if n>=6: points = ([(60,29)] if n==7 else [])+[(x,y) for y in ((47,113) if n==6 else (77,128) if n==7 else (44,116) if n==8 else (30,80,130)) for x in ((18,46,74,102) if n==8 else (26,60,94))]
             for j,(x,y) in enumerate(points):
                 hot = i==28 or (n==5 and j==4) or (n==7 and j==0) or (n==9 and j%3==1)
-                a = [0,-.64,.64,0,0,.64,-.64,0][j] if n==8 else 0
-                bamboo(x,y,[0,0,59,55,55,47,51,40,45,40][n],red if hot else green,a)
+                a = [0,.79,-.79,0,0,-.79,.79,0][j] if n==8 else 0
+                h = 43 if a else [0,0,63,61,61,57,59,42,60,42][n]
+                if a:
+                    x += -3 if j%4==1 else 3
+                bamboo(x,y,h,"#ce1026" if i==28 else red if hot else green,a)
         assert len(points)==n
     return ink.resize((W,H),Image.Resampling.LANCZOS)
 
 def material(back=False):
     y,x = np.mgrid[:H,:W]
     edge = np.minimum.reduce([x,y,W-1-x,H-1-y])
-    v = rng.normal(0,1.9,x.shape)-11*np.exp(-edge/5)
+    v = rng.normal(0,1.05,x.shape)-11*np.exp(-edge/5)
     if back:
         # Long fine vascular bundles with short broken fibres.
         v += rng.normal(0,6,W)+5*np.sin(x*.34+np.sin(y/70)*.5)
         for _ in range(120):
             u,t = rng.integers(W),rng.integers(H)
             v[t:t+rng.integers(3,38),u] -= rng.uniform(4,23)
-    return Image.fromarray(np.clip(np.array([194,133,63] if back else [236,222,190])+v[:,:,None],0,255).astype('uint8'))
+    return Image.fromarray(np.clip(np.array([194,133,63] if back else [250,248,240])+v[:,:,None],0,255).astype('uint8'))
 
 def face(i):
     im = material()

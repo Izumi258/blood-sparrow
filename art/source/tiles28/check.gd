@@ -33,12 +33,12 @@ func run():
 		return
 	var camera := Camera3D.new()
 	camera.projection = Camera3D.PROJECTION_ORTHOGONAL
-	camera.size = .172
+	camera.size = .169
 	camera.position = Vector3(0,.035,.30)
 	camera.rotation.x = -.116
 	camera.environment = Environment.new()
 	camera.environment.background_mode = Environment.BG_COLOR
-	camera.environment.background_color = Color("142e29")
+	camera.environment.background_color = Color("244b37")
 	camera.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	camera.environment.ambient_light_color = Color.WHITE
 	camera.environment.ambient_light_energy = .37
@@ -47,17 +47,19 @@ func run():
 	lamp.rotation_degrees = Vector3(-32,-30,0)
 	lamp.light_energy = .68
 	root.add_child(lamp)
-	var ids = [0,4,80,84,88,92,96,100,104,8,12,16,20,25,28,32,36,40,44,48,52,56,61,64,68,72,76,24,60,-1,-1,-1,8,100,12,16]
+	var ids = [80,84,88,92,96,100,104,0,4,-1,
+		44,48,52,56,60,61,64,68,72,76,
+		8,12,16,20,24,25,28,32,36,40,
+		-1,-1,-1,0,80,104,44,8]
 	for i in ids.size():
 		var obj = Tile.new(ids[i])
 		root.add_child(obj)
-		obj.position = Vector3((i%9-4)*.026,.048-floor(i/9.0)*.041,0)
-		if i>=29:
-			obj.rotation.y = [PI,PI-.51,1.57,-.52,.48,PI,PI][i-29]
-		if i>=34:
-			obj.rotation.x = PI/2
-			obj.position.y += .014
-			obj.position.z = -.014
+		obj.position = Vector3((i%10-4.5)*.0234,.044-floor(i/10.0)*.036,0)
+		if i==9: obj.rotation.y = PI
+		if i>=30:
+			obj.rotation.y = [PI,PI-.56,PI/2,-.52,-.52,-.52,-.52,-.52][i-30]
+			obj.position.y -= .008
+			obj.position.x = (i-33.5)*.029
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("res://proof.png")
 	for node in root.get_children():
