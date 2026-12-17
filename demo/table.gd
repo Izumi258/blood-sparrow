@@ -1,6 +1,7 @@
 extends "res://table.gd"
 
 var desk := preload("res://demo/desk.gd").new()
+var tray := preload("res://demo/item_tray.gd").new()
 var latest := -1
 var seen_riichi := [false, false]
 # 画布背景模式下根画布会被画在三维之后，界面必须放进独立画布层才能压在牌桌上方。
@@ -114,6 +115,7 @@ func _ready() -> void:
 	add_child(ui)
 	desk.name = "Desk"
 	add_child(desk)
+	tray.mount(desk)
 	super()
 
 
@@ -299,15 +301,15 @@ func draw_groups(groups: Array, seat: int) -> void:
 
 func refresh() -> void:
 	super()
+	var view := game.view(0)
+	tray.sync(view, game.items_enabled and view.phase != Round.Phase.END)
 	var slot := 0
 	for node in layer.get_children():
 		if node.has_meta("item_key"):
 			node.size = Vector2(80,20)
 			node.position = desk.camera.unproject_position(desk.sockets[slot])-node.size*0.5
 			node.visible = game.phase != Round.Phase.END
-			node.add_theme_stylebox_override("disabled", style(Color("271e17"), 3, 2))
-			node.add_theme_stylebox_override("normal", style(Color("774225"), 3, 2))
-			node.add_theme_font_size_override("font_size", 13)
+			tray.decorate(node, slot, view)
 			slot += 1
 	if slot:
 		if game.phase != Round.Phase.END:

@@ -1,0 +1,122 @@
+extends Node3D
+
+# 托盘上的微缩道具。尺寸以毫米书写，模型仅创建一次，库存来自玩家视图。
+const Items = preload("res://rules/items.gd")
+const BRASS := Color("ce9352")
+const EBONY := Color("261b18")
+const RED := Color("c53127")
+const BONE := Color("f4dfad")
+const STEEL := Color("96b4af")
+var models: Array[Node3D] = []
+var materials := {}
+
+
+func part(root: Node3D, mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
+	if not materials.has(color):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = color
+		mat.metallic = 0.38 if color in [BRASS,STEEL] else 0.04
+		mat.roughness = 0.42
+		materials[color] = mat
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = materials[color]
+	node.position = at * 0.001
+	root.add_child(node)
+	return node
+
+
+func block(root: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInstance3D:
+	var shape := BoxMesh.new()
+	shape.size = size * 0.001
+	return part(root, shape, at, color)
+
+
+func disk(root: Node3D, at: Vector3, radius: float, height: float, color: Color) -> void:
+	var shape := CylinderMesh.new()
+	shape.radial_segments = 16
+	shape.rings = 1
+	shape.top_radius = radius * 0.001
+	shape.bottom_radius = shape.top_radius
+	shape.height = height * 0.001
+	part(root, shape, at, color)
+
+
+func build(root: Node3D, key: StringName) -> void:
+	match key:
+		Items.GLASSES:
+			for side in [-1,1]:
+				var x: int = side*11
+				block(root,Vector3(x,1,-8),Vector3(20,2,2),BRASS)
+				disk(root,Vector3(x,3,1),9.5,2,BRASS)
+				disk(root,Vector3(x,4.2,1),7.8,0.6,Color("427574"))
+				block(root,Vector3(x-2,4.8,-1),Vector3(2,0.6,9),BONE).rotation.y = -0.65
+			block(root,Vector3(0,3,0),Vector3(6,2,2),BRASS)
+		Items.BRONZE:
+			block(root,Vector3(8,2,0),Vector3(24,4,5),BRASS)
+			disk(root,Vector3(-8,2,0),12,4,BRASS)
+			disk(root,Vector3(-8,4.5,0),10,1,STEEL)
+			block(root,Vector3(-10,5.3,-1),Vector3(3,0.5,13),BONE).rotation.y = 0.6
+			disk(root,Vector3(18,2,0),4,4,BRASS)
+		Items.RADIO:
+			block(root,Vector3(0,5,0),Vector3(36,10,18),Color("81422a"))
+			block(root,Vector3(0,10,0),Vector3(33,1,16),EBONY)
+			for i in 5:
+				block(root,Vector3(-14+i*3,11,0),Vector3(1.6,1,12),BRASS)
+			block(root,Vector3(8,11,-4),Vector3(12,1,4),Color("ffab48"))
+			for x in [5,12]:
+				disk(root,Vector3(x,11,4),2.5,2,STEEL)
+		Items.MAGNET:
+			for x in [-10,10]:
+				block(root,Vector3(x,3,0),Vector3(7,6,16),RED)
+				block(root,Vector3(x,3,10),Vector3(7,6,5),STEEL)
+			block(root,Vector3(0,3,-8),Vector3(27,6,7),RED)
+		Items.AMULET:
+			block(root,Vector3(0,2,0),Vector3(28,4,21),RED)
+			block(root,Vector3(0,4.3,0),Vector3(24,0.6,17),Color("892022"))
+			block(root,Vector3(0,5,0),Vector3(10,1,10),BRASS).rotation.y = PI/4
+			block(root,Vector3(0,5.7,0),Vector3(4,1,4),RED)
+			for x in [-14,14]:
+				disk(root,Vector3(x,4,0),3,2,BONE)
+		Items.BANDAGE:
+			block(root,Vector3(6,1,0),Vector3(26,2,15),BONE)
+			disk(root,Vector3(-8,5,0),11,10,BONE)
+			disk(root,Vector3(-8,10.3,0),5,0.6,EBONY)
+			block(root,Vector3(11,2.5,0),Vector3(4,1,13),RED)
+			block(root,Vector3(11,2.5,0),Vector3(12,1,4),RED)
+
+
+func mount(desk) -> void:
+	desk.add_child(self)
+	for i in Items.KEYS.size():
+		var model := Node3D.new()
+		add_child(model)
+		model.name = Items.KEYS[i]
+		model.position = desk.sockets[i] + Vector3(-0.012,0,0)
+		build(model,Items.KEYS[i])
+		models.append(model)
+
+
+func sync(view: Dictionary, enabled: bool) -> void:
+	visible = enabled
+	for i in models.size():
+		var guarding: bool = Items.KEYS[i]==Items.AMULET and view.amulet[0]
+		models[i].visible = enabled and (view.items[i]>0 or guarding)
+
+
+func decorate(node: Button, i: int, view: Dictionary) -> void:
+	var active: bool = Items.KEYS[i]==Items.AMULET and view.amulet[0]
+	var count := "×%d" % view.items[i] if view.items[i]>0 else ""
+	node.text = ("护" if active else "") + count
+	node.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	node.add_theme_font_size_override("font_size",13)
+	node.add_theme_color_override("font_disabled_color",BONE if active else Color("a79884"))
+	node.add_theme_color_override("font_color",Color("ffd67a"))
+	node.add_theme_color_override("font_hover_color",Color.WHITE)
+	for state in ["normal","hover","pressed","disabled"]:
+		var style := StyleBoxFlat.new()
+		style.content_margin_right = 3
+		style.bg_color = Color("edbb6026") if state in ["hover","pressed"] else Color.TRANSPARENT
+		style.border_color = BRASS
+		style.border_width_bottom = 0 if state=="disabled" else 2
+		node.add_theme_stylebox_override(state,style)
