@@ -13,14 +13,15 @@ var led := Label3D.new()
 func cylinder(radius: float, height: float, y: float, tint: Color) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
-	mesh.radial_segments = 24
+	# PS1 低多边形：六棱柱当玻璃罐与液体，侧面是硬折面。
+	mesh.radial_segments = 6
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = height
 	node.mesh = mesh
 	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.albedo_color = tint
-	material.roughness = 0.28
 	if tint.a < 1.0:
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.cull_mode = BaseMaterial3D.CULL_DISABLED
@@ -40,13 +41,14 @@ func mount(desk, seat: int) -> void:
 	desk.box(self,Vector3(0,0.014,0),Vector3(0.060,0.028,0.043),metal)
 	desk.box(self,Vector3(0,0.014,0.022),Vector3(0.048,0.024,0.002),Color("120906"))
 	led.position = Vector3(0,0.014,0.024)
-	led.font_size = 64
-	led.pixel_size = 0.00032
+	led.font_size = 32
+	led.pixel_size = 0.00064
+	led.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	led.outline_size = 0
 	led.modulate = Color("ff5136")
 	add_child(led)
-	cylinder(0.019,STEP*12,BOTTOM+STEP*6,Color("a3d9dc38"))
-	liquid = cylinder(0.017,STEP*12,BOTTOM+STEP*6,Color("9d081c"))
+	cylinder(0.019,STEP*12,BOTTOM+STEP*6,Color("dff1f018"))
+	liquid = cylinder(0.017,STEP*12,BOTTOM+STEP*6,Color("a80d20"))
 	for y in [0.030,0.118]:
 		cylinder(0.022,0.006,y,metal)
 		cylinder(0.0224,0.001,y+0.002,Color("dea875"))
@@ -57,18 +59,21 @@ func mount(desk, seat: int) -> void:
 			Vector3(length,0.0009,0.0006),Color("ffe5a7"))
 
 
+# 罐里装的是已经被抽走的血：满血 12 时空罐，生命越低液面越高，满罐即死。
+# 数值仍旧是 life，这里只是把「剩下多少」换成「被抽走多少」。
 func sync(life: int, snap := false) -> void:
-	if target==life and not snap:
+	var drawn := clampi(12 - life, 0, 12)
+	if target == drawn and not snap:
 		return
-	target = life
-	led.text = "%02d" % life
+	target = drawn
+	led.text = "%02d" % drawn
 	if animation:
 		animation.kill()
-	if snap or level<0:
-		fill(life)
+	if snap or level < 0:
+		fill(drawn)
 	else:
 		animation = create_tween()
-		animation.tween_method(fill,level,float(life),0.45)
+		animation.tween_method(fill, level, float(drawn), 0.45)
 
 
 func fill(value: float) -> void:
