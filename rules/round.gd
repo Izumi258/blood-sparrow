@@ -25,6 +25,7 @@ var result := {}
 var discards := [[], []]
 var missed := [false, false]
 var riichi := [false, false]
+var double_riichi := [false, false]
 var ippatsu := [false, false]
 var declaring := -1
 var life := [12, 12]
@@ -132,11 +133,17 @@ func _resolve_response() -> void:
 	if Hand.complete(hands[actor] + [id], melds[actor].size()):
 		missed[actor] = true
 	if declaring >= 0:
+		# 宣告牌已记入舍牌，响应这张牌的鸣牌尚未执行，不影响双立直。
+		double_riichi[declaring] = discards[declaring].size() == 1 and _uninterrupted()
 		riichi[declaring] = true
 		ippatsu[declaring] = true
 		life[declaring] -= 1
 		pool += 1
 		declaring = -1
+
+
+func _uninterrupted() -> bool:
+	return melds[0].is_empty() and melds[1].is_empty()
 
 
 func can_declare(seat: int, id: int) -> bool:
@@ -157,6 +164,7 @@ func _evaluate(seat: int, reveal := false) -> Dictionary:
 	var context := {"tsumo": tsumo, "rob": rob, "dealer": seat == wall.dealer,
 		"rinshan": tsumo and rinshan, "last": last_normal, "indicators": wall.indicators(),
 		"riichi": riichi[seat], "ippatsu": ippatsu[seat],
+		"double_riichi": double_riichi[seat],
 		"ura": wall.dead.slice(5, 6 + wall.kans * 2, 2) if reveal and riichi[seat] else []}
 	var score := Yaku.evaluate(ids, melds[seat], id, context)
 	if reveal:
@@ -253,6 +261,8 @@ func view(seat: int) -> Dictionary:
 		"phase": phase, "dealer": wall.dealer, "remaining": wall.live.size(),
 		"offer": _offer(seat), "result": result.duplicate(true),
 		"riichi": riichi.duplicate(), "declaring": declaring, "pool": pool, "life": life.duplicate(),
+		"double_riichi": double_riichi.duplicate(),
+		"first_uninterrupted": discards[seat].is_empty() and _uninterrupted(),
 		"may_declare": seat == actor and phase == Phase.DISCARD and drawn >= 0 and not riichi[seat]
 			and life[seat] >= 2 and wall.live.size() >= 4 and Yaku.closed(melds[seat]),
 		"indicator": -1 if phase == Phase.SELECT else wall.dead[4],

@@ -133,7 +133,8 @@ func declarations() -> void:
 	check(g.act(1, &"pass") and g.pool == 1 and g.life[0] == 1, "通过后扣注")
 	g.act(1, &"discard", 97)
 	check(g.view(0).offer.ura == 0 and g.act(0, &"ron"), "和牌前隐藏里宝")
-	check(g.result.base == 2 and g.result.ura == 1 and g.result.yaku.has("一发"), "立直一发里宝")
+	check(g.result.base == 3 and g.result.ura == 1 and g.result.yaku.has("一发"), "双立直一发里宝")
+	check(g.result.yaku.get("双立直") == 2 and not g.result.yaku.has("立直"), "首舍双立直不叠普通立直")
 	g = draw(WHITE, 21)
 	g.hands[1] = BOTH.duplicate()
 	check(g.act(0, &"riichi", 21) and g.act(1, &"ron") and g.pool == 0, "宣告被荣和不扣注")
@@ -141,6 +142,24 @@ func declarations() -> void:
 	g.hands[1] = [81, 82, 84]
 	g.act(0, &"riichi", 80)
 	check(g.act(1, &"pon", 0) and g.riichi[0] and not g.ippatsu[0], "鸣牌打断一发")
+	check(g.double_riichi[0], "宣告牌被碰不取消双立直")
+	g = draw(WHITE, 80)
+	g.discards[1] = [21]
+	check(g.act(0, &"riichi", 80) and g.act(1, &"pass") and g.double_riichi[0], "对手已舍牌仍可首舍双立直")
+	g = draw(WHITE, 80)
+	g.discards[0] = [21]
+	g.hands[1] = [97]
+	g.act(0, &"riichi", 80)
+	g.act(1, &"pass")
+	g.act(1, &"discard", 97)
+	check(g.act(0, &"ron") and g.result.yaku.get("立直") == 1 and not g.double_riichi[0], "后续巡只计普通立直")
+	for action in [&"chi", &"pon", &"ankan", &"kan", &"kakan"]:
+		g = draw(WHITE, 80)
+		g.melds[1] = [{"action": action, "tiles": [84, 85, 86]}]
+		check(g.act(0, &"riichi", 80) and g.act(1, &"pass") and not g.double_riichi[0], "鸣牌后不能双立直")
+	g = draw([8, 12, 16, 20, 24, 28, 48, 52, 56, 96], 80)
+	g.melds[0] = [{"action": &"ankan", "tiles": [88, 89, 90, 91]}]
+	check(g.act(0, &"riichi", 80) and g.act(1, &"pass") and not g.double_riichi[0], "本人暗杠后只计普通立直")
 	g = draw([80, 81, 82, 8, 12, 16, 20, 24, 28, 48, 52, 56, 96], 83)
 	g.riichi[0] = true
 	check(g.act(0, &"ankan", 0), "立直后不改形的暗杠")

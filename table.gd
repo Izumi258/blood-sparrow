@@ -170,6 +170,7 @@ func rules_dialog() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "本版支持的役种"
 	dialog.dialog_text = "1 番　立直、一发、门前清自摸和、断幺九、役牌、平和、一杯口\n　　　海底摸月、河底捞鱼、岭上开花、抢杠\n2 番　七对子、对对和\n混一色 3 番、清一色 6 番，副露各减 1 番。国士无双为役满。\n\n宝牌、赤五和里宝牌不能单独成役。振听时仍可自摸。\n立直押 1 点生命，立直后只能摸切、和牌或进行符合限制的暗杠。\n当前为单局练习，伤害只作预览。"
+	dialog.dialog_text += "\n双立直 2 番：本人首次舍牌宣告，之前双方均未吃、碰、杠。\n不叠加普通立直，同样押 1 点生命。"
 	dialog.ok_button_text = "知道了"
 	add_child(dialog)
 	dialog.visibility_changed.connect(func():
@@ -225,6 +226,8 @@ func refresh() -> void:
 	var status := []
 	for seat in 2:
 		var state := "宣告中" if v.declaring == seat else ("立直" if v.riichi[seat] else "")
+		if v.double_riichi[seat]:
+			state = "双立直"
 		status.append("%s  %d命  %s" % ["东" if v.dealer == seat else "南", v.life[seat], state])
 	label("对手  " + status[1], 48, 108, 212, 17, GOLD)
 	label("已封存  %d 张" % v.other_sealed, 64, 144, 174, 15, MUTED)
@@ -274,11 +277,10 @@ func refresh() -> void:
 		var callback := Callable()
 		if v.can_select and (not v.can_confirm or id in v.marked):
 			callback = submit.bind(&"toggle", id)
-		elif choosing:
-			if id in candidates:
-				callback = choose_riichi.bind(true, id)
-				label("选中" if declaration == id else "可立直", left + i * 68 + 4 + (gap if id == v.drawn else 0), 561, 60, 15, GOLD)
-		elif v.can_discard and (id >> 2) not in v.blocked and (not v.riichi[0] or id == v.drawn):
+		elif id in candidates:
+			callback = choose_riichi.bind(true, id)
+			label("选中" if declaration == id else "可立直", left + i * 68 + 4 + (gap if id == v.drawn else 0), 561, 60, 15, GOLD)
+		elif not choosing and v.can_discard and (id >> 2) not in v.blocked and (not v.riichi[0] or id == v.drawn):
 			callback = submit.bind(&"discard", id)
 		var x: int = left + i * 68 + 4
 		if id == v.drawn:
@@ -291,9 +293,12 @@ func refresh() -> void:
 		show_win(v.result)
 		return
 	if choosing:
-		var prompt := "点击标记为可立直的牌" if declaration < 0 else "打出 %s，押 1 点生命立直" % faces([declaration])
-		label(prompt, 60, 632, 596, 22, GOLD)
-		button("取消", Rect2(750, 624, 160, 56), choose_riichi.bind(false), JADE, TEXT)
+		var kind := "双立直 2 番" if v.first_uninterrupted else "立直 1 番"
+		var prompt := "点击标记为可立直的牌" if declaration < 0 else "打出 %s  ·  %s  ·  押 1 点生命" % [faces([declaration]), kind]
+		label(prompt, 40, 632, 552, 21, GOLD)
+		button("取消", Rect2(610, 624, 120, 56), choose_riichi.bind(false), JADE, TEXT)
+		if declaration >= 0:
+			button("直接打出", Rect2(746, 624, 177, 56), submit.bind(&"discard", declaration), JADE, TEXT)
 		var confirm := submit.bind(&"riichi", declaration) if declaration >= 0 else Callable()
 		button("确认立直", Rect2(952, 624, 226, 56), confirm, GOLD if declaration >= 0 else JADE, INK)
 		return

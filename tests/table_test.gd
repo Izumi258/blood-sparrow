@@ -87,6 +87,8 @@ func finish_round(seed_value: int) -> void:
 		elif v.can_discard and not playable().is_empty():
 			check(playable().size() == v.hand.filter(func(id): return (id >> 2) not in v.blocked).size(), "禁打牌")
 			playable().front().pressed.emit()
+			if find_button("直接打出"):
+				find_button("直接打出").pressed.emit()
 		else:
 			check(false, "无可用操作")
 			return
@@ -111,6 +113,39 @@ func check_choices() -> void:
 	if button:
 		button.pressed.emit()
 		check(game.rinshan and playable().size() == 11 and game.wall.kans == 1, "明杠后可打岭上牌")
+
+
+func check_immediate_riichi() -> void:
+	table.start(2)
+	var game := table.game
+	# 摸七索补齐七八九索，打东后单骑白，摸牌前尚未听牌。
+	game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+	game.actor = 0
+	game.drawn = 68
+	game.phase = Round.Phase.DISCARD
+	table.refresh()
+	find_button("东").pressed.emit()
+	check(game.phase == Round.Phase.DISCARD and game.rivers[0].is_empty(), "点听牌舍牌后等待当巡确认")
+	if not find_button("确认立直"):
+		check(false, "直接点东应可当巡立直")
+		return
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("user://riichi.png")
+	find_button("取消").pressed.emit()
+	check(game.hands[0].size() == 14 and game.pool == 0, "取消不出牌不扣注")
+	find_button("东").pressed.emit()
+	find_button("确认立直").pressed.emit()
+	check(game.declaring == 0 and game.rivers[0] == [80], "同一巡宣告并出牌")
+	table.start(2)
+	table.game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 68, 72, 76, 96, 80]
+	table.game.actor = 0
+	table.game.drawn = 80
+	table.game.phase = Round.Phase.DISCARD
+	table.refresh()
+	find_button("东").pressed.emit()
+	find_button("直接打出").pressed.emit()
+	check(table.game.declaring == -1 and table.game.rivers[0] == [80], "起手听牌可选择默听")
 
 
 func check_win() -> void:
@@ -155,6 +190,7 @@ func run() -> void:
 	table = load("res://table.tscn").instantiate()
 	root.add_child(table)
 	await check_choices()
+	await check_immediate_riichi()
 	await check_win()
 	var seeds := {}
 	for i in 128:
@@ -170,6 +206,8 @@ func run() -> void:
 	find_button("确认封存").pressed.emit()
 	check(playable().size() == 14, "玩家庄家可舍牌")
 	playable().back().pressed.emit()
+	if find_button("直接打出"):
+		find_button("直接打出").pressed.emit()
 	check(table.game.phase == Round.Phase.RESPONSE and playable().is_empty(), "玩家首次舍牌")
 	find_button("同局重试").pressed.emit()
 	check(table.game.view(0) == initial, "复现开局")

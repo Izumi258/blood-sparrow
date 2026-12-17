@@ -49,7 +49,10 @@ static func _common(tiles: Array, menzen: bool, context: Dictionary) -> Dictiona
 	if menzen and context.tsumo:
 		y["门前清自摸和"] = 1
 	if menzen and context.riichi:
-		y["立直"] = 1
+		if context.double_riichi:
+			y["双立直"] = 2
+		else:
+			y["立直"] = 1
 		if context.ippatsu:
 			y["一发"] = 1
 	if context.rob:
