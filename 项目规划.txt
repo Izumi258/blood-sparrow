@@ -184,5 +184,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　点棒在盘上发灰的修正（按玩家反馈“应该是白色的”）。原因是牌桌环境光偏冷（c5dce3、能量 0.47），点棒竖侧面吃不到暖平行光，象牙色被读成金属灰。demo/stick.gd 棒身改为 #f6f1e7、roughness 0.86、metallic_specular 0.35，并加 0.45 的暖自发光（#fff1de），低机位与游戏机位都读成白色；红/黑点墨不变。另在静置校样脚本里补上 set_dealer/show_remaining，避免预览里风位空白。tests/sticks.gd 与 table_test --perspective 0 失败；stick.png、stick_flight.gif 已重出。
 
+2026-12-17　开始菜单与立直 BGM。新增 ui/menu.tscn + ui/menu.gd：房间画布背景、标题、开始对局（切换 demo/table.tscn）、退出；菜单用 Sfx.music_on 播放与局内相同的 BGM，并应用 user://settings.json 的音量与声音开关。project.godot 主场景改为 ui/menu.tscn；3D牌桌试玩.cmd 与稳定副本“开始试玩.cmd”去掉场景参数走主菜单（二维入口“启动死和.cmd”不变）。立直音乐：玩家提供的《Raise or Fold》NCM 用 .work/Ncm.cs（Add-Type 本地编译，未装第三方包）离线解密为 assets/audio/bgm/raise_or_fold.mp3；sfx.gd 新增 riichi_music/restore_music 与 _bgm_stream，play_cues 的 riichi 分支切曲，open_round 恢复默认；点棒声与宣言语音不变。新增 tests/menu.gd（8 项：立直切曲/恢复/无音乐安全、菜单标题按钮、菜单与局内同曲）。audio、二维/三维 table_test 全过；菜单截图 .work/menu.png 已确认。授权限制同既有 BGM（仅本地试玩，发布前须替换），已写入 assets/audio/bgm/README.txt。稳定副本同步到本提交。
+
 可直接复制给新对话的任务
 请在 E:\AIgame 继续开发《死和》。先读 AGENTS.md、ANGENTS.md 和项目规划.txt，检查 Git 状态与最新交接记录。按当前里程碑完成下一个可验证切片。常规技术决策由你负责，用适合新手的中文说明如何运行和验收。修改前检验，完成后测试、更新交接记录并提交本地 Git。

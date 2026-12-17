@@ -12,6 +12,9 @@ const AMBIENT_DUCKED := -27.0
 ## 背景音乐直接读取 mp3 字节，不依赖 Godot 导入缓存；版权说明见同目录 README.txt。
 const BGM_PATH := "res://assets/audio/bgm/jakki_no_sukutsu.mp3"
 const BGM_DB := -13.0
+## 立直后的背景音乐（玩家提供曲目，授权限制同 BGM，见 assets/audio/bgm/README.txt）。
+const RIICHI_BGM_PATH := "res://assets/audio/bgm/raise_or_fold.mp3"
+var riichi_active := false
 ## 吃碰杠语音包：每位配音者一个目录，按人分组，便于切换。来源与授权见 assets/audio/calls/README.txt。
 const CALL_DIR := "res://assets/audio/calls/"
 const CALL_PACKS := ["hisa", "kai", "sakurai"]
@@ -219,6 +222,40 @@ func music_on() -> void:
 	music.volume_db = BGM_DB
 	add_child(music)
 	music.play()
+
+
+func _bgm_stream(path: String) -> AudioStreamMP3:
+	if not FileAccess.file_exists(path):
+		return null
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.is_empty():
+		return null
+	var stream := AudioStreamMP3.new()
+	stream.data = bytes
+	stream.loop = true
+	return stream
+
+
+## 立直后切换为背景音乐；下一小局 open_round 时恢复默认曲目。
+func riichi_music() -> void:
+	if riichi_active or music == null:
+		return
+	var stream := _bgm_stream(RIICHI_BGM_PATH)
+	if stream == null:
+		return
+	music.stream = stream
+	music.play()
+	riichi_active = true
+
+
+func restore_music() -> void:
+	if not riichi_active or music == null:
+		return
+	riichi_active = false
+	var stream := _bgm_stream(BGM_PATH)
+	if stream != null:
+		music.stream = stream
+		music.play()
 
 
 func set_muted(state: bool) -> void:

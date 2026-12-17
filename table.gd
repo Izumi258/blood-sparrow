@@ -252,6 +252,8 @@ func open_round() -> void:
 	refresh()
 	play_hands({}, pieces, {}, game.view(0))
 	opening_audio()
+	if sfx != null:
+		sfx.restore_music()
 
 
 ## 开局音效：二维版立即打牌墙声；三维版由起牌批次在动作时刻播放。
@@ -313,9 +315,10 @@ func play_cues(before: Dictionary, after: Dictionary) -> void:
 			sfx.play_call(String(cue.get("call", "kan" if key == "kan" else "pon")))
 			continue
 		if key == "riichi":
-			# 点棒落桌照常发声，再叠一句立直宣言。
+			# 点棒落桌照常发声，再叠一句立直宣言；立直后背景音乐切换为指定曲目。
 			sfx.play("riichi")
 			sfx.play_call("rich")
+			sfx.riichi_music()
 			continue
 		if key == "win":
 			sfx.play_call(String(cue.get("call", "ron")))
