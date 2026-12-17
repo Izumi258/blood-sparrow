@@ -7,8 +7,8 @@
 const LENGTH := 0.069
 const WIDTH := 0.007
 const THICK := 0.003
-const IVORY := Color("f0e2d2")
-const INKS := {"dot_red": Color("c0273a"), "dot_black": Color("2a2724"), "body": Color("f0e2d2")}
+const IVORY := Color("f6f1e7")
+const INKS := {"dot_red": Color("c0273a"), "dot_black": Color("2a2724"), "body": Color("f6f1e7")}
 const FILES := {100: "100", 1000: "1k", 5000: "5k", 10000: "10k"}
 # 模型顶面已经雕出点坑，这里只在坑底压一片对应颜色的圆片当墨；
 # 坐标沿用实物照片的点阵（沿棒长、沿棒宽的比例），坑距与模型一致。
@@ -251,7 +251,15 @@ static func _tenbou_mesh(value: int) -> ArrayMesh:
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var ink := StandardMaterial3D.new()
 		ink.albedo_color = INKS.get(name, IVORY)
-		ink.roughness = 0.46 if name == "body" else 0.55
+		# 低机位掠射时高光会把象牙色洗成金属灰，棒身故意做得比牌面更哑。
+		ink.roughness = 0.86 if name == "body" else 0.62
+		ink.metallic = 0.0
+		ink.metallic_specular = 0.35
+		if name == "body":
+			# 环境是冷色，竖侧面吃不到暖光会发灰，补一点很弱的暖自发光让棒子保持象牙白。
+			ink.emission_enabled = true
+			ink.emission = Color("fff1de")
+			ink.emission_energy_multiplier = 0.45
 		if name != "body":
 			ink.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mesh.surface_set_material(mesh.get_surface_count() - 1, ink)
