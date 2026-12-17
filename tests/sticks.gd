@@ -50,8 +50,26 @@ func run() -> void:
 	var second: Vector3 = desk.sticks[1].position
 	check(absf(first.y - Desk.POOL_Y - Stick.THICK * 0.5) < 1e-6, "贴盘高度 %.4f" % first.y)
 	check(absf(first.x) <= Desk.POOL_SPREAD.x + 1e-6 and absf(first.z) <= Desk.POOL_SPREAD.y + 1e-6, "落点在盘心附近随机")
-	check(absf(first.z - second.z) >= Desk.STICK_CLEAR.y or absf(first.x - second.x) >= Desk.STICK_CLEAR.x, "两根立直注互不重叠")
-	check(absf(desk.sticks[1].yaw) <= 0.05 + 1e-6, "平放时只带轻微歪斜")
+	var gap: float = desk._gap(first, desk.sticks[0].get_meta("yaw"), second, desk.sticks[1].get_meta("yaw"))
+	check(gap >= Desk.STICK_GAP - 1e-6, "两根立直注互不重叠（间距 %.3f）" % gap)
+	var yaw: float = desk.sticks[1].yaw
+	check(yaw >= 0.0 and yaw < TAU, "平放朝向落在 0–2π")
+	# 再抽几次站位，朝向应当明显分散，而不是都近乎平行。
+	var angles := [yaw]
+	for i in 5:
+		angles.append(desk.stick_slot()[1])
+	var spread := 0.0
+	for i in angles.size():
+		for j in range(i + 1, angles.size()):
+			var delta := absf(angles[i] - angles[j])
+			spread = maxf(spread, minf(delta, TAU - delta))
+	check(spread > 0.5, "朝向随机分散，最大夹角差 %.2f" % spread)
+	# 随机朝向后整根棒仍要留在 140 毫米盘面里。
+	for stick in desk.sticks:
+		var reach := Vector2(absf(cos(stick.yaw)), absf(sin(stick.yaw)))
+		var x: float = absf(stick.position.x) + (reach.x * Stick.LENGTH + reach.y * Stick.WIDTH) * 0.5
+		var z: float = absf(stick.position.z) + (reach.y * Stick.LENGTH + reach.x * Stick.WIDTH) * 0.5
+		check(x <= 0.070 + 1e-6 and z <= 0.070 + 1e-6, "整根棒留在盘内 %.3f / %.3f" % [x, z])
 	desk.sync_pool(1)
 	check(desk.sticks.size() == 1, "立直注减少时收回")
 	desk.sync_pool(0)

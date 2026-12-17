@@ -82,9 +82,10 @@ func rest_at(target: Vector3, angle := 0.0) -> void:
 
 # 新投入的棒：每根的出手高度、方向、翻滚和落姿都随机，但轨迹用同一套积分倒推，
 # 所以松手后是一条自然的抛物线，最后正好停在盘心附近的目标点上。近座轻推，对座抛来。
-func launch(target: Vector3, seat: int) -> void:
+# angle 由场风盘给出（0–2π 随机），不传则自己随机；出手方向仍按座位从近端/远端来。
+func launch(target: Vector3, seat := 0, angle := INF) -> void:
 	rest_y = target.y
-	yaw = randf_range(-0.06, 0.06)
+	yaw = randf_range(0.0, TAU) if is_inf(angle) else angle
 	_roll = randf_range(0.0, TAU)
 	_flat = 0.0
 	var side := -1.0 if randf() < 0.5 else 1.0
@@ -98,7 +99,6 @@ func launch(target: Vector3, seat: int) -> void:
 		_velocity = Vector3(side * randf_range(0.02, 0.09), randf_range(-0.08, -0.02),
 			randf_range(0.30, 0.52))
 		_spin = side * randf_range(5.0, 11.0)
-	_velocity = _velocity.rotated(Vector3.UP, yaw)
 	var offset := _predict()
 	position.x = target.x - offset.x
 	position.z = target.z - offset.y
@@ -260,8 +260,9 @@ static func _tenbou_mesh(value: int) -> ArrayMesh:
 			ink.emission_enabled = true
 			ink.emission = Color("fff1de")
 			ink.emission_energy_multiplier = 0.45
-		if name != "body":
-			ink.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# 3mf 的表面绕着打印机的朝外方向，和 Godot 的顺时针正面相反；关掉剔除，
+		# 否则顶面被当背面剔掉，低机位会看穿到棒子内壁，像一根空心槽钢。
+		ink.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mesh.surface_set_material(mesh.get_surface_count() - 1, ink)
 	_cache[value] = mesh
 	return mesh

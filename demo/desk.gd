@@ -109,26 +109,53 @@ func _ready() -> void:
 	add_child(tiles)
 
 
-# 立直注落在盘心附近，位置随机但不压到已有的棒。盘面 140 毫米见方，棒长 69 毫米，
-# 所以横向给 ±28 毫米、纵向给 ±45 毫米；平行摆放，靠纵向间距让开（7 毫米宽留 3 毫米余量）。
-const POOL_SPREAD := Vector2(0.028, 0.045)
-const STICK_CLEAR := Vector2(0.071, 0.010)
+# 立直注落在盘心附近，位置与朝向都随机，但整根棒必须留在盘面内、且不压到已有的棒。
+# 盘面 140 毫米见方、棒长 69 毫米：中心横向 ±28、纵向 ±30 毫米，任意角度下棒尖都不出盘。
+const POOL_SPREAD := Vector2(0.028, 0.030)
+const STICK_GAP := 0.010
 
 
-func stick_slot() -> Vector3:
+# 返回 [落点, 朝向]；朝向取 0–2π，落点用拒绝采样避开已有的棒。
+func stick_slot() -> Array:
 	var rest := POOL_Y + Stick.THICK * 0.5
-	for attempt in 24:
+	for attempt in 48:
 		var spot := Vector3(randf_range(-POOL_SPREAD.x, POOL_SPREAD.x), rest,
 			randf_range(-POOL_SPREAD.y, POOL_SPREAD.y))
+		var angle := randf_range(0.0, TAU)
 		var clear := true
 		for other in sticks:
 			var at: Vector3 = other.get_meta("spot", other.position)
-			if absf(at.z - spot.z) < STICK_CLEAR.y and absf(at.x - spot.x) < STICK_CLEAR.x:
+			if _gap(spot, angle, at, other.get_meta("yaw", other.yaw)) < STICK_GAP:
 				clear = false
 				break
 		if clear:
-			return spot
-	return Vector3(0, rest, 0)
+			return [spot, angle]
+	# 盘上挤不下时退回盘心、随机朝向，至少不会完全重合。
+	return [Vector3(0, rest, 0), randf_range(0.0, TAU)]
+
+
+# 两根棒在盘面上的最短距离：把棒当成线段取线段间距，相交记 0。
+func _gap(one: Vector3, one_angle: float, other: Vector3, other_angle: float) -> float:
+	var half := Stick.LENGTH * 0.5
+	var a := Vector2(cos(one_angle), -sin(one_angle)) * half
+	var b := Vector2(cos(other_angle), -sin(other_angle)) * half
+	return _segments(Vector2(one.x, one.z) - a, Vector2(one.x, one.z) + a,
+		Vector2(other.x, other.z) - b, Vector2(other.x, other.z) + b)
+
+
+static func _segments(a0: Vector2, a1: Vector2, b0: Vector2, b1: Vector2) -> float:
+	var da := a1 - a0
+	var db := b1 - b0
+	if da.cross(b0 - a0) * da.cross(b1 - a0) < 0.0 and db.cross(a0 - b0) * db.cross(a1 - b0) < 0.0:
+		return 0.0
+	return minf(minf(_edge(a0, b0, b1), _edge(a1, b0, b1)),
+		minf(_edge(b0, a0, a1), _edge(b1, a0, a1)))
+
+
+static func _edge(p: Vector2, a: Vector2, b: Vector2) -> float:
+	var ab := b - a
+	var t := clampf((p - a).dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0)
+	return p.distance_to(a + ab * t)
 
 
 # declared 为刚宣告立直的座位：只有它那根播放下落，其余直接摆好；count 变小则收回。
@@ -139,15 +166,18 @@ func sync_pool(count: int, declared := -1) -> void:
 		gone.queue_free()
 	while sticks.size() < count:
 		var index := sticks.size()
-		var spot := stick_slot()
+		var slot := stick_slot()
+		var spot: Vector3 = slot[0]
+		var angle: float = slot[1]
 		var stick = Stick.new()
 		stick.name = "stick%d" % index
 		stick.set_meta("spot", spot)
+		stick.set_meta("yaw", angle)
 		pool.add_child(stick)
 		if index == count - 1 and declared >= 0:
-			stick.launch(spot, declared)
+			stick.launch(spot, declared, angle)
 		else:
-			stick.rest_at(spot, randf_range(-0.05, 0.05))
+			stick.rest_at(spot, angle)
 		sticks.append(stick)
 
 
