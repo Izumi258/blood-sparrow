@@ -36,6 +36,8 @@ func silence(sfx) -> void:
 		player.stop()
 	if sfx.ambient != null:
 		sfx.ambient.stop()
+	if sfx.music != null:
+		sfx.music.stop()
 
 
 func run() -> void:
@@ -96,6 +98,12 @@ func _test_sfx() -> void:
 	check(sfx.ambient.volume_db < normal, "立直时压低环境声")
 	sfx.set_ducked(false)
 	check(is_equal_approx(sfx.ambient.volume_db, normal), "取消压低后恢复音量")
+	check(FileAccess.file_exists(Sfx.BGM_PATH), "BGM 文件在库内")
+	sfx.music_on()
+	check(sfx.music != null and sfx.music.playing, "背景音乐开始播放")
+	check(sfx.music.stream is AudioStreamMP3 and sfx.music.stream.loop, "背景音乐循环")
+	check(sfx.music.stream.get_length() > 180.0, "背景音乐可解码（约 3.5 分钟）")
+	check(sfx.music.bus == &"Music", "背景音乐走 Music 总线")
 	silence(sfx)
 	sfx.queue_free()
 	await process_frame
@@ -129,6 +137,7 @@ func _test_table() -> void:
 		return
 	check(table.sfx.voices.size() == Sfx.VOICES, "牌桌播放池")
 	check(table.sfx.ambient != null and table.sfx.ambient.playing, "牌桌开局环境音")
+	check(table.sfx.music != null and table.sfx.music.playing, "牌桌开局背景音乐")
 	var hand: Array = table.game.view(0).hand
 	table.sfx.last_key = ""
 	table.submit(&"toggle", hand[0])

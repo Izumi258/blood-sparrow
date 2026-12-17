@@ -92,6 +92,7 @@ func _ready() -> void:
 		sfx = Sfx.new()
 		add_child(sfx)
 		sfx.ambient_on()
+		sfx.music_on()
 	if playtest == null:
 		playtest = Playtest.new()
 	start(randi())

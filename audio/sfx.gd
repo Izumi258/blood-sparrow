@@ -9,6 +9,9 @@ const BUSES := ["SFX", "Ambient", "Music"]
 const VOICES := 10
 const AMBIENT_NORMAL := -17.0
 const AMBIENT_DUCKED := -27.0
+## 背景音乐直接读取 mp3 字节，不依赖 Godot 导入缓存；版权说明见同目录 README.txt。
+const BGM_PATH := "res://assets/audio/bgm/jakki_no_sukutsu.mp3"
+const BGM_DB := -13.0
 
 ## UI 点击优先用 CC0 素材（Kenney UI Audio，见 assets/audio/ui/LICENSE.txt），缺失时回落到合成音。
 const CC0 := {
@@ -44,6 +47,7 @@ var streams := {}
 var cc0_loaded := {}
 var voices: Array = []
 var ambient: AudioStreamPlayer
+var music: AudioStreamPlayer
 var next_voice := 0
 var muted := false
 var ducked := false
@@ -127,6 +131,25 @@ func set_ducked(state: bool) -> void:
 	ducked = state
 	if ambient != null:
 		ambient.volume_db = AMBIENT_DUCKED if state else AMBIENT_NORMAL
+
+
+## 背景音乐整场循环，不随小局重开；音量与静音跟随 Music 总线。
+func music_on() -> void:
+	if music != null or not FileAccess.file_exists(BGM_PATH):
+		return
+	var bytes := FileAccess.get_file_as_bytes(BGM_PATH)
+	if bytes.is_empty():
+		return
+	var stream := AudioStreamMP3.new()
+	stream.data = bytes
+	stream.loop = true
+	music = AudioStreamPlayer.new()
+	music.name = "Music"
+	music.bus = &"Music"
+	music.stream = stream
+	music.volume_db = BGM_DB
+	add_child(music)
+	music.play()
 
 
 func set_muted(state: bool) -> void:
