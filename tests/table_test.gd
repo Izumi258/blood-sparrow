@@ -242,7 +242,7 @@ func run() -> void:
 	table.start(seeds[0], false)
 	var initial := table.game.view(0)
 	if "--perspective" in OS.get_cmdline_user_args():
-		await create_timer(1.8).timeout
+		await create_timer(2.8).timeout
 		var target: int = initial.hand[8]
 		var at: Vector2 = table.pieces[target].get_rect().get_center()
 		for pressed in [true,false]:
@@ -349,7 +349,7 @@ func check_projection(seed_value: int) -> void:
 	for id in g.view(0).hand:
 		check(table.pieces[id].position.y > 400, "我方摊牌仍在近端")
 	var children_before := table.layer.get_child_count()
-	check(table.play_hands({}, {}, {}, g.view(0)) == 0.0 and table.layer.get_child_count() == children_before, "三维版不再生成二维手部动画")
+	check(table.play_hands({}, {}, {"turn": 1}, g.view(0)) == 0.0 and table.layer.get_child_count() == children_before, "三维版不再生成二维手部动画")
 	check(table.play_hands({}, table.pieces, {}, g.view(0)) > 0.0, "开局有三维起牌动画")
 	for seat in 2:
 		for id in g.rivers[seat]:
