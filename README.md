@@ -10,6 +10,8 @@ Windows 中文原型，使用 Godot 4.5.1 stable 标准版和 GDScript。与 AI 
 
 双击 `3D手部演示.cmd` 可单独查看手部动作：依次摸牌、摸切、对座打红中、双手推倒荣和。空格暂停，R 重播，Esc 退出。当前手部使用 CC0 骨骼手模，抓取、推牌、空手分别切换捏合、张开、放松手型。
 
+双击 `手部动作观察.cmd` 打开分段动作实验室。左侧面板可播放/暂停、拖动时间轴、按 `1`–`5` 跳段、`←`/`→` 微调；右上角是跟随抓握点的手部特写，绿色点是抓握点，橙色点是实体牌中心。五段依次为起牌、封存、理牌、加杠待抢、道具操作，每段独立重演。发现接触位置、翻面时机或待抢窗口不对时，记下分段名与秒数即可反馈。
+
 1. 点下方手牌，上移并标有“封”的牌将被移除。再点一次取消。中间一排预览保留的牌。
 2. 选满四张后点“确认封存”。左侧显示你的四张封存牌，对手只知道数量。确认后无法取回。
 3. 东家先摸。你坐庄时，最右侧隔开的牌是新摸的牌，点击任意一张手牌舍出。对手坐庄时会自动出牌。
@@ -90,6 +92,7 @@ $godot = '.\.tools\Godot_v4.5.1-stable_win64_console.exe'
 & $godot --headless --path . --script res://tests/river_ui.gd
 & $godot --headless --path . --script res://tests/hands.gd
 & $godot --headless --path . --script res://tests/hand_model.gd
+& $godot --headless --path . --script res://tests/hand_lab.gd
 & $godot --headless --path . --script res://tests/tutorial.gd
 & $godot --headless --path . --script res://tests/items_ui.gd
 & $godot --headless --path . --script res://tests/report_ui.gd
@@ -103,7 +106,7 @@ $godot = '.\.tools\Godot_v4.5.1-stable_win64_console.exe'
 - `items.gd`：六件道具的获取、上限、使用窗口、效果、护身符结算、隐藏字段、起手听牌与首次立直、按座位保存的收音机/铜镜情报（互不覆盖）、重试与跨局。
 - `items_ai.gd`：AI 使用道具的固定局面、优先级、一次一动作、无情报时选牌与旧版逐位一致，以及情报不被对方覆盖。`items_match.gd`：整场跨局/重试/108 张守恒（含回血）/道具随机源独立于牌墙。
 - `playtest.gd`：试玩记录与报告聚合（场次、局数、耗时、起手听牌、首立巡、庄胜、流局、每场局数、工具使用与护符抵消、弃场与重开）。
-- `table_test.gd`：三种和牌按钮、立直选择与取消、双方坐庄、重开。`hands.gd`：鸣牌/自摸/放棒等手部动画轨迹。`hand_model.gd`：手模 26 骨骼、六种手型轨道、抓握指尖位移与演示场景手型切换。`tutorial.gd`：首局引导的显示、文案切换、跳过与重开。`items_ui.gd`：封存阶段、六件道具点击、情报条、护符结算、跨局与 AI 道具提示。`report_ui.gd`：顶栏按钮、报告对话框、真实记录与弃场/重开、测试不写用户记录。
+- `table_test.gd`：三种和牌按钮、立直选择与取消、双方坐庄、重开。`hands.gd`：鸣牌/自摸/放棒等手部动画轨迹。`hand_model.gd`：手模 26 骨骼、六种手型轨道、抓握指尖位移与演示场景手型切换。`hand_lab.gd`：五段动作的分段跳转、实体牌跟随抓握点、起牌/封存/理牌/加杠/道具的落位与时间轴控件。`tutorial.gd`：首局引导的显示、文案切换、跳过与重开。`items_ui.gd`：封存阶段、六件道具点击、情报条、护符结算、跨局与 AI 道具提示。`report_ui.gd`：顶栏按钮、报告对话框、真实记录与弃场/重开、测试不写用户记录。
 - `balance.gd`：无道具 256 场整场基线（1941 小局）。`balance_items.gd`：同种子对照带道具 256 场（3747 小局）并输出道具使用/治疗/护符/磁铁统计。
 
 规则入口为 `rules/round.gd` 的 `act` 和 `view`。座位 0 为玩家，1 为对手。牌河横置由公开的 `view.sideways[seat]` 提供；`riichi_tile`、`riichi_called` 仅在规则内部使用，不进入视图。内存中的 `history` 包括种子、庄家、已接受的动作和摸牌，含隐藏信息，仅供本地调试。AI 优先和牌，其次杠、碰、吃。舍牌时优先保留相邻数牌、对子与赤牌，选定舍牌可以立直时会立直。
