@@ -110,5 +110,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　牌面改用 mahjong_graphic 素材（用户指定）。29 面全部换为 lietxia/mahjong_graphic 的 800×1095 透明底 PNG（M+ 字体许可，可商用可修改，vendor/LICENSE.txt 随件入库；部分图形源自 I.Mahjong），母版改名后放 art/source/tiles28/vendor/，`python -B art/source/tiles28/vendor_build.py` 等比缩放居中叠原象牙底纹，按原位置写回 1024×672 图集；竹背/牌身/竹侧三格与 UV、GLB 均不动，白板按素材惯例留空，赤五取 0p/0s。check.gd 校验 108 张映射、尺寸与轴向通过，牌面与牌山校样已重出；上一版自绘第二稿与第三稿（build.py、v03/）保留作历史稿。此前交接条目中“第三方牌面方案未采用”以本条为准。同批修掉两处表现层阻断：房间二维背景必须经 WorldEnvironment 才能在 BG_CANVAS 下落到三维之后，挂在 Camera3D.environment 会把整张牌桌盖黑；界面改由 table.gd 的 ui_root() 挂进 CanvasLayer(1)，否则道具按钮与“我的封存”等文字被三维遮住。右侧道具托盘槽距改为 0.036 米、按钮固定 80×20，消除相邻热区重叠，table_test -- --perspective 稳定通过。17 组非平衡测试全部为 0 失败，平衡对照未重跑（图集不影响规则）。仍未提交项：三维双血罐 reservoir.gd 与道具托盘（本次一并提交）、demo/compass.gd 等；M3 真人试玩、M4 人物与手部正式件、六件道具模型、三维房间仍待做。
 
+2026-12-17　vendor 方案复验与校样补充。重跑 vendor_build.py 结果与 ed8097e 已提交图集一致；table_test（二维与 --perspective）、river_ui 复跑全过。修复 v03/desk_proof.gd：桌面环境已移到 WorldEnvironment，校样改为遍历该节点设单色背景，不再读 camera.environment（原写法在新结构下必崩）；新增实桌校样 art/previews/tile28_vendor_desk.png（试玩机位，近排立牌加两排平放，vendor 牌面）。牌面与牌山校样由 check.gd 再次重出（同为 vendor 牌面，1280×720）。M3 真人试玩仍待用户进行。
+
 可直接复制给新对话的任务
 请在 E:\AIgame 继续开发《死和》。先读 AGENTS.md、ANGENTS.md 和项目规划.txt，检查 Git 状态与最新交接记录。按当前里程碑完成下一个可验证切片。常规技术决策由你负责，用适合新手的中文说明如何运行和验收。修改前检验，完成后测试、更新交接记录并提交本地 Git。

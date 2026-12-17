@@ -12,7 +12,9 @@ func run():
 	var desk := Desk.new()
 	root.add_child(desk)
 	# 试玩背景由独立画布层提供，校样没有该层，改回单色便于评审。
-	desk.camera.environment.background_mode = Environment.BG_COLOR
+	for node in desk.get_children():
+		if node is WorldEnvironment:
+			node.environment.background_mode = Environment.BG_COLOR
 	# 近排立牌、中排与远排平放，对应实机手牌和两条牌河的投影尺寸。
 	for j in IDS.size():
 		var x := (j-4.5)*0.0215
