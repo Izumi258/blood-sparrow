@@ -9,22 +9,40 @@ const DICE_TIME := 0.9
 const DEAL_AT := 1.4
 
 var desk
+var sound
 var ring: Node3D
+var track: Tween
 var rng := RandomNumberGenerator.new()
 
 
 ## 返回可以开始起牌的时刻（秒）。
-func play(host, dealer: int) -> float:
+func play(host, dealer: int, audio) -> float:
 	desk = host
+	sound = audio
 	rng.randomize()
+	track = create_tween().set_parallel(true)
 	desk.tiles.visible = false
 	_build_ring()
 	_roll_dice(dealer)
 	get_tree().create_timer(DEAL_AT).timeout.connect(func():
 		desk.tiles.visible = true
 		ring.queue_free())
-	get_tree().create_timer(DEAL_AT+1.8).timeout.connect(queue_free)
 	return DEAL_AT
+
+
+## 起牌音效挂在本节点的并行时间轴上，到该批动作时刻才响；节点销毁时未播的自动取消。
+func deal_sound(at: float) -> void:
+	track.tween_callback(_play_deal).set_delay(at)
+
+
+func _play_deal() -> void:
+	if sound != null:
+		sound.play("tile_draw")
+
+
+## 起牌全部结束后的收尾时刻由调用方给出。
+func finish(total: float) -> void:
+	get_tree().create_timer(total).timeout.connect(queue_free)
 
 
 ## 54 墩双层围成一圈：近/右/远/左四边各 14/13/14/13 墩。

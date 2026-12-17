@@ -20,12 +20,17 @@ func ui_root() -> Node:
 
 # 三维试玩不再绘制二维牌面与手套动画。开局先码整圈牌墙、掷骰（仅表现既定庄家），再分批起牌；
 # 其余动作直接到位，正式手部动作由三维手模接替。
+# 开局音效不再立即播放，由起牌批次在动作时刻发声。
+func opening_audio() -> void:
+	pass
+
+
 func play_hands(_old: Dictionary, now: Dictionary, a: Dictionary, b: Dictionary, _tap := -1) -> float:
 	if not a.is_empty():
 		return 0.0
 	var ceremony := preload("res://demo/ceremony.gd").new()
 	desk.add_child(ceremony)
-	var base: float = ceremony.play(desk, b.dealer)
+	var base: float = ceremony.play(desk, b.dealer, sfx)
 	var duration := base
 	for seat in 2:
 		var keys: Array = []
@@ -40,11 +45,16 @@ func play_hands(_old: Dictionary, now: Dictionary, a: Dictionary, b: Dictionary,
 				continue
 			var body: Node3D = desk.bindings[now[key]]
 			var target := body.position
-			var delay: float = base + (i/4)*0.14 + seat*0.05
+			# 对方先拿 4 张，我方再拿 4 张，轮流进行；每批一张音效，与动作同刻。
+			var order: int = (i/4)*2 + (1 if seat == 0 else 0)
+			var delay: float = base + order*0.22
+			if i%4 == 0:
+				ceremony.deal_sound(delay)
 			body.position = Vector3(-0.258 if seat == 0 else 0.258, target.y+0.024, 0.086)
 			var tween := body.create_tween()
 			tween.tween_property(body,"position",target,0.34).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 			duration = maxf(duration, delay+0.34)
+	ceremony.finish(duration+0.6)
 	return duration
 
 

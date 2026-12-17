@@ -251,6 +251,11 @@ func open_round() -> void:
 	game.act(0, &"sort")
 	refresh()
 	play_hands({}, pieces, {}, game.view(0))
+	opening_audio()
+
+
+## 开局音效：二维版立即打牌墙声；三维版由起牌批次在动作时刻播放。
+func opening_audio() -> void:
 	if sfx != null:
 		sfx.play("wall")
 
