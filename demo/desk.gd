@@ -82,7 +82,11 @@ func _ready() -> void:
 	light.shadow_enabled = true
 	light.directional_shadow_max_distance = 2
 	add_child(light)
-	box(self, Vector3(0,-0.026,0), Vector3(TABLE,0.046,TABLE), Color("321e19"))
+	# 桌体与边框都换成 PS1 的低像素木纹，和场风盘同一套颗粒。
+	var wood := ShaderMaterial.new()
+	wood.shader = preload("res://demo/ps1_wood.gdshader")
+	var body := box(self, Vector3(0,-0.026,0), Vector3(TABLE,0.046,TABLE), Color("321e19"))
+	body.material_override = wood
 	var felt := box(self, Vector3(0,-0.0015,0), Vector3(MAT,0.003,MAT), Color("14443f"))
 	var cloth := ShaderMaterial.new()
 	cloth.shader = preload("res://demo/felt.gdshader")
@@ -92,7 +96,8 @@ func _ready() -> void:
 		var edge := Node3D.new()
 		add_child(edge)
 		edge.rotation.y = PI*i/2
-		box(edge, Vector3(0,0.0045,(TABLE+MAT)/4), Vector3(TABLE if i%2==0 else MAT,0.015,trim), Color("392a22"))
+		var rim := box(edge, Vector3(0,0.0045,(TABLE+MAT)/4), Vector3(TABLE if i%2==0 else MAT,0.015,trim), Color("392a22"))
+		rim.material_override = wood
 		box(edge, Vector3(0,0.012,MAT/2+0.004), Vector3(MAT,0.001,0.0015), BRASS)
 		box(edge, Vector3(0,0,0.210), Vector3(0.415,0.0004,0.001), Color("100d09"))
 	compass.position.y = PLATE_Y
@@ -234,3 +239,37 @@ func _process(_delta: float) -> void:
 	# 二维手部轨迹抵达时才露出牌，避免动画途中重复显示。
 	for control in bindings:
 		bindings[control].visible = control.modulate.a > 0
+
+
+## 整圈牌墙共享序列：42 墩 84 张（34 手牌+36 常规墙+14 王牌，不使用牌不摆）。
+## 牌首在右手边墙近端，沿右墙→远边→左墙→近边，王牌在近边、指示牌朝玩家。
+## 开局仪式与对局牌山都用同一序列，保证整理前后牌山形态一致。
+const RING_WALL := 0.200
+func ring_stack(index: int) -> Dictionary:
+	var side: int = 0
+	var n := 11
+	var i := index
+	if index < 11:
+		side = 0
+	elif index < 22:
+		side = 1
+		n = 11
+		i = index-11
+	elif index < 32:
+		side = 2
+		n = 10
+		i = index-22
+	else:
+		side = 3
+		n = 10
+		i = index-32
+	var half_len := (n-1)*PITCH*0.5
+	match side:
+		0:
+			return {"pos": Vector3(RING_WALL,0,half_len-i*PITCH), "yaw": PI/2}
+		1:
+			return {"pos": Vector3(half_len-i*PITCH,0,-RING_WALL), "yaw": PI}
+		2:
+			return {"pos": Vector3(-RING_WALL,0,-half_len+i*PITCH), "yaw": -PI/2}
+		_:
+			return {"pos": Vector3(-half_len+i*PITCH,0,RING_WALL), "yaw": 0.0}

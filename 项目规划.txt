@@ -194,5 +194,9 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　场风盘 PS1 低像素化（按用户要求）。面板贴图改为 70×70、最近邻放大、颜色压到 16 级；所有渐变改成平涂色块（顺便避开 ThorVG 0.5 倍渲染时的对角彩色带，改为先渲染 140×140 再 resize）。盘体由 BoxMesh 换成 _build_plate() 生成的 10 三角形倒角低多边形：底边 140 见方、顶面收进 4 毫米、四圈 45° 斜面。段码材质改 unshaded 平涂橙，风位 Label3D 改 32 号字 + TEXTURE_FILTER_NEAREST。尺寸、厚度、POOL_Y 不变；table_test 的盘体断言改用 get_aabb()。table_test --perspective 与 sticks 均 0 失败；compass.png、compass_edge.png、stick.png、stick_flight.gif 已重出。
 
+2026-12-17　桌布/木框/血罐 PS1 化 + 血罐改抽血入罐（按用户要求）。桌布着色器重写为 96 格像素粗织纹、10 级色阶；新增 demo/ps1_wood.gdshader（48 格像素木纹、10 级棕色），桌体与四边木框改用该材质。demo/reservoir.gd 玻璃罐与液体改六棱柱、unshaded 平涂，LED 改 32 号字 + 最近邻。机制不改数值：sync(life) 内部显示 12-life（已抽走的血量），受伤时液面上升、满罐即死，LED 同步抽走量；二维 blood_jar.gd 仍显示剩余血量。tests/table_test.gd 的血罐断言改为校验抽走量。点棒测试 0 失败；ps1_table.png、ps1_jar.png 已出。
+
+2026-12-17　牌山统一为整圈并修浮牌（按玩家截图反馈）。浮牌根因：未轮到的手牌停在牌首上方 2 cm 等待起飞；改为拿起前藏在牌首对应墩内（ceremony.stack_top(index,layer)，与墙顶牌重合），轮到该批才飞出翻正，take 按张先顶后底消耗。整圈常态化：对局 draw_walls 重写为与仪式共用 desk.ring_stack 序列，**42 墩 84 张**（34 手牌+36 常规墙+14 王牌，不使用牌不摆；此前误用 108 张被 check_walls 契约纠正：live==remaining、dead 恒 14、exposed==kans+1）。四边分配右 11/远 11/左 10/近 10，牌首在右墙近端，王牌在近边、指示牌朝玩家 yaw=0、亮里指示时该墩两层向桌心并排 0.032。消耗模型：常规墙从牌首逐张（used=36-remaining），单张剩余墩只画底层；draw_origin=17+used/2（used<36），replacement_origin 在王牌区 kans/2 墩。仪式结束不再切回两侧旧墙。另修并行工作新增血罐测试的类型错误（var drawn: int）。二维/三维 table_test（headless+窗口）0 失败，校样确认无浮牌、乱序可见、整理后仍整圈。稳定副本同步到本提交。
+
 可直接复制给新对话的任务
 请在 E:\AIgame 继续开发《死和》。先读 AGENTS.md、ANGENTS.md 和项目规划.txt，检查 Git 状态与最新交接记录。按当前里程碑完成下一个可验证切片。常规技术决策由你负责，用适合新手的中文说明如何运行和验收。修改前检验，完成后测试、更新交接记录并提交本地 Git。

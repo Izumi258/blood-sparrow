@@ -62,11 +62,10 @@ func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary
 		var total: int = b.other_count if seat == 1 else b.hand.size()
 		var count: int = mini(4, total-start)
 		var delay: float = base + batch*0.22
-		var origin: Vector3 = ceremony.stack_origin(wall_cursor)
 		var stacks_taken := int(ceil(count/2.0))
-		wall_cursor += stacks_taken
 		ceremony.deal_sound(delay)
-		ceremony.take_at(delay, stacks_taken)
+		ceremony.take_at(delay, count)
+		wall_cursor += stacks_taken
 		for t in count:
 			var i: int = start+t
 			var key = "back%d" % i if seat == 1 else b.hand[i]
@@ -74,8 +73,8 @@ func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary
 				continue
 			var body: Node3D = desk.bindings[now[key]]
 			var target: Vector3 = body.position
-			# 牌从牌首以背面平放拿起，随后翻成正面。
-			body.position = origin+Vector3.UP*0.02
+			# 牌拿起前藏在牌首对应墩内（背面平放），轮到该批才飞出翻正，不出现浮牌。
+			body.position = ceremony.stack_top(wall_cursor + t/2, t%2)
 			body.rotation = Vector3(PI/2,0,0)
 			var tween := body.create_tween().set_parallel(true)
 			if seat == 0:
@@ -176,38 +175,41 @@ const WOOD := Color("392a22")
 
 
 func draw_walls(v: Dictionary) -> void:
-	# 仅用公开数量推断头尾；单张剩余的墩始终贴桌，不能悬空。
+	# 整圈牌山与开局仪式共用 desk.ring_stack 序列（42 墩 84 张）：
+	# 前 17 墩为起牌（已拿走），接着 18 墩常规墙、7 墩王牌；不使用牌不摆。
+	# 常规消耗从牌首逐张发生，王牌区恒为 14 张（杠补后由常规墙尾补入），牌山始终成圈。
 	var kans := maxi(0,v.indicators.size()-1)
-	var end := 36-kans
-	var start: int = end-v.remaining
-	for stack in 18:
-		var count := mini(end,stack*2+2)-maxi(start,stack*2)
-		var side := 1 if stack<9 else -1
-		for level in count:
-			var wall := desk.flat(-1,side*0.258,side*(0.086-(stack%9)*desk.PITCH),PI/2,level*0.0165)
-			wall.set_meta("pile","live")
-			if stack == start/2:
-				pieces["draw_origin"] = desk.project(wall)
-	# 右起第三墩开始翻表指示。亮里指示时将该墩两层并排放下。
-	# 王牌七墩放在近端一侧（牌河与手牌之间），方便玩家读取指示牌。
+	var used: int = 36-v.remaining
 	var ura: Array = v.result.get("ura_indicators",[])
-	var dead_z := 0.172
-	for stack in 7:
-		var x := -0.094-stack*desk.PITCH
-		var index := stack-2
-		var reveal := index>=0 and index<ura.size()
-		var top_id: int = v.indicators[index] if index>=0 and index<v.indicators.size() else -1
-		var bottom_id: int = ura[index] if reveal else -1
-		var bottom := desk.flat(bottom_id,x,dead_z+0.032 if reveal else dead_z)
-		var top := desk.flat(top_id,x,dead_z,0.0,0.0 if reveal else 0.0165)
-		for part in [top,bottom]:
-			part.set_meta("pile","dead")
-		if top_id>=0:
-			bind_piece(top_id,top)
-		if bottom_id>=0:
-			bind_piece(bottom_id,bottom)
-		if stack==kans/2:
-			pieces["replacement_origin"] = desk.project(top if kans%2==0 else bottom)
+	for index in range(17,42):
+		var ring: Dictionary = desk.ring_stack(index)
+		var pos: Vector3 = ring.pos
+		if index < 35:
+			# 常规墙：从牌首侧逐张消耗，单张剩余的墩只画底层贴桌。
+			var left := clampi(2-(used-(index-17)*2),0,2)
+			for level in left:
+				var wall := desk.flat(-1,pos.x,pos.z,ring.yaw,level*0.0165)
+				wall.set_meta("pile","live")
+			if index == 17+used/2 and used < 36:
+				pieces["draw_origin"] = desk.camera.unproject_position(pos+Vector3.UP*0.02)
+		else:
+			# 王牌七墩恒为 14 张；第三墩起翻表指示，亮里指示时该墩两层向桌心并排，牌面朝向玩家。
+			var stack := index-35
+			var di := stack-2
+			var reveal := di>=0 and di<ura.size()
+			var top_id: int = v.indicators[di] if di>=0 and di<v.indicators.size() else -1
+			var bottom_id: int = ura[di] if reveal else -1
+			var offset: Vector3 = -pos.normalized()*0.032 if reveal else Vector3.ZERO
+			var bottom := desk.flat(bottom_id,pos.x+offset.x,pos.z+offset.z)
+			var top := desk.flat(top_id,pos.x,pos.z,0.0,0.0 if reveal else 0.0165)
+			for part in [top,bottom]:
+				part.set_meta("pile","dead")
+			if top_id>=0:
+				bind_piece(top_id,top)
+			if bottom_id>=0:
+				bind_piece(bottom_id,bottom)
+			if stack == kans/2:
+				pieces["replacement_origin"] = desk.camera.unproject_position(pos+Vector3.UP*0.02)
 
 
 func bind_piece(key, body: Node3D, action := Callable()) -> Button:

@@ -328,8 +328,9 @@ func check_projection(seed_value: int) -> void:
 	check(near.position.x < -0.325 and near.position.z > far.position.z and far.position.x > 0.325, "左近右远双血罐")
 	for life in [12,6,1,0]:
 		near.sync(life,true)
-		check(near.liquid.visible == (life>0) and near.led.text=="%02d"%life, "血罐与数字同步")
-		check(is_equal_approx(near.liquid.position.y,near.BOTTOM+life*0.0035),"七毫米一格")
+		var drawn: int = 12 - life
+		check(near.liquid.visible == (drawn>0) and near.led.text=="%02d"%drawn, "血罐装已抽走的血")
+		check(is_equal_approx(near.liquid.position.y,near.BOTTOM+drawn*0.0035),"七毫米一格")
 	near.sync(view.life[0],true)
 	var slots := 0
 	var previous := Rect2()

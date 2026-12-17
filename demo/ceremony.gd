@@ -4,7 +4,6 @@ extends Node3D
 
 const HALF := 0.00825
 const PITCH := 0.0215
-const WALL := 0.200
 const DICE_TIME := 0.9
 const DEAL_AT := 1.4
 
@@ -28,25 +27,26 @@ func play(host, dealer: int, audio) -> float:
 	return DEAL_AT
 
 
-## 牌首在右手边墙的近端，序列沿右墙→远边→左墙→近边，牌尾（岭上）在近边右端。
-## 返回第 index 批（2 墩）的世界位置，作为这一批手牌的来源。
-func stack_origin(index: int) -> Vector3:
-	index = clampi(index, 0, stacks.size()-2)
-	return (stacks[index].pos+stacks[index+1].pos)*0.5+Vector3.UP*0.02
+## 牌首在右手边墙的近端，牌尾（岭上）在近边。手牌拿起前藏在墩内，避免浮牌。
+func stack_top(index: int, layer: int) -> Vector3:
+	index = clampi(index, 0, stacks.size()-1)
+	return stacks[index].pos+Vector3.UP*(0.00825+layer*0.0165)
 
 
 func take_at(at: float, count: int) -> void:
 	track.tween_callback(take.bind(count)).set_delay(at)
 
 
-## 从牌首按顺序拿走 count 墩，牌山随之减少。
+## 从牌首按顺序逐张拿走，先顶层后底层，牌山随之减少。
 func take(count: int) -> void:
 	for i in count:
 		if cursor >= stacks.size():
 			return
-		for node in stacks[cursor].nodes:
-			node.queue_free()
-		cursor += 1
+		var nodes: Array = stacks[cursor].nodes
+		var node = nodes.pop_back()
+		node.queue_free()
+		if nodes.is_empty():
+			cursor += 1
 
 
 ## 起牌音效挂在本节点的并行时间轴上，到该批动作时刻才响；节点销毁时未播的自动取消。
@@ -64,35 +64,19 @@ func finish(total: float) -> void:
 	get_tree().create_timer(total).timeout.connect(queue_free)
 
 
-## 54 墩双层围成一圈：右 13、远 14、左 13、近 14，从牌首（右墙近端）顺序排列。
+## 整圈与对局牌山共用 desk.ring_stack 序列，形态一致。
 func _build_ring() -> void:
 	ring = Node3D.new()
 	add_child(ring)
-	var sides := [13,14,13,14]
-	for side in 4:
-		var n: int = sides[side]
-		var half_len := (n-1)*PITCH*0.5
-		for i in n:
-			var at := Vector3.ZERO
-			var yaw := 0.0
-			match side:
-				0:
-					at = Vector3(WALL,0,half_len-i*PITCH)
-					yaw = PI/2
-				1:
-					at = Vector3(half_len-i*PITCH,0,-WALL)
-					yaw = PI
-				2:
-					at = Vector3(-WALL,0,-half_len+i*PITCH)
-					yaw = -PI/2
-				3:
-					at = Vector3(-half_len+i*PITCH,0,WALL)
-			var nodes: Array = []
-			for layer in 2:
-				var tile: Node3D = desk.flat(-1,at.x,at.z,yaw,layer*0.0165)
-				tile.reparent(ring)
-				nodes.append(tile)
-			stacks.append({"nodes": nodes, "pos": at})
+	for index in 42:
+		var stack: Dictionary = desk.ring_stack(index)
+		var at: Vector3 = stack.pos
+		var nodes: Array = []
+		for layer in 2:
+			var tile: Node3D = desk.flat(-1,at.x,at.z,stack.yaw,layer*0.0165)
+			tile.reparent(ring)
+			nodes.append(tile)
+		stacks.append({"nodes": nodes, "pos": at})
 
 
 func _roll_dice(dealer: int) -> void:
