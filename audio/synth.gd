@@ -121,14 +121,36 @@ static func _click(seconds: float, base: float, decay: float, noise: float, seed
 	return buffer
 
 
-## 摸牌：牌从牌山带起、轻落到手牌的短促一声，比打牌更轻更短。
+## 摸牌：短、轻、偏高频的一声“嗒”，尾音不到 0.1 秒，贴近天凤摸牌那种轻碰质感。
 static func _draw_sound() -> PackedFloat32Array:
-	return _click(0.12, 1180.0, 170.0, 0.35, 21, 0.12)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 21
+	var buffer := _buffer(0.1)
+	for i in buffer.size():
+		var t := i / float(RATE)
+		var attack := clampf(t / 0.0008, 0.0, 1.0)
+		var value := rng.randf_range(-1.0, 1.0) * exp(-t * 2200.0) * 0.45
+		value += sin(TAU * 3600.0 * t) * exp(-t * 90.0)
+		value += 0.4 * sin(TAU * 5400.0 * t) * exp(-t * 140.0)
+		value += 0.13 * sin(TAU * 7600.0 * t) * exp(-t * 220.0)
+		buffer[i] = value * attack
+	return buffer
 
 
-## 打牌：实牌拍在桌面上的干响，起音清脆、尾巴短，没有大厅混响。
+## 打牌：短促起音 + 低频“咚”的桌面共鸣，尾音拖到 0.4 秒，贴近天凤打牌的房间余响。
 static func _discard_sound() -> PackedFloat32Array:
-	return _click(0.18, 960.0, 100.0, 0.85, 22, 0.3)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 22
+	var buffer := _buffer(0.42)
+	for i in buffer.size():
+		var t := i / float(RATE)
+		var attack := clampf(t / 0.001, 0.0, 1.0)
+		var value := rng.randf_range(-1.0, 1.0) * exp(-t * 950.0) * 0.5
+		value += sin(TAU * 196.0 * t) * exp(-t * 13.0)
+		value += 0.35 * sin(TAU * 98.0 * t) * exp(-t * 9.0)
+		value += 0.4 * sin(TAU * 900.0 * t) * exp(-t * 35.0)
+		buffer[i] = value * attack
+	return buffer
 
 
 static func _meld() -> PackedFloat32Array:
