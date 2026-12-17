@@ -796,18 +796,55 @@ func _sample_discard(u: float) -> void:
 	var hand: Node3D = hands[0]
 	var p0: Vector3 = entry.base.origin
 	var p1: Vector3 = DISCARD_POS
-	var to := Basis(Vector3.RIGHT, -PI/2)
-	var w := _hand_window(u, 0.06, 0.86)
+	var local_grip := Vector3(0, 0.028, 0)
+	var g0 := p0 + local_grip
+	var g_lift := g0 + Vector3(0, 0.085, 0.015)
+	var g1 := p1 + Vector3(0, 0, 0.028)
+	var g_high := g1 + Vector3(0, 0.115, 0.020)
+	var flat := Basis(Vector3.RIGHT, -PI/2)
 	if u < 0.06:
 		return
-	if u >= 0.92:
-		tile.global_transform = Transform3D(to, p1)
-		labels["discard"].visible = true
-		hand.aim(DISCARD_POS + Vector3(0, 0.050, 0.030), -0.62, 0.0)
+	hand.visible = true
+	if u < 0.30:
+		# 空手靠近手牌上方，腕部略外翻。
+		var k := smoothstep(0.06, 0.30, u)
+		hand.aim(g0 + Vector3(0, 0.050, 0.055).lerp(Vector3.ZERO, k), lerpf(-0.70, -0.85, k), lerpf(-0.05, -0.16, k))
 		hand.set_pose("open")
 		return
-	_pick_and_carry(hand, tile, p0, p1, w, Basis(), to, -0.62, 0.0, Vector3(0,0.014,0))
-	labels["discard"].visible = u >= 0.75
+	if u < 0.46:
+		# 捏住牌上缘，竖直提起。
+		var k := smoothstep(0.30, 0.46, u)
+		var g := g0.lerp(g_lift, k)
+		hand.set_pose("pinch", 0.12)
+		hand.carry(tile, g, Basis(), lerpf(-0.85, -1.15, k), lerpf(-0.16, -0.26, k), -local_grip)
+		return
+	if u < 0.68:
+		# 竖直牌前送，走一段上弧。
+		var k := smoothstep(0.46, 0.68, u)
+		var g := g_lift.lerp(g_high, k)
+		g.y += 0.010*sin(PI*k)
+		hand.set_pose("pinch")
+		hand.carry(tile, g, Basis(), lerpf(-1.15, -1.30, k), lerpf(-0.26, -0.10, k), -local_grip)
+		return
+	if u < 0.79:
+		# 中指纵切：手腕下压，牌在最后一瞬加速翻平。
+		var k := smoothstep(0.68, 0.79, u)
+		var g := g_high.lerp(g1, k)
+		var basis := Basis().slerp(flat, k*k)
+		hand.set_pose("pinch")
+		hand.carry(tile, g, basis, lerpf(-1.30, -0.50, k), lerpf(-0.10, 0.06, k), -(basis*local_grip))
+		return
+	tile.global_transform = Transform3D(flat, p1 + Vector3(0, 0.0015*exp(-(u-0.79)*55.0)*absf(sin((u-0.79)*85.0)), 0))
+	labels["discard"].visible = true
+	if u < 0.88:
+		# 切下后的跟随：手仍压低在牌边，随即松开。
+		var k := smoothstep(0.79, 0.88, u)
+		hand.aim(g1 + Vector3(0, 0.010, 0.035), lerpf(-0.50, -0.30, k), lerpf(0.06, 0.0, k))
+		hand.set_pose("open", 0.10)
+		return
+	var k := smoothstep(0.88, 1.0, u)
+	hand.aim(g1 + Vector3(0, 0.010, 0.035) + Vector3(0, 0.060, 0.045)*k, lerpf(-0.30, -0.55, k), 0.0)
+	hand.set_pose("open")
 
 
 func _sample_stick(u: float) -> void:
@@ -877,5 +914,5 @@ func _detail(key: StringName, u: float) -> String:
 		&"stick":
 			return "立直点棒：从右侧托盘取千点点棒，放到面前中线，棒身横放。"
 		&"discard":
-			return "出牌：从手牌抽一张，平放到牌河，牌面朝上、长边朝对手；与立直横摆的 90° 横放形成对比。"
+			return "出牌：中指纵切——捏住牌上缘竖直提起，前送后手腕下压，牌在最后一瞬加速翻平落到牌河。"
 	return ""
