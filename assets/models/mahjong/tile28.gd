@@ -1,13 +1,22 @@
 extends MeshInstance3D
 ## One shared mesh. A hidden tile always uses a blank face, even when flipped.
-const MODEL = preload("res://assets/models/mahjong/tile28.glb")
+const MODEL = "res://assets/models/mahjong/tile28.glb"
 static var shared: Mesh
 static var faces := {}
 static var front := -1
 
 func _init(id: int = -1) -> void:
 	if shared == null:
-		var scene := MODEL.instantiate()
+		var scene: Node
+		if ResourceLoader.exists(MODEL):
+			scene = load(MODEL).instantiate()
+		else:
+			# 便携启动没有编辑器的导入缓存，直接解析原始 GLB 与相邻图集。
+			var reader := GLTFDocument.new()
+			var state := GLTFState.new()
+			var error := reader.append_from_file(MODEL, state)
+			assert(error == OK, error_string(error))
+			scene = reader.generate_scene(state)
 		var model = scene if scene is MeshInstance3D else scene.find_children("*", "MeshInstance3D")[0]
 		shared = model.mesh
 		scene.free()
