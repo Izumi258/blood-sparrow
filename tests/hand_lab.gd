@@ -18,10 +18,10 @@ func run() -> void:
 	root.add_child(lab)
 	await process_frame
 	lab.playing = false
-	check(lab.segments.size() == 8, "八个动作分段")
-	check(absf(lab.total - 30.0) < 0.01, "总时长 30.0 秒")
+	check(lab.segments.size() == 9, "九个动作分段")
+	check(absf(lab.total - 33.2) < 0.01, "总时长 33.2 秒")
 	check(lab.slider.max_value == lab.total, "时间轴上限等于总时长")
-	check(lab.segment_buttons.size() == 8, "八个分段按钮")
+	check(lab.segment_buttons.size() == 9, "九个分段按钮")
 	check(lab.close_cam is Camera3D and lab.close_cam.cull_mask == 0xFFFFD, "手部特写相机排除文字层")
 	check(lab.close_cam.get_parent() is SubViewport, "手部特写使用独立视口")
 	# 左右手模互为镜像，绕 Z 的符号必须相反；抓握点应在腕关节的掌侧（y 为负）。
@@ -96,6 +96,16 @@ func run() -> void:
 	lab.apply(lab.segments[7].start + lab.segments[7].dur*0.99)
 	check(lab.stick.visible and lab.stick.global_position.distance_to(Vector3(0.10, 0.004, 0.02)) < 0.001, "点棒放到面前中线")
 	check(lab.labels["stick"].visible, "点棒提示可见")
+
+	# 出牌：从手牌抽一张，平放到牌河，牌面朝上、长边朝对手。
+	lab.apply(lab.segments[8].start + lab.segments[8].dur*0.45)
+	check(_bound_count(lab) == 1, "出牌中段抓牌")
+	_check_binding(lab, "出牌")
+	lab.apply(lab.segments[8].start + lab.segments[8].dur*0.97)
+	check(lab.row[7].node.global_position.distance_to(Vector3(0.0, 0.00825, 0.06)) < 0.001, "出牌落到牌河")
+	var discard_basis: Basis = lab.row[7].node.global_basis
+	check(discard_basis.z.y > 0.9 and absf(discard_basis.x.x) > 0.9, "出牌牌面朝上且长边朝对手")
+	check(lab.labels["discard"].visible, "出牌提示可见")
 
 	# 分段跳转和播放控制。
 	lab.jump(3)

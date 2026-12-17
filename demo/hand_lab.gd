@@ -22,6 +22,7 @@ const ITEM_POS := Vector3(0.30, 0.009, 0.205)
 const CLAIM_POS := Vector3(0.06, 0.00825, -0.06)
 const CLAIM_MELD := Vector3(MELD_POS.x + 3*PITCH, MELD_POS.y, MELD_POS.z)
 const RIVER_POS := Vector3(0.10, 0.00825, 0.06)
+const DISCARD_POS := Vector3(0.0, 0.00825, 0.06)
 const STICK_TRAY := Vector3(0.34, 0.004, 0.12)
 const STICK_POS := Vector3(0.10, 0.004, 0.02)
 const IDLE_R := Vector3(0.34, 0.10, 0.48)
@@ -82,7 +83,7 @@ func _ready() -> void:
 	_build_labels()
 	_build_ui()
 	var at := 0.0
-	for def in [["起牌", &"deal", 5.0], ["封存", &"seal", 4.2], ["理牌", &"sort", 3.2], ["加杠待抢", &"kan", 3.8], ["道具操作", &"item", 3.0], ["鸣牌取牌", &"claim", 4.0], ["立直横摆", &"riichi", 3.6], ["立直点棒", &"stick", 3.2]]:
+	for def in [["起牌", &"deal", 5.0], ["封存", &"seal", 4.2], ["理牌", &"sort", 3.2], ["加杠待抢", &"kan", 3.8], ["道具操作", &"item", 3.0], ["鸣牌取牌", &"claim", 4.0], ["立直横摆", &"riichi", 3.6], ["立直点棒", &"stick", 3.2], ["出牌", &"discard", 3.2]]:
 		segments.append({"name": def[0], "key": def[1], "dur": def[2], "start": at})
 		at += def[2]
 	total = at
@@ -128,7 +129,7 @@ func _build_room() -> void:
 	_box(Vector3(0.228, 0.0015, 0.06), Vector3(0.095, 0.002, 0.042), Color("0b302c"))
 	_box(Vector3(0.30, 0.0015, 0.205), Vector3(0.070, 0.002, 0.090), Color("0b302c"))
 	_box(Vector3(CLAIM_POS.x, 0.0015, CLAIM_POS.z), Vector3(0.080, 0.002, 0.050), Color("0b302c"))
-	_box(Vector3(RIVER_POS.x, 0.0015, RIVER_POS.z), Vector3(0.100, 0.002, 0.060), Color("0b302c"))
+	_box(Vector3(0.05, 0.0015, RIVER_POS.z), Vector3(0.180, 0.002, 0.060), Color("0b302c"))
 	_box(Vector3(STICK_POS.x, 0.0015, STICK_POS.z), Vector3(0.100, 0.002, 0.022), Color("0b302c"))
 	_box(Vector3(STICK_TRAY.x, 0.0015, STICK_TRAY.z), Vector3(0.080, 0.002, 0.050), Color("0b302c"))
 	var edge := Color("bc8950")
@@ -268,10 +269,11 @@ func _build_labels() -> void:
 	labels["zone_row"] = _text_label("手牌", Vector3(-0.02, 0.030, 0.285), 26, MUTED)
 	labels["zone_meld"] = _text_label("碰牌 / 道具", Vector3(0.285, 0.030, 0.285), 26, MUTED)
 	labels["zone_opp"] = _text_label("对手弃牌", Vector3(CLAIM_POS.x - 0.085, 0.030, CLAIM_POS.z), 22, MUTED)
-	labels["zone_river"] = _text_label("立直牌", Vector3(RIVER_POS.x + 0.085, 0.030, RIVER_POS.z), 22, MUTED)
+	labels["zone_river"] = _text_label("牌河", Vector3(RIVER_POS.x + 0.085, 0.030, RIVER_POS.z), 22, MUTED)
 	labels["zone_stick"] = _text_label("立直棒", Vector3(STICK_POS.x - 0.085, 0.030, STICK_POS.z), 22, MUTED)
 	labels["claim"] = _text_label("碰", Vector3(CLAIM_MELD.x, 0.060, CLAIM_MELD.z), 32, GOLD)
 	labels["riichi"] = _text_label("立直", Vector3(RIVER_POS.x, 0.075, RIVER_POS.z + 0.030), 32, RED)
+	labels["discard"] = _text_label("出牌", Vector3(DISCARD_POS.x, 0.075, DISCARD_POS.z + 0.030), 32, Color("e8dcc0"))
 	labels["stick"] = _text_label("点棒", Vector3(STICK_POS.x, 0.065, STICK_POS.z), 26, GOLD)
 
 
@@ -355,7 +357,7 @@ func _build_ui() -> void:
 	slider.value_changed.connect(seek)
 	panel.add_child(slider)
 	time_label = _label("", Vector2(14, 94), Vector2(352, 18), 13, TEXT)
-	var names := ["1 起牌", "2 封存", "3 理牌", "4 加杠待抢", "5 道具", "6 鸣牌", "7 立直横摆", "8 立直点棒"]
+	var names := ["1 起牌", "2 封存", "3 理牌", "4 加杠待抢", "5 道具", "6 鸣牌", "7 立直横摆", "8 立直点棒", "9 出牌"]
 	for i in names.size():
 		var b := _button(names[i], Vector2(14 + (i%3)*120, 118 + (i/3)*32), Vector2(112, 26), jump.bind(i))
 		segment_buttons.append(b)
@@ -371,7 +373,7 @@ func _build_ui() -> void:
 	grip_check.focus_mode = Control.FOCUS_NONE
 	grip_check.toggled.connect(func(on): show_grip = on)
 	panel.add_child(grip_check)
-	_label("空格 播放/暂停 · 1-8 跳段 · ←→ 微调 · Tab 隐藏 · Esc 退出", Vector2(14, 358), Vector2(352, 20), 12, MUTED)
+	_label("空格 播放/暂停 · 1-9 跳段 · ←→ 微调 · Tab 隐藏 · Esc 退出", Vector2(14, 358), Vector2(352, 20), 12, MUTED)
 	var inset := Panel.new()
 	inset_panel = inset
 	inset.position = Vector2(884, 16)
@@ -412,7 +414,7 @@ func _input(event: InputEvent) -> void:
 	match event.keycode:
 		KEY_SPACE:
 			toggle_play()
-		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8:
+		KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
 			jump(event.keycode - KEY_1)
 		KEY_LEFT, KEY_RIGHT:
 			playing = false
@@ -512,6 +514,7 @@ func apply(t: float) -> void:
 		&"claim": _sample_claim(u)
 		&"riichi": _sample_riichi(u)
 		&"stick": _sample_stick(u)
+		&"discard": _sample_discard(u)
 	for hand in hands:
 		hand.sync()
 	_update_ui(seg, u)
@@ -784,6 +787,29 @@ func _sample_riichi(u: float) -> void:
 	labels["riichi"].visible = u >= 0.75
 
 
+func _sample_discard(u: float) -> void:
+	var entry: Dictionary = row[7]
+	var tile: Node3D = entry.node
+	tile.visible = true
+	tile.transform = entry.base
+	labels["zone_river"].visible = true
+	var hand: Node3D = hands[0]
+	var p0: Vector3 = entry.base.origin
+	var p1: Vector3 = DISCARD_POS
+	var to := Basis(Vector3.RIGHT, -PI/2)
+	var w := _hand_window(u, 0.06, 0.86)
+	if u < 0.06:
+		return
+	if u >= 0.92:
+		tile.global_transform = Transform3D(to, p1)
+		labels["discard"].visible = true
+		hand.aim(DISCARD_POS + Vector3(0, 0.050, 0.030), -0.62, 0.0)
+		hand.set_pose("open")
+		return
+	_pick_and_carry(hand, tile, p0, p1, w, Basis(), to, -0.62, 0.0, Vector3(0,0.014,0))
+	labels["discard"].visible = u >= 0.75
+
+
 func _sample_stick(u: float) -> void:
 	stick.visible = true
 	stick.global_transform = stick_base
@@ -850,4 +876,6 @@ func _detail(key: StringName, u: float) -> String:
 			return "立直横摆：从手牌抽一张，平放到牌河并把长边横过来，作为立直宣言牌。"
 		&"stick":
 			return "立直点棒：从右侧托盘取千点点棒，放到面前中线，棒身横放。"
+		&"discard":
+			return "出牌：从手牌抽一张，平放到牌河，牌面朝上、长边朝对手；与立直横摆的 90° 横放形成对比。"
 	return ""
