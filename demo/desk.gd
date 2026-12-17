@@ -7,7 +7,10 @@ const HALF := 0.00825
 const TABLE := 0.830
 const MAT := 0.650
 const STICK_PITCH := 0.010
-const POOL_Y := 0.0005
+# 场风盘是有厚度的盘体，厚度取牌厚的一半；立直注落在盘面上。
+const PLATE_Y := 0.0005
+const PLATE_THICK := HALF
+const POOL_Y := PLATE_Y + PLATE_THICK
 var compass := preload("res://demo/compass.gd").new()
 var jars := []
 var sockets := []
@@ -93,7 +96,7 @@ func _ready() -> void:
 		box(edge, Vector3(0,0.0045,(TABLE+MAT)/4), Vector3(TABLE if i%2==0 else MAT,0.015,trim), Color("392a22"))
 		box(edge, Vector3(0,0.012,MAT/2+0.004), Vector3(MAT,0.001,0.0015), BRASS)
 		box(edge, Vector3(0,0,0.210), Vector3(0.415,0.0004,0.001), Color("100d09"))
-	compass.position.y = 0.0005
+	compass.position.y = PLATE_Y
 	add_child(compass)
 	for seat in 2:
 		var jar := preload("res://demo/reservoir.gd").new()

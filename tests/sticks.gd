@@ -20,7 +20,7 @@ func _init() -> void:
 func settle(seat: int) -> Dictionary:
 	var stick = Stick.new()
 	root.add_child(stick)
-	var slot := Vector3(0, 0.0005 + Stick.THICK * 0.5, 0)
+	var slot := Vector3(0, Desk.POOL_Y + Stick.THICK * 0.5, 0)
 	stick.launch(slot, 0, seat)
 	var clock := 0.0
 	var peak := 0.0
@@ -47,7 +47,7 @@ func run() -> void:
 	check(desk.sticks.size() == 2, "两根立直注同在场风盘")
 	var first: Vector3 = desk.sticks[0].position
 	var second: Vector3 = desk.sticks[1].position
-	check(absf(first.y - 0.0005 - Stick.THICK * 0.5) < 1e-6, "贴盘高度 %.4f" % first.y)
+	check(absf(first.y - Desk.POOL_Y - Stick.THICK * 0.5) < 1e-6, "贴盘高度 %.4f" % first.y)
 	check(absf(first.z - second.z) > 0.009 and absf(first.z) < 0.04, "槽距与居中")
 	check(absf(first.x - second.x) < 1e-6, "沿 X 平放")
 	desk.sync_pool(1)
@@ -77,7 +77,7 @@ func run() -> void:
 		stick.advance(1.0 / 120.0)
 		clock += 1.0 / 120.0
 	check(stick.settled, "实桌点棒落定")
-	check(absf(stick.position.y - 0.0005 - Stick.THICK * 0.5) < 1e-6, "实桌贴盘高度")
+	check(absf(stick.position.y - Desk.POOL_Y - Stick.THICK * 0.5) < 1e-6, "实桌贴盘高度")
 	table.refresh()
 	check(table.desk.sticks.size() == 1, "重复绘制不叠出多余的点棒")
 	table.queue_free()
