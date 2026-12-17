@@ -192,5 +192,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　开局仪式按玩家纠正重做：乱的是**牌序**不是位置——我方 17 张起牌落到视觉乱序槽位（Fisher-Yates，仅表现，规则手牌不变），拿完后统一整理回规则顺序。牌山随起牌消耗：ceremony 圈墙改为可逐墩消耗的序列，牌首在右手边墙近端，顺序右墙→远边→左墙→近边，牌尾（岭上王牌）在近边右端；每批从牌首按实际张数拿墩（take_at 挂并行时间轴），不再摇完骰子整圈消失。demo/table.gd 加 ceremony_active：仪式期间 draw_board 跳过真实墙与王牌、ui 上加全屏 blocker 拦截输入；play_hands 开局先 refresh 再编排；结束 _end_ceremony 恢复并 refresh。圈墙 WALL=0.240→0.200：近边原先 z=0.240 挡在 upright 手牌（z=0.228）前方导致手牌被遮，内移后 17 张全程可见。校样四帧确认乱序与消耗，二维/三维 table_test（headless+窗口）0 失败。稳定副本同步到本提交。
 
+2026-12-17　场风盘 PS1 低像素化（按用户要求）。面板贴图改为 70×70、最近邻放大、颜色压到 16 级；所有渐变改成平涂色块（顺便避开 ThorVG 0.5 倍渲染时的对角彩色带，改为先渲染 140×140 再 resize）。盘体由 BoxMesh 换成 _build_plate() 生成的 10 三角形倒角低多边形：底边 140 见方、顶面收进 4 毫米、四圈 45° 斜面。段码材质改 unshaded 平涂橙，风位 Label3D 改 32 号字 + TEXTURE_FILTER_NEAREST。尺寸、厚度、POOL_Y 不变；table_test 的盘体断言改用 get_aabb()。table_test --perspective 与 sticks 均 0 失败；compass.png、compass_edge.png、stick.png、stick_flight.gif 已重出。
+
 可直接复制给新对话的任务
 请在 E:\AIgame 继续开发《死和》。先读 AGENTS.md、ANGENTS.md 和项目规划.txt，检查 Git 状态与最新交接记录。按当前里程碑完成下一个可验证切片。常规技术决策由你负责，用适合新手的中文说明如何运行和验收。修改前检验，完成后测试、更新交接记录并提交本地 Git。

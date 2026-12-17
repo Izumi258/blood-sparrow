@@ -263,7 +263,7 @@ func run() -> void:
 	check(table.game.view(0) == selected, "切换提示不改牌局")
 	if "--perspective" in OS.get_cmdline_user_args():
 		var desk = table.get_node("Desk")
-		check(desk.compass.plate.mesh.size.is_equal_approx(Vector3(0.14,0.00825,0.14)), "场风盘 140 毫米见方、厚 8.25 毫米")
+		check(desk.compass.plate.get_aabb().size.is_equal_approx(Vector3(0.14,0.00825,0.14)), "场风盘 140 毫米见方、厚 8.25 毫米")
 		check(desk.compass.face.position.y > 0.00825 and desk.compass.winds[0].position.y > 0.00825, "图案与风位坐在盘面上")
 		check(desk.TABLE == 0.830 and desk.MAT == 0.650, "桌体与帆布")
 		check(desk.camera.current and desk.bindings.size() == 17 + selected.other_count, "三维手牌与对手牌背，不再摆保留预览")
