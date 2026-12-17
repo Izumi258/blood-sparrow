@@ -1,7 +1,11 @@
 extends Node3D
 
-# 固定 1280×720 设计坐标，与窗口等比缩放无关。
-const CENTER := Vector2(640, 360)
+const Tile = preload("res://assets/models/mahjong/tile28.gd")
+const PITCH := 0.0215
+const HALF := 0.00825
+const TABLE := 0.830
+const MAT := 0.650
+var compass := preload("res://demo/compass.gd").new()
 const IVORY := Color("d8cba8")
 const BRASS := Color("bc8950")
 var camera := Camera3D.new()
@@ -9,10 +13,23 @@ var materials := {}
 var cube := BoxMesh.new()
 var tiles := Node3D.new()
 var bindings := {}
-const ATLAS := "res://assets/models/mahjong/tile28.png"
-var atlas: Texture2D
-var face_map: Array
-var faces := {}
+var hand := {}
+
+
+# 透视下相邻包围框有交叠，取射线最先碰到的牌，包括不可出的牌。
+func pick(point: Vector2) -> Control:
+	var direction := camera.project_ray_normal(point)
+	var nearest := INF
+	var hit: Control
+	for node in hand:
+		var body: Node3D = hand[node]
+		var local := body.global_transform.affine_inverse()
+		var start := local * camera.global_position
+		var contact = AABB(Vector3(-0.0105,-0.014,-HALF),Vector3(0.021,0.028,2*HALF)).intersects_ray(start,local.basis*direction)
+		if contact != null and start.distance_squared_to(contact) < nearest:
+			nearest = start.distance_squared_to(contact)
+			hit = node
+	return hit
 
 
 func box(parent: Node3D, at: Vector3, dimensions: Vector3, tint: Color) -> MeshInstance3D:
@@ -31,19 +48,11 @@ func box(parent: Node3D, at: Vector3, dimensions: Vector3, tint: Color) -> MeshI
 
 
 func _ready() -> void:
-	face_map = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/mahjong/tile28.json")).ids
-	if ResourceLoader.exists(ATLAS):
-		atlas = load(ATLAS)
-	else:
-		# 便携启动可直接使用未经过编辑器导入的图集。
-		var image := Image.new()
-		image.load_png_from_buffer(FileAccess.get_file_as_bytes(ATLAS))
-		image.generate_mipmaps()
-		atlas = ImageTexture.create_from_image(image)
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 	add_child(camera)
-	camera.position = Vector3(0, 7, 5)
-	camera.look_at(Vector3.ZERO)
+	camera.position = Vector3(0, 0.35, 0.62)
+	camera.rotation_degrees.x = -27
+	camera.near = 0.015
 	camera.fov = 42
 	camera.current = true
 	var env := Environment.new()
@@ -58,27 +67,28 @@ func _ready() -> void:
 	light.light_color = Color("fff0d6")
 	light.light_energy = 0.57
 	light.shadow_enabled = true
-	light.directional_shadow_max_distance = 18
+	light.directional_shadow_max_distance = 2
 	add_child(light)
-	box(self, Vector3(0,-0.24,-0.8), Vector3(13.8,0.45,6.6), Color("321e19"))
-	var felt := box(self, Vector3(0,-0.028,-0.8), Vector3(13,0.055,6.1), Color("14443f"))
+	box(self, Vector3(0,-0.026,0), Vector3(TABLE,0.046,TABLE), Color("321e19"))
+	var felt := box(self, Vector3(0,-0.0015,0), Vector3(MAT,0.003,MAT), Color("14443f"))
 	var cloth := ShaderMaterial.new()
 	cloth.shader = preload("res://demo/felt.gdshader")
 	felt.material_override = cloth
-	for side in [-1,1]:
-		var edge := Vector3(6.65*side,0,-0.8)
-		var rail := Vector3(0,0,-0.8 + side*3.17)
-		box(self, edge, Vector3(0.38,0.19,6.7), Color("392a22"))
-		box(self, rail, Vector3(13.1,0.19,0.32), Color("392a22"))
-		box(self, Vector3(side*3.76,0,-0.8), Vector3(0.026,0.009,5.5), Color("100d09"))
-		box(self, edge + Vector3(-0.18*side,0.1,0), Vector3(0.025,0.015,6.7), BRASS)
-		box(self, rail + Vector3(0,0.1,-0.14*side), Vector3(13,0.015,0.024), BRASS)
-		for x in range(-6,7):
-			box(self, rail + Vector3(x,0.1,0), Vector3(0.07,0.018,0.07), BRASS)
+	var trim := (TABLE-MAT)/2
+	for i in 4:
+		var edge := Node3D.new()
+		add_child(edge)
+		edge.rotation.y = PI*i/2
+		box(edge, Vector3(0,0.0045,(TABLE+MAT)/4), Vector3(TABLE if i%2==0 else MAT,0.015,trim), Color("392a22"))
+		box(edge, Vector3(0,0.012,MAT/2+0.004), Vector3(MAT,0.001,0.0015), BRASS)
+		box(edge, Vector3(0,0,0.210), Vector3(0.415,0.0004,0.001), Color("100d09"))
+	compass.position.y = 0.0005
+	add_child(compass)
 	add_child(tiles)
 
 
 func clear_tiles() -> void:
+	hand.clear()
 	bindings.clear()
 	remove_child(tiles)
 	tiles.queue_free()
@@ -86,56 +96,44 @@ func clear_tiles() -> void:
 	add_child(tiles)
 
 
-# 从按钮中心投射到桌面。近端手牌朝向玩家，牌河平躺。
-func bind_tile(control: Control, back := false, marked := false, latest := false, id := -1) -> void:
-	# 横置按钮的 get_rect() 已旋转；使用本地尺寸和中心，避免再次偏移。
-	var rect := Rect2(control.position, control.size)
-	var hand := rect.size.y >= 90
-	var pixel := rect.get_center() - CENTER
-	var focal := CENTER.y / tan(deg_to_rad(camera.fov * 0.5))
-	var ray := camera.basis * Vector3(pixel.x / focal, -pixel.y / focal, -1)
-	var depth := ((0.42 if hand else 0.14) - camera.position.y) / ray.y
-	var unit := depth / focal
+# 全部摆位以牌体中心为基准，GLB 的原点在底边中心。
+func place(id: int, center: Vector3, pose: Basis) -> Node3D:
 	var root := Node3D.new()
 	tiles.add_child(root)
-	root.position = camera.position + ray * depth
-	var w := (rect.size.x - 2) * unit
-	var h := (rect.size.y - 2) * unit
-	if hand:
-		root.basis = camera.basis
-	else:
-		root.rotation.x = -PI / 2
-		var stretch := 1.0 / -ray.y
-		if control.rotation != 0:
-			w *= stretch
-		else:
-			h *= stretch
-	root.rotate_object_local(Vector3.BACK, -control.rotation)
-	var color := Color("cb7840") if back else (Color("ff9961") if marked else IVORY)
-	var thick := 0.21 if hand else 0.12
-	box(root, Vector3(0,0,-thick/2), Vector3(w,h,thick), Color("b89465"))
-	box(root, Vector3.ZERO, Vector3(w,h,0.026), color)
-	var slot := 29 if back else int(face_map[id])
-	if not faces.has(slot):
-		var mat := StandardMaterial3D.new()
-		mat.albedo_texture = atlas
-		mat.albedo_color = Color("d2ba93")
-		mat.uv1_scale = Vector3(120.0/1024,160.0/672,1)
-		mat.uv1_offset = Vector3((slot%8*128+4)/1024.0,(slot/8*168+4)/672.0,0)
-		mat.roughness = 0.85
-		var quad := QuadMesh.new()
-		quad.material = mat
-		faces[slot] = quad
-	var front := MeshInstance3D.new()
-	front.mesh = faces[slot]
-	front.position.z = 0.014
-	var inset := 0.06 if marked else 0.012
-	front.scale = Vector3(w-inset,h-inset,1)
-	root.add_child(front)
-	if latest:
-		box(root, Vector3(0,0,-0.004), Vector3(w+0.05,h+0.05,0.025), Color("ff8727"))
-		box(root, Vector3(w*0.42,h*0.43,0.02), Vector3(0.065,0.065,0.01), Color("f65113"))
-	bindings[control] = root
+	root.transform = Transform3D(pose, center)
+	var model := Tile.new(id)
+	for i in model.mesh.get_surface_count():
+		model.get_active_material(i).albedo_color = Color("d7c19d")
+	root.add_child(model)
+	model.position.y = -0.014
+	return root
+
+
+func flat(id: int, x: float, z: float, yaw := 0.0, height := 0.0) -> Node3D:
+	return place(id, Vector3(x, HALF+height, z),
+		Basis(Vector3.UP,yaw) * Basis(Vector3.RIGHT, PI/2 if id < 0 else -PI/2))
+
+
+func upright(id: int, x: float, z: float, lean := 0.0) -> Node3D:
+	var rest := 0.014*cos(lean) + HALF*absf(sin(lean))
+	return place(id, Vector3(x,rest,z), Basis(Vector3.UP,PI) if id<0 else Basis(Vector3.RIGHT,-lean))
+
+
+func project(body: Node3D) -> Vector2:
+	return camera.unproject_position(body.global_position)
+
+
+func bind(control: Control, body: Node3D) -> void:
+	var center := project(body)
+	var extent := Vector2.ZERO
+	for x in [-0.0105,0.0105]:
+		for y in [-0.014,0.014]:
+			for z in [-HALF,HALF]:
+				var screen := camera.unproject_position(body.to_global(Vector3(x,y,z)))
+				extent = extent.max((screen-center).abs())
+	control.size = extent*2
+	control.position = center - control.size/2
+	bindings[control] = body
 
 
 func _process(_delta: float) -> void:

@@ -526,6 +526,16 @@ func draw_board(v: Dictionary) -> void:
 	life_bar(v.life[0], 91, 381)
 
 
+func draw_hand_tile(v: Dictionary, id: int, x: int, callback: Callable, candidate: bool) -> void:
+	if candidate:
+		label("选中" if declaration == id else "可立直", x, 561, 60, 12, GOLD, 17)
+	if id == v.drawn:
+		label("岭上" if v.rinshan else "摸", x, 436, 60, 16, GOLD)
+	tile(id, x, 465, false, callback, id in v.marked)
+	if (id >> 2) in v.blocked:
+		label("禁打", x, 560, 60, 12, GOLD, 17)
+
+
 func refresh() -> void:
 	pieces = {}
 	if layer:
@@ -549,20 +559,13 @@ func refresh() -> void:
 			callback = submit.bind(&"toggle", id)
 		elif id in candidates:
 			callback = choose_riichi.bind(true, id)
-			label("选中" if declaration == id else "可立直", left + i * 68 + 4 + (gap if id == v.drawn else 0), 561, 60, 12, GOLD, 17)
 		elif not choosing and v.can_discard and (id >> 2) not in v.blocked and (not v.riichi[0] or id == v.drawn):
 			callback = submit.bind(&"discard", id)
-		var x: int = left + i * 68 + 4
-		if id == v.drawn:
-			x += gap
-			label("岭上" if v.rinshan else "摸", x, 436, 60, 16, GOLD)
-		var revealed: bool = not v.result.is_empty() and v.result.winner == 0
-		if not revealed:
-			tile(id, x, 465, false, callback, id in v.marked)
+		var x: int = left + i * 68 + 4 + (gap if id == v.drawn else 0)
+		if v.result.is_empty() or v.result.winner != 0:
+			draw_hand_tile(v, id, x, callback, id in candidates)
 		if v.can_discard and callback.is_valid():
 			discards[id] = pieces[id]
-		if (id >> 2) in v.blocked:
-			label("禁打", x, 560, 60, 12, GOLD, 17)
 	if v.phase == Round.Phase.END:
 		if playtest != null:
 			playtest.note_round_end(duel, Time.get_ticks_msec())

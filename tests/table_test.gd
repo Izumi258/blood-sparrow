@@ -19,13 +19,15 @@ func check(ok: bool, description: String) -> void:
 
 func find_button(title: String) -> Button:
 	for node in table.layer.get_children():
-		if node is Button and node.text == title:
+		if node is Button and (node.text == title or (node.has_meta("hand_id") and Table.Tiles.face(node.get_meta("hand_id")) == title)):
 			return node
 	return null
 
 
 func playable() -> Array:
 	return table.layer.get_children().filter(func(node):
+		if "--perspective" in OS.get_cmdline_user_args():
+			return node is Button and not node.disabled and node.has_meta("hand_id")
 		return node is Button and not node.disabled and node.position.y >= 440 and node.position.y < 500
 	)
 
@@ -237,6 +239,18 @@ func run() -> void:
 			break
 	table.start(seeds[0], false)
 	var initial := table.game.view(0)
+	if "--perspective" in OS.get_cmdline_user_args():
+		await create_timer(1.8).timeout
+		var target: int = initial.hand[8]
+		var at: Vector2 = table.pieces[target].get_rect().get_center()
+		for pressed in [true,false]:
+			var mouse := InputEventMouseButton.new()
+			mouse.position = at
+			mouse.button_index = MOUSE_BUTTON_LEFT
+			mouse.pressed = pressed
+			root.push_input(mouse,true)
+		check(table.game.view(0).marked == [target], "窗口鼠标事件选中预期实体")
+		table.retry()
 	select_four()
 	check(table.layer.get_node("Guide").text.contains("保留后"), "封存预览")
 	var selected := table.game.view(0)
@@ -246,11 +260,16 @@ func run() -> void:
 	check(table.game.view(0) == selected, "切换提示不改牌局")
 	if "--perspective" in OS.get_cmdline_user_args():
 		var desk = table.get_node("Desk")
+		check(desk.compass.mesh.size.is_equal_approx(Vector2(0.14,0.14)), "场风盘 140 毫米")
+		check(desk.TABLE == 0.830 and desk.MAT == 0.650, "桌体与帆布")
 		check(desk.camera.current and desk.bindings.size() == 17 + 13 + selected.other_count, "三维手牌、预览与对手牌背")
 		for id in selected.hand:
 			var node = table.pieces[id]
 			var projected: Vector2 = desk.camera.unproject_position(desk.bindings[node].global_position)
 			check(projected.distance_to(node.get_rect().get_center()) < 1, "手牌与点击位置一致")
+			check(desk.pick(projected) == node, "射线命中唯一实体")
+			if not node.disabled:
+				check(node._has_point(projected-node.position), "实体中心可点击")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://selection.png")
@@ -312,10 +331,14 @@ func check_projection(seed_value: int) -> void:
 	for seat in 2:
 		for id in g.rivers[seat]:
 			var node: Button = table.pieces[id]
-			check(node.position.y > 330 if seat == 0 else node.position.y < 220, "牌河分列机芯前后")
+			check(node.position.y > 400 if seat == 0 else node.position.y < 350, "牌河分列机芯前后")
 			var bounds := node.get_global_transform() * Rect2(Vector2.ZERO, node.size)
 			check(bounds.position.x > 225 and bounds.end.x < 1050, "长河不占封存与道具区域")
 			var body: Node3D = desk.bindings[node]
+			var mesh: MeshInstance3D = body.get_child(0)
+			check(mesh.mesh.get_aabb().size.is_equal_approx(Vector3(.021,.028,.0165)), "实体牌尺寸")
+			check(body.scale.is_equal_approx(Vector3.ONE), "牌河不缩放")
+			check(absf(body.position.z) < 0.20, "四排舍牌不越过手牌线")
 			var center := node.get_global_transform() * (node.size * 0.5)
 			check(desk.camera.unproject_position(body.global_position).distance_to(center) < 1, "牌河字面与牌体对齐")
 			check(body.global_position.y > 0 and body.visible, "长牌河牌体在桌面上")

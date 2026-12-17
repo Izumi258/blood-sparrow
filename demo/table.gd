@@ -4,6 +4,13 @@ var desk := preload("res://demo/desk.gd").new()
 var latest := -1
 
 
+class HandButton extends Button:
+	var desk: Node3D
+
+	func _has_point(point: Vector2) -> bool:
+		return Rect2(Vector2.ZERO,size).has_point(point) and desk.pick(position+point) == self
+
+
 func _ready() -> void:
 	desk.name = "Desk"
 	add_child(desk)
@@ -15,10 +22,11 @@ func draw_board(v: Dictionary) -> void:
 	latest = v.last_discard
 	var room := preload("res://demo/room.gd").new()
 	room.life = v.life
-	room.remaining = v.remaining if not v.can_select and v.result.is_empty() else -1
+	desk.compass.digits.text = "%02d" % v.remaining
+	desk.compass.set_dealer(v.dealer)
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(room)
-	panel(Rect2(0,607,1280,113), Color("121311"), 0)
+	panel(Rect2(0,624,1280,96), Color("121311"), 0)
 	label("死  和", 16, 9, 116, 29, GOLD)
 	label("东场   第 %d 局   ·   立直注 %d" % [duel.number, v.pool], 140, 16, 210, 16, TEXT)
 	button("役种表", Rect2(30,62,88,34), rules_dialog, WOOD, GOLD, 15)
@@ -39,68 +47,120 @@ func draw_board(v: Dictionary) -> void:
 		jar.scale = Vector2(1.35,1.27)
 	label("封存 %d" % v.other_sealed, 966, 105, 100, 14, MUTED)
 	var known: Array = v.glimpse.get("hand", []) if v.glimpse.get("seat") == 1 else []
-	if not known.is_empty():
-		for i in known.size():
-			tile(known[i], 641 - known.size()*18 + i*36, 138, true, Callable(), false, true)
-	elif v.result.is_empty() or v.result.winner == 0:
+	if v.result.is_empty() or v.result.winner == 0:
 		for i in v.other_count:
-			panel(Rect2(640 - v.other_count*19 + i*38,150,35,43), WOOD)
-			pieces["back%d" % i] = layer.get_child(-1)
-	for i in v.melds[1].size():
-		show_melds([v.melds[1][i]], 22 + (i%2)*153, 125 + (i/2)*36)
-	show_melds(v.melds[0], 1050, 400)
-	label("我的封存", 123,219,108,15,GOLD)
-	for i in 4:
-		var x := 132 + (i%2)*48
-		var y := 252 + (i/2)*71
-		if i < v.sealed.size():
-			tile(v.sealed[i], x, y)
-		else:
-			panel(Rect2(x-3,y-3,46,69), Color("17120e"), 3)
+			var key = "back%d" % i if known.is_empty() else known[i]
+			var id: int = -1 if known.is_empty() else known[i]
+			bind_piece(key, desk.upright(id, (i-(v.other_count-1)*0.5)*desk.PITCH, -0.280))
+	for i in v.sealed.size():
+		var id: int = v.sealed[i]
+		bind_piece(id, desk.flat(id, -0.305, 0.025+i*0.031))
+	label("我的封存", 116,344,134,15,GOLD)
+	for seat in 2:
+		draw_row(v.rivers[seat], v.sideways[seat], seat)
+		draw_groups(v.melds[seat], seat)
+		if v.riichi[seat]:
+			var point := Vector3(0.113,0.002,0.04 if seat==0 else -0.04)
+			var stick := desk.box(desk.tiles, point, Vector3(0.068,0.004,0.007), TEXT)
+			var dot := desk.box(desk.tiles, point+Vector3.UP*0.002,Vector3(0.004,0.001,0.004),RED)
+			dot.reparent(stick)
+			bind_piece("stick%d" % seat, stick)
+	for i in v.indicators.size():
+		var id: int = v.indicators[i]
+		bind_piece(id, desk.flat(id, -0.17+i*0.022, -0.027))
 	if v.can_select:
-		label("保留预览   /   %d 张       已选 %d / 4" % [17-v.marked.size(), v.marked.size()], 310,215,660,18,GOLD)
-		var x: int = 641 - (17-v.marked.size())*22
+		label("保留预览   /   %d 张       已选 %d / 4" % [17-v.marked.size(), v.marked.size()], 310,446,660,17,GOLD)
+		var x: float = -(16-v.marked.size())*desk.PITCH/2
 		for id in v.hand:
 			if id not in v.marked:
-				tile(id, x, 263)
-				x += 44
-		return
-	if v.result.is_empty():
-		for seat in 2:
-			draw_row(v.rivers[seat], v.sideways[seat], seat)
-		mechanism(v)
-	else:
-		for i in v.indicators.size():
-			tile(v.indicators[i], 921 + 43*i, 149)
+				bind_piece(id, desk.flat(id,x,0.143))
+				x += desk.PITCH
 
 
 const WOOD := Color("392a22")
 
 
-func mechanism(v: Dictionary) -> void:
-	label("余 牌", 608,309,64,11,GOLD,15)
-	label("指示", 283,284,52,14,GOLD)
-	for i in v.indicators.size():
-		tile(v.indicators[i], 337 + 39*i, 274, true, Callable(), false, false, Vector2(34,49))
-	for seat in 2:
-		var y := 302 if seat == 0 else 271
-		label(("我方" if seat == 0 else "对手") + "牌河  %d" % v.rivers[seat].size(), 752,y,142,14,GOLD)
-		if v.riichi[seat]:
-			panel(Rect2(902,y+8,66,9), TEXT)
-			pieces["stick%d" % seat] = layer.get_child(-1)
-			panel(Rect2(932,y+9,7,7), RED)
-			layer.get_child(-1).reparent(pieces["stick%d" % seat])
+func bind_piece(key, body: Node3D, action := Callable()) -> Button:
+	var node: Button = HandButton.new() if action.is_valid() else Button.new()
+	if node is HandButton:
+		node.desk = desk
+	layer.add_child(node)
+	node.flat = true
+	node.focus_mode = Control.FOCUS_NONE
+	node.clip_text = true
+	node.disabled = not action.is_valid()
+	if key is int:
+		node.tooltip_text = faces([key])
+	if action.is_valid():
+		node.pressed.connect(action)
+		node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var rest := body.position.y
+		node.mouse_entered.connect(func(): body.position.y = rest + 0.003)
+		node.mouse_exited.connect(func(): body.position.y = rest)
+	else:
+		node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for state in ["normal","hover","pressed","disabled"]:
+		node.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	desk.bind(node, body)
+	pieces[key] = node
+	return node
+
+
+func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candidate: bool) -> void:
+	var gap := 0.012 if v.drawn>=0 else 0.0
+	var x: float = (v.hand.find(id)-(v.hand.size()-1)*0.5)*desk.PITCH
+	x += gap*0.5 if v.drawn==id else -gap*0.5
+	var marked: bool = id in v.marked
+	var body := desk.upright(id,x,0.228,0.28)
+	if marked:
+		body.position.y += 0.012
+	var node := bind_piece(id,body,callback)
+	desk.hand[node] = body
+	node.set_meta("hand_id",id)
+	var center := desk.project(body)
+	var tag := "封" if marked else ""
+	if candidate:
+		tag = "选中" if declaration == id else "可立直"
+	elif (id>>2) in v.blocked:
+		tag = "禁打"
+	elif id == v.drawn:
+		tag = "岭上" if v.rinshan else "摸"
+	if tag != "":
+		label(tag,int(center.x)-20,int(node.position.y)-20,40,12,GOLD,18).mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
 func draw_row(cards: Array, sideways: Array, seat: int) -> void:
-	var step := mini(42, 760 / maxi(1,cards.size()))
-	var x := 640 - (cards.size()*step + sideways.size()*16)/2
-	var y := 337 if seat == 0 else 211
-	for id in cards:
-		var side: bool = id in sideways
-		var dims := Vector2(step-5,step+11)
-		tile(id, x+2+(8 if side else 0), y, true, Callable(), false, false, dims, 90.0 if side else 0.0)
-		x += step + (16 if side else 0)
+	var sign_z := 1 if seat == 0 else -1
+	var cursor := 0.0
+	for i in cards.size():
+		if i%6 == 0:
+			cursor = -0.066
+		var id: int = cards[i]
+		var width := 0.028 if id in sideways else 0.021
+		var x := (cursor+width/2)*sign_z
+		var z := (0.092+(i/6)*0.030)*sign_z
+		var yaw := (PI if seat else 0.0) + (PI/2 if id in sideways else 0.0)
+		var body := desk.flat(id,x,z,yaw)
+		bind_piece(id,body)
+		if id == latest:
+			desk.box(body,Vector3(0,0,0.007),Vector3(0.022,0.029,0.001),Color("ff8822"))
+			desk.box(body,Vector3(0.007,0.011,0.0085),Vector3(0.005,0.004,0.0005),Color("e53b14"))
+		cursor += width+0.001
+
+
+func draw_groups(groups: Array, seat: int) -> void:
+	var side := 1 if seat==0 else -1
+	for index in groups.size():
+		var group: Dictionary = groups[index]
+		var cursor := 0.259
+		for i in group.tiles.size():
+			var id: int = group.tiles[i]
+			var across: bool = id == group.get("claimed",-1)
+			var hidden: bool = group.action == &"ankan" and i in [0,3]
+			var width := 0.028 if across else 0.021
+			var pose := (PI if seat else 0.0) + (PI/2 if across else 0.0)
+			bind_piece(id,desk.flat(-1 if hidden else id, side*(cursor-width/2), side*(0.179-index*0.032),pose))
+			cursor -= width+0.001
 
 
 func refresh() -> void:
@@ -119,22 +179,35 @@ func refresh() -> void:
 		if game.phase != Round.Phase.END:
 			label("我的道具", 1060,248,95,15,GOLD)
 		layer.get_node("OpponentItems").position = Vector2(995,68)
-	if layer.has_node("Guide") and game.phase == Round.Phase.SELECT:
-		layer.get_node("Guide").position.x = 220
-	for key in pieces:
-		if key is String and key.begins_with("back"):
-			var back: Control = pieces[key]
-			back.hide()
-			desk.bind_tile(back, true)
+	if layer.has_node("Guide"):
+		var guide := layer.get_node("Guide") as Label
+		guide.position = Vector2(18,107)
+		guide.size = Vector2(405,83)
+		guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		guide.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if layer.has_node("Tutorial"):
+		layer.get_node("Tutorial").position.y = 190
+	if not game.result.is_empty():
+		return
+	for child in layer.get_children():
+		if child is Button and child.position.y == 399:
+			child.position = Vector2(30,528)
+		if child is Label and child.position.y == 405:
+			child.position = Vector2(5,515)
 
 
-# 字面在三维层，透明按钮保留提示、点击与手部动画。
-func tile(id: int, x: int, y: int, small := true, callback := Callable(), marked := false, narrow := false, size_override := Vector2.ZERO, rotation := 0.0) -> void:
-	super(id, x, y, small, callback, marked, narrow, size_override, rotation)
-	var node: Button = pieces[id]
-	for state in ["font_color","font_disabled_color","font_hover_color","font_pressed_color"]:
-		node.add_theme_color_override(state, Color.TRANSPARENT)
-	for state in ["normal","disabled","hover","pressed"]:
-		var tint := Color(1,0.68,0.16,0.42) if state in ["hover","pressed"] else Color.TRANSPARENT
-		node.add_theme_stylebox_override(state, style(tint, 3))
-	desk.bind_tile(node, false, marked, size_override != Vector2.ZERO and id == latest, id)
+func show_win(r: Dictionary) -> void:
+	var ids: Array = r.hand.duplicate()
+	ids.erase(r.tile)
+	ids.sort()
+	ids.append(r.tile)
+	for i in ids.size():
+		bind_piece(ids[i],desk.flat(ids[i],(i-(ids.size()-1)*0.5)*desk.PITCH,0.232))
+	for i in r.ura_indicators.size():
+		bind_piece(r.ura_indicators[i],desk.flat(r.ura_indicators[i],-0.17+i*0.022,0.006))
+	var names := []
+	for key in r.yaku:
+		names.append(str(key) if r.yakuman else "%s %d" % [key,r.yaku[key]])
+	label("%s · %s · %s   %s" % ["我方" if r.winner==0 else "对手", WINS[r.action],faces([r.tile]),"役满" if r.yakuman else "%d 番" % r.han],18,103,410,21,GOLD)
+	label("   ".join(names),18,138,410,15).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label("宝牌 %d   赤五 %d   里宝牌 %d" % [r.dora,r.red,r.ura],18,177,410,14,MUTED)
