@@ -18,6 +18,11 @@ var hands: Array
 var picks := [Selection.new(), Selection.new()]
 var sealed := [[], []]
 var rivers := [[], []]
+# 牌河中需要横放的牌：立直宣言牌；若宣言牌被鸣，则再加入本人下一次舍牌。
+var sideways := [[], []]
+# 立直宣言牌 id 与“宣言牌已被鸣走、等待本人下一张舍牌横放”的标记；不进入 view。
+var riichi_tile := [-1, -1]
+var riichi_called := [false, false]
 var melds := [[], []]
 var blocked := []
 var pending := {}
@@ -168,6 +173,12 @@ func act(seat: int, action: StringName, id = -1) -> bool:
 			hand.erase(id)
 			hand.sort()
 			rivers[seat].append(id)
+			if action == &"riichi":
+				riichi_tile[seat] = id
+				sideways[seat].append(id)
+			elif riichi_called[seat]:
+				sideways[seat].append(id)
+				riichi_called[seat] = false
 			last_discard = id
 			drawn = -1
 			actor = 1 - seat
@@ -334,7 +345,14 @@ func _call(option: Dictionary) -> void:
 		hands[actor].erase(id)
 	var claimed := -1
 	if phase == Phase.RESPONSE:
-		claimed = rivers[1 - actor].pop_back()
+		var owner := 1 - actor
+		claimed = rivers[owner].pop_back()
+		# 被鸣走的牌若正横放在牌河（宣言牌或其后被鸣的横置牌），一并移除。
+		# 只有宣言牌被鸣才让本人下一张舍牌横放；横置的下一张再被鸣不会续上。
+		if sideways[owner].has(claimed):
+			sideways[owner].erase(claimed)
+		if riichi_tile[owner] == claimed:
+			riichi_called[owner] = true
 		tiles.append(claimed)
 		last_discard = -1
 	tiles.sort()
@@ -470,6 +488,7 @@ func view(seat: int) -> Dictionary:
 		"rinshan": rinshan, "blocked": blocked.duplicate() if seat == actor else [],
 		"hand": hands[seat].duplicate(), "marked": pick.marked.duplicate(),
 		"sealed": sealed[seat].duplicate(), "rivers": rivers.duplicate(true),
+		"sideways": sideways.duplicate(true),
 		"other_count": hands[1 - seat].size(), "other_sealed": sealed[1 - seat].size(),
 		"actor": actor, "drawn": drawn if seat == actor else -1,
 		"last_discard": last_discard, "tenpai": tenpai.duplicate(),

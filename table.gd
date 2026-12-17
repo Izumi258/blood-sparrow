@@ -16,6 +16,20 @@ const INK = Color("112728")
 const JADE = Color("204944")
 const RED = Color("a83b32")
 const NAMES = {&"chi": "吃", &"pon": "碰", &"kan": "明杠", &"ankan": "暗杠", &"kakan": "加杠"}
+# 牌河几何（river_contract 第 2 节）：普通牌 36×56（约为手牌 60×94 的 0.64），
+# 横置牌为同一张 36×56 牌绕中心旋转 90°，视觉包围盒 56×36。
+const RIVER_W := 36
+const RIVER_H := 56
+const RIVER_SIDE_W := 56
+const RIVER_STEP := 40
+const RIVER_SIDE_STEP := 60
+const RIVER_LINE := 460
+const RIVER_TOP := 242
+const RIVER_ROW := 68
+const RIVER_TITLE_Y := 202
+const RIVER_OWN_X := 304
+const RIVER_OPP_X := 770
+const RIVER_X := [RIVER_OWN_X, RIVER_OPP_X]
 
 var game: Round
 var duel: Duel
@@ -200,7 +214,9 @@ func button(value: String, rect: Rect2, callback: Callable, bg: Color, fg: Color
 	return node
 
 
-func tile(id: int, x: int, y: int, small := true, callback := Callable(), marked := false, narrow := false) -> void:
+# size_override / rotation 只给牌河使用（普通牌 36×56；横置牌传入 size 36×56 与 rotation 90，
+# 节点绕中心旋转，调用方用 x、y 描述旋转后的视觉包围盒）。
+func tile(id: int, x: int, y: int, small := true, callback := Callable(), marked := false, narrow := false, size_override := Vector2.ZERO, rotation := 0.0) -> void:
 	var face := Tiles.face(id)
 	var fg := Color("203858")
 	if face.ends_with("索") or face == "发":
@@ -211,6 +227,8 @@ func tile(id: int, x: int, y: int, small := true, callback := Callable(), marked
 	var size_px := Vector2(40, 62) if small else Vector2(60, 94)
 	if narrow:
 		size_px.x = 32
+	if size_override != Vector2.ZERO:
+		size_px = size_override
 	var bg := Color("f5edda")
 	if marked:
 		y -= 16
@@ -218,17 +236,45 @@ func tile(id: int, x: int, y: int, small := true, callback := Callable(), marked
 		label("封", x, y - 33, 60, 16, GOLD)
 	var node := button(value, Rect2(Vector2(x, y), size_px), callback, bg, fg, 16 if small else 26)
 	node.tooltip_text = ("赤" if Tiles.red(id) else "") + face
+	if rotation != 0.0:
+		node.pivot_offset = size_px * 0.5
+		node.rotation_degrees = rotation
 	pieces[id] = node
 
 
-func river(cards: Array, x: int, title: String, latest: int) -> void:
-	label("%s   /   %d" % [title, cards.size()], x, 202, 392, 17, MUTED)
+# view 里的横置表：缺字段/空数组时容错为空（旧规则或测试构造的 view 仍可绘制）。
+func river_sideways(v: Dictionary, seat: int) -> Array:
+	var all = v.get("sideways", [])
+	if typeof(all) == TYPE_ARRAY and all.size() > seat and typeof(all[seat]) == TYPE_ARRAY:
+		return all[seat]
+	return []
+
+
+# 牌河：普通牌 36×56；横置牌视觉 56×36。普通步进 40、横置步进 60；单行宽 460，
+# 当前行已有牌且放不下（cx + 步进 > 起点 + 460）时换行（行距 68，两行 y=242..298、310..366）。
+# 最新舍牌橙框：普通 (tx-2, ty-3, 40, 62)，横置 (cx-2, ty+7, 60, 42)，均留 2~3px 且不压邻牌。
+# 横置牌节点放在 (cx+10, ty)，36×56 绕中心旋转 90° → 视觉包围盒 (cx, ty+10, 56, 36)，与普通牌垂直居中。
+func river(cards: Array, x: int, title: String, latest: int, sideways := []) -> void:
+	label("%s   /   %d" % [title, cards.size()], x, RIVER_TITLE_Y, 392, 17, MUTED)
+	var cx: int = x
+	var cy: int = RIVER_TOP
 	for i in cards.size():
-		var tx: int = x + (i % 11) * 36
-		var ty: int = 242 + (i / 11) * 68
-		if cards[i] == latest:
-			panel(Rect2(tx - 2, ty - 3, 36, 68), Color("ef8a46"))
-		tile(cards[i], tx, ty, true, Callable(), false, true)
+		var id: int = cards[i]
+		var rotated: bool = id in sideways
+		var step: int = RIVER_SIDE_STEP if rotated else RIVER_STEP
+		if cx > x and cx + step > x + RIVER_LINE:
+			cx = x
+			cy += RIVER_ROW
+		if id == latest:
+			if rotated:
+				panel(Rect2(cx - 2, cy + 7, RIVER_SIDE_W + 4, RIVER_W + 6), Color("ef8a46"))
+			else:
+				panel(Rect2(cx - 2, cy - 3, RIVER_W + 4, RIVER_H + 6), Color("ef8a46"))
+		if rotated:
+			tile(id, cx + (RIVER_SIDE_W - RIVER_W) / 2, cy, true, Callable(), false, false, Vector2(RIVER_W, RIVER_H), 90.0)
+		else:
+			tile(id, cx, cy, true, Callable(), false, false, Vector2(RIVER_W, RIVER_H))
+		cx += step
 
 
 func faces(ids: Array) -> String:
@@ -274,6 +320,7 @@ func rules_dialog() -> void:
 	dialog.title = "规则与役种"
 	dialog.dialog_text = "1 番　立直、一发、门前清自摸和、断幺九、役牌、平和、一杯口\n　　　海底摸月、河底捞鱼、岭上开花、抢杠\n2 番　七对子、对对和\n混一色 3 番、清一色 6 番，副露各减 1 番。国士无双为役满。\n\n宝牌、赤五和里宝牌不能单独成役。振听时仍可自摸。\n立直押 1 点生命，立直后只能摸切、和牌或进行符合限制的暗杠。"
 	dialog.dialog_text += "\n双立直 2 番：本人首次舍牌宣告，之前双方均未吃、碰、杠。\n不叠加普通立直，同样押 1 点生命。"
+	dialog.dialog_text += "\n立直宣言牌横放在牌河；若宣言牌被吃、碰、明杠，本人下一张舍牌也横放。"
 	dialog.dialog_text += "\n\n和牌者收回全部立直注，生命上限 12。庄家和牌多造成 1 点伤害。\n流局时独自未听扣 2，双方未听各扣 1，立直注留到下一局。\n生命归零即出局，双方同时归零则重赛。"
 	dialog.dialog_text += "\n\n道具规则\n开局双方各补 2 件；每种最多 2 件、每方最多 6 件；已有道具与生效护身符带入下一局。道具公开，查看结果仅使用者可见。\n正常摸牌后、出牌前可用 1 件；立直后不可主动使用；和牌优先于道具；杠后补摸、吃碰杠后本次出牌不能用。\n老花镜：查看对手手牌，持续到本次出牌结束。\n铜镜：查看常规牌墙顶 2 张。\n收音机：得知对手当前向听数。\n磁铁：从对手随机夺取 1 件（受双方上限限制）；护身符：抵消本局下一次和牌伤害 2 点后消失，不叠加；绷带：恢复 1 点生命，不超过 12。"
 	dialog.dialog_text += "\n\n当前种子：%d（第 %d 局）" % [duel.round_seed, duel.number]
@@ -471,8 +518,8 @@ func refresh() -> void:
 		label("%d / 4" % v.marked.size(), 1050, 270, 130, 31, GOLD)
 	else:
 		if v.result.is_empty():
-			river(v.rivers[0], 312, "我的牌河", v.last_discard)
-			river(v.rivers[1], 774, "对手牌河", v.last_discard)
+			river(v.rivers[0], RIVER_OWN_X, "我的牌河", v.last_discard, river_sideways(v, 0))
+			river(v.rivers[1], RIVER_OPP_X, "对手牌河", v.last_discard, river_sideways(v, 1))
 		show_melds(v.melds[0], 1076, 401)
 	label("我方  " + status[0], 64, 348, 220, 17, GOLD)
 	preload("res://blood_jar.gd").mount(layer, 0, v.life[0])
