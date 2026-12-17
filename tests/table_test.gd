@@ -300,9 +300,21 @@ func check_projection(seed_value: int) -> void:
 	g.last_discard = available[19]
 	table.refresh()
 	var desk = table.get_node("Desk")
+	var near := table.layer.get_node("BloodJar0") as Control
+	var far := table.layer.get_node("BloodJar1") as Control
+	check(near.position.x < 120 and near.position.y > far.position.y and far.position.x > 1100, "左近右远双血罐")
+	var slots := 0
+	for child in table.layer.get_children():
+		if child.has_meta("item_key"):
+			slots += 1
+			check(child.position.x > 1040 and child.get_rect().end.x < 1280, "道具放在右侧托盘")
+	check(slots == 6, "六个道具槽")
 	for seat in 2:
 		for id in g.rivers[seat]:
 			var node: Button = table.pieces[id]
+			check(node.position.y > 330 if seat == 0 else node.position.y < 220, "牌河分列机芯前后")
+			var bounds := node.get_global_transform() * Rect2(Vector2.ZERO, node.size)
+			check(bounds.position.x > 225 and bounds.end.x < 1050, "长河不占封存与道具区域")
 			var body: Node3D = desk.bindings[node]
 			var center := node.get_global_transform() * (node.size * 0.5)
 			check(desk.camera.unproject_position(body.global_position).distance_to(center) < 1, "牌河字面与牌体对齐")

@@ -439,15 +439,7 @@ func draw_surface() -> void:
 	panel(Rect2(32, 86, 1216, 512), Color("163c38"), 16)
 
 
-func refresh() -> void:
-	pieces = {}
-	if layer:
-		remove_child(layer)
-		layer.queue_free()
-	layer = Control.new()
-	layer.size = Vector2(1280, 720)
-	add_child(layer)
-	var v := game.view(0)
+func draw_board(v: Dictionary) -> void:
 	draw_surface()
 	label("死  和", 34, 12, 116, 33, GOLD)
 	label("东场  /  第 %d 局" % duel.number, 148, 23, 165, 17, MUTED)
@@ -532,6 +524,18 @@ func refresh() -> void:
 	label("我方  " + status[0], 64, 348, 220, 17, GOLD)
 	preload("res://blood_jar.gd").mount(layer, 0, v.life[0])
 	life_bar(v.life[0], 91, 381)
+
+
+func refresh() -> void:
+	pieces = {}
+	if layer:
+		remove_child(layer)
+		layer.queue_free()
+	layer = Control.new()
+	layer.size = Vector2(1280, 720)
+	add_child(layer)
+	var v := game.view(0)
+	draw_board(v)
 	var candidates := []
 	if v.may_declare:
 		candidates = v.hand.filter(func(id): return game.can_declare(0, id))

@@ -2,13 +2,17 @@ extends Node3D
 
 # 固定 1280×720 设计坐标，与窗口等比缩放无关。
 const CENTER := Vector2(640, 360)
-const IVORY := Color("e2d7bc")
+const IVORY := Color("d8cba8")
 const BRASS := Color("bc8950")
 var camera := Camera3D.new()
 var materials := {}
 var cube := BoxMesh.new()
 var tiles := Node3D.new()
 var bindings := {}
+const ATLAS := "res://assets/models/mahjong/tile28.png"
+var atlas: Texture2D
+var face_map: Array
+var faces := {}
 
 
 func box(parent: Node3D, at: Vector3, dimensions: Vector3, tint: Color) -> MeshInstance3D:
@@ -27,6 +31,15 @@ func box(parent: Node3D, at: Vector3, dimensions: Vector3, tint: Color) -> MeshI
 
 
 func _ready() -> void:
+	face_map = JSON.parse_string(FileAccess.get_file_as_string("res://assets/models/mahjong/tile28.json")).ids
+	if ResourceLoader.exists(ATLAS):
+		atlas = load(ATLAS)
+	else:
+		# 便携启动可直接使用未经过编辑器导入的图集。
+		var image := Image.new()
+		image.load_png_from_buffer(FileAccess.get_file_as_bytes(ATLAS))
+		image.generate_mipmaps()
+		atlas = ImageTexture.create_from_image(image)
 	get_viewport().msaa_3d = Viewport.MSAA_4X
 	add_child(camera)
 	camera.position = Vector3(0, 7, 5)
@@ -55,8 +68,9 @@ func _ready() -> void:
 	for side in [-1,1]:
 		var edge := Vector3(6.65*side,0,-0.8)
 		var rail := Vector3(0,0,-0.8 + side*3.17)
-		box(self, edge, Vector3(0.38,0.19,6.7), Color("69382a"))
-		box(self, rail, Vector3(13.1,0.19,0.32), Color("69382a"))
+		box(self, edge, Vector3(0.38,0.19,6.7), Color("392a22"))
+		box(self, rail, Vector3(13.1,0.19,0.32), Color("392a22"))
+		box(self, Vector3(side*3.76,0,-0.8), Vector3(0.026,0.009,5.5), Color("100d09"))
 		box(self, edge + Vector3(-0.18*side,0.1,0), Vector3(0.025,0.015,6.7), BRASS)
 		box(self, rail + Vector3(0,0.1,-0.14*side), Vector3(13,0.015,0.024), BRASS)
 		for x in range(-6,7):
@@ -73,7 +87,7 @@ func clear_tiles() -> void:
 
 
 # 从按钮中心投射到桌面。近端手牌朝向玩家，牌河平躺。
-func bind_tile(control: Control, back := false, marked := false, latest := false) -> void:
+func bind_tile(control: Control, back := false, marked := false, latest := false, id := -1) -> void:
 	# 横置按钮的 get_rect() 已旋转；使用本地尺寸和中心，避免再次偏移。
 	var rect := Rect2(control.position, control.size)
 	var hand := rect.size.y >= 90
@@ -101,9 +115,26 @@ func bind_tile(control: Control, back := false, marked := false, latest := false
 	var thick := 0.21 if hand else 0.12
 	box(root, Vector3(0,0,-thick/2), Vector3(w,h,thick), Color("b89465"))
 	box(root, Vector3.ZERO, Vector3(w,h,0.026), color)
-	box(root, Vector3(0,0,0.016), Vector3(w-0.035,h-0.035,0.016), Color("813e26") if back else color)
+	var slot := 29 if back else int(face_map[id])
+	if not faces.has(slot):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = atlas
+		mat.albedo_color = Color("d2ba93")
+		mat.uv1_scale = Vector3(120.0/1024,160.0/672,1)
+		mat.uv1_offset = Vector3((slot%8*128+4)/1024.0,(slot/8*168+4)/672.0,0)
+		mat.roughness = 0.85
+		var quad := QuadMesh.new()
+		quad.material = mat
+		faces[slot] = quad
+	var front := MeshInstance3D.new()
+	front.mesh = faces[slot]
+	front.position.z = 0.014
+	var inset := 0.06 if marked else 0.012
+	front.scale = Vector3(w-inset,h-inset,1)
+	root.add_child(front)
 	if latest:
 		box(root, Vector3(0,0,-0.004), Vector3(w+0.05,h+0.05,0.025), Color("ff8727"))
+		box(root, Vector3(w*0.42,h*0.43,0.02), Vector3(0.065,0.065,0.01), Color("f65113"))
 	bindings[control] = root
 
 
