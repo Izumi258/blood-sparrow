@@ -796,54 +796,68 @@ func _sample_discard(u: float) -> void:
 	var hand: Node3D = hands[0]
 	var p0: Vector3 = entry.base.origin
 	var p1: Vector3 = DISCARD_POS
-	var local_grip := Vector3(0, 0.028, 0)
+	var local_grip := Vector3(0, 0.014, 0)
 	var g0 := p0 + local_grip
 	var g_lift := g0 + Vector3(0, 0.085, 0.015)
-	var g1 := p1 + Vector3(0, 0, 0.028)
-	var g_high := g1 + Vector3(0, 0.115, 0.020)
-	var flat := Basis(Vector3.RIGHT, -PI/2)
+	var flat: Basis = Basis(Vector3.RIGHT, -PI/2)
+	var g1: Vector3 = p1 + flat*local_grip
+	var g_high: Vector3 = g1 + Vector3(0, 0.115, 0.020)
+	var pick_pose := Vector3(-0.85, -0.16, -0.05)
+	var local_tile := Basis.from_euler(pick_pose).inverse()
 	if u < 0.06:
 		return
 	hand.visible = true
 	if u < 0.30:
 		# 空手靠近手牌上方，腕部略外翻。
 		var k := smoothstep(0.06, 0.30, u)
-		hand.aim(g0 + Vector3(0, 0.050, 0.055).lerp(Vector3.ZERO, k), lerpf(-0.70, -0.85, k), lerpf(-0.05, -0.16, k))
+		hand.aim(g0 + Vector3(0, 0.050, 0.055).lerp(Vector3.ZERO, k), lerpf(-0.70, -0.85, k), lerpf(-0.05, -0.16, k), lerpf(0.0, -0.05, k))
 		hand.set_pose("open")
 		return
 	if u < 0.46:
-		# 捏住牌上缘，竖直提起。
+		# 捏住牌上缘，竖直提起；牌随腕部旋前一起转。
 		var k := smoothstep(0.30, 0.46, u)
 		var g := g0.lerp(g_lift, k)
+		var pitch := lerpf(-0.85, -1.15, k)
+		var yaw := lerpf(-0.16, -0.26, k)
+		var roll := lerpf(-0.05, -0.12, k)
+		var tb := Basis.from_euler(Vector3(pitch,yaw,roll))*local_tile
 		hand.set_pose("pinch", 0.12)
-		hand.carry(tile, g, Basis(), lerpf(-0.85, -1.15, k), lerpf(-0.16, -0.26, k), -local_grip)
+		hand.carry(tile, g, tb, pitch, yaw, -(tb*local_grip), roll)
 		return
 	if u < 0.68:
-		# 竖直牌前送，走一段上弧。
+		# 竖直牌前送，走一段上弧，手腕开始回旋。
 		var k := smoothstep(0.46, 0.68, u)
 		var g := g_lift.lerp(g_high, k)
 		g.y += 0.010*sin(PI*k)
+		var pitch := lerpf(-1.15, -1.30, k)
+		var yaw := lerpf(-0.26, -0.10, k)
+		var roll := lerpf(-0.12, 0.02, k)
+		var tb := Basis.from_euler(Vector3(pitch,yaw,roll))*local_tile
 		hand.set_pose("pinch")
-		hand.carry(tile, g, Basis(), lerpf(-1.15, -1.30, k), lerpf(-0.26, -0.10, k), -local_grip)
+		hand.carry(tile, g, tb, pitch, yaw, -(tb*local_grip), roll)
 		return
 	if u < 0.79:
-		# 中指纵切：手腕下压，牌在最后一瞬加速翻平。
+		# 中指纵切：手腕下压并旋后，牌在最后一瞬加速翻平。
 		var k := smoothstep(0.68, 0.79, u)
-		var g := g_high.lerp(g1, k)
-		var basis := Basis().slerp(flat, k*k)
-		hand.set_pose("pinch")
-		hand.carry(tile, g, basis, lerpf(-1.30, -0.50, k), lerpf(-0.10, 0.06, k), -(basis*local_grip))
+		var g: Vector3 = g_high.lerp(g1, k)
+		var pitch := lerpf(-1.30, -0.50, k)
+		var yaw := lerpf(-0.10, 0.06, k)
+		var roll := lerpf(0.02, 0.09, k)
+		var held := Basis.from_euler(Vector3(pitch,yaw,roll))*local_tile
+		var basis := held.slerp(flat, k*k)
+		hand.set_pose("pinch", 0.10)
+		hand.carry(tile, g, basis, pitch, yaw, -(basis*local_grip), roll)
 		return
 	tile.global_transform = Transform3D(flat, p1 + Vector3(0, 0.0015*exp(-(u-0.79)*55.0)*absf(sin((u-0.79)*85.0)), 0))
 	labels["discard"].visible = true
 	if u < 0.88:
 		# 切下后的跟随：手仍压低在牌边，随即松开。
 		var k := smoothstep(0.79, 0.88, u)
-		hand.aim(g1 + Vector3(0, 0.010, 0.035), lerpf(-0.50, -0.30, k), lerpf(0.06, 0.0, k))
+		hand.aim(g1 + Vector3(0, 0.010, 0.035), lerpf(-0.50, -0.30, k), lerpf(0.06, 0.0, k), lerpf(0.09, 0.03, k))
 		hand.set_pose("open", 0.10)
 		return
 	var k := smoothstep(0.88, 1.0, u)
-	hand.aim(g1 + Vector3(0, 0.010, 0.035) + Vector3(0, 0.060, 0.045)*k, lerpf(-0.30, -0.55, k), 0.0)
+	hand.aim(g1 + Vector3(0, 0.010, 0.035) + Vector3(0, 0.060, 0.045)*k, lerpf(-0.30, -0.55, k), 0.0, lerpf(0.03, 0.0, k))
 	hand.set_pose("open")
 
 

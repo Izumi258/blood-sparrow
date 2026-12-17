@@ -59,9 +59,10 @@ func set_pose(name: String, blend := 0.0) -> void:
 	player.play(name,blend)
 
 
-## 把腕关节放到让抓握点落在 point 的位置。pitch 为绕 X 的腕部俯仰，yaw 为绕 Y 的转向。
-func aim(point: Vector3, pitch: float, yaw := 0.0) -> void:
-	rotation = Vector3(pitch,yaw,0)
+## 把腕关节放到让抓握点落在 point 的位置。pitch 为绕 X 的腕部俯仰，yaw 为绕 Y 的转向，
+## roll 为绕 Z 的旋前/旋后，让手掌在动作里有翻转而不是整只手僵着。
+func aim(point: Vector3, pitch: float, yaw := 0.0, roll := 0.0) -> void:
+	rotation = Vector3(pitch,yaw,roll)
 	position = point-basis*grip.position
 
 
@@ -71,8 +72,8 @@ func grip_position() -> Vector3:
 
 ## 抓住实体牌：牌的位置跟随抓握点，姿态由调用方指定，便于翻面和落到固定牌位。
 ## offset 为世界坐标下的额外偏移，例如让牌挂在指尖下方而不是埋进手掌。
-func carry(tile: Node3D, point: Vector3, tile_basis: Basis, pitch: float, yaw := 0.0, offset := Vector3.ZERO) -> void:
-	aim(point,pitch,yaw)
+func carry(tile: Node3D, point: Vector3, tile_basis: Basis, pitch: float, yaw := 0.0, offset := Vector3.ZERO, roll := 0.0) -> void:
+	aim(point,pitch,yaw,roll)
 	bound = tile
 	bound_local = Transform3D(grip.global_basis.inverse()*tile_basis,Vector3.ZERO)
 	bound_offset = offset
