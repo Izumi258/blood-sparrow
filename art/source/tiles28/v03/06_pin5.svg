@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="1024" viewBox="0 0 120 160">
+<g transform="translate(34 35) scale(0.46)" fill="#002640">
+<circle r="50"/><circle r="40.5" stroke="#fffef9" stroke-width="6"/>
+<path transform="rotate(0)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(60)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(120)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(180)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(240)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(300)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<circle r="11.5" fill="#fffef9"/><circle r="6.8"/></g>
+<g transform="translate(86 35) scale(0.46)" fill="#002640">
+<circle r="50"/><circle r="40.5" stroke="#fffef9" stroke-width="6"/>
+<path transform="rotate(0)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(60)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(120)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(180)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(240)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(300)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<circle r="11.5" fill="#fffef9"/><circle r="6.8"/></g>
+<g transform="translate(60 80) scale(0.46)" fill="#970016">
+<circle r="50"/><circle r="40.5" stroke="#fffef9" stroke-width="6"/>
+<path transform="rotate(0)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(60)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(120)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(180)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(240)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(300)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<circle r="11.5" fill="#fffef9"/><circle r="6.8"/></g>
+<g transform="translate(34 125) scale(0.46)" fill="#002640">
+<circle r="50"/><circle r="40.5" stroke="#fffef9" stroke-width="6"/>
+<path transform="rotate(0)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(60)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(120)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(180)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(240)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(300)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<circle r="11.5" fill="#fffef9"/><circle r="6.8"/></g>
+<g transform="translate(86 125) scale(0.46)" fill="#002640">
+<circle r="50"/><circle r="40.5" stroke="#fffef9" stroke-width="6"/>
+<path transform="rotate(0)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(60)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(120)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(180)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(240)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<path transform="rotate(300)" fill="#fffef9" d="M-6 -12C-24 -41 24 -41 6 -12L2 -15C12 -33 -12 -33 -2 -15Z"/>
+<circle r="11.5" fill="#fffef9"/><circle r="6.8"/></g>
+</svg>

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="1024" viewBox="0 0 120 160">
+<g transform="translate(60 43) scale(1 1)">
+<path fill="#003716" d="M-35 5L-26 -3L-23 -2L-10 -15Q-12 -25 0 -22Q12 -25 10 -15L23 -2L26 -3L35 5L30 13L21 11L16 6L11 6L0 -5L-11 6L-16 6L-21 11L-30 13Z"/>
+<path fill="none" stroke="#fffef9" stroke-width="3.8" d="M-26 6L-23 4M-20 2L-6 -11M6 -11L20 2M23 4L26 6"/>
+<g transform="translate(-39 0)" fill="#003716">
+<path d="M0 -32Q3 -32 6 -29Q14 -27 12 -21L9 -17V-7Q14 -4 12 4L9 8V18Q14 23 11 29Q8 33 0 30Q-10 34 -12 28L-12 22L-9 18V8Q-15 2 -11 -5L-9 -7V-18Q-15 -23 -11 -27L-5 -30Z"/>
+<path fill="#fffef9" d="M-2.4 -7V-20C-8 -27 8 -27 2.4 -20V-7ZM-5 -4H5V-1.6H-5ZM-5 1H5V3.6H-5ZM-2.4 7H2.4V24H-2.4Z"/>
+</g><g transform="translate(39 0)" fill="#003716">
+<path d="M0 -32Q3 -32 6 -29Q14 -27 12 -21L9 -17V-7Q14 -4 12 4L9 8V18Q14 23 11 29Q8 33 0 30Q-10 34 -12 28L-12 22L-9 18V8Q-15 2 -11 -5L-9 -7V-18Q-15 -23 -11 -27L-5 -30Z"/>
+<path fill="#fffef9" d="M-2.4 -7V-20C-8 -27 8 -27 2.4 -20V-7ZM-5 -4H5V-1.6H-5ZM-5 1H5V3.6H-5ZM-2.4 7H2.4V24H-2.4Z"/>
+</g></g>
+<g transform="translate(60 117) scale(1 -1)">
+<path fill="#003716" d="M-35 5L-26 -3L-23 -2L-10 -15Q-12 -25 0 -22Q12 -25 10 -15L23 -2L26 -3L35 5L30 13L21 11L16 6L11 6L0 -5L-11 6L-16 6L-21 11L-30 13Z"/>
+<path fill="none" stroke="#fffef9" stroke-width="3.8" d="M-26 6L-23 4M-20 2L-6 -11M6 -11L20 2M23 4L26 6"/>
+<g transform="translate(-39 0)" fill="#003716">
+<path d="M0 -32Q3 -32 6 -29Q14 -27 12 -21L9 -17V-7Q14 -4 12 4L9 8V18Q14 23 11 29Q8 33 0 30Q-10 34 -12 28L-12 22L-9 18V8Q-15 2 -11 -5L-9 -7V-18Q-15 -23 -11 -27L-5 -30Z"/>
+<path fill="#fffef9" d="M-2.4 -7V-20C-8 -27 8 -27 2.4 -20V-7ZM-5 -4H5V-1.6H-5ZM-5 1H5V3.6H-5ZM-2.4 7H2.4V24H-2.4Z"/>
+</g><g transform="translate(39 0)" fill="#003716">
+<path d="M0 -32Q3 -32 6 -29Q14 -27 12 -21L9 -17V-7Q14 -4 12 4L9 8V18Q14 23 11 29Q8 33 0 30Q-10 34 -12 28L-12 22L-9 18V8Q-15 2 -11 -5L-9 -7V-18Q-15 -23 -11 -27L-5 -30Z"/>
+<path fill="#fffef9" d="M-2.4 -7V-20C-8 -27 8 -27 2.4 -20V-7ZM-5 -4H5V-1.6H-5ZM-5 1H5V3.6H-5ZM-2.4 7H2.4V24H-2.4Z"/>
+</g></g>
+</svg>
