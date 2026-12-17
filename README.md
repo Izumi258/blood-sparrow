@@ -54,7 +54,7 @@ Windows 中文原型，使用 Godot 4.5.1 stable 标准版和 GDScript。与 AI 
 - 牌声、点棒、钟声与环境音由 `audio/synth.gd` 在启动时按固定随机种子合成，不依赖外部音频文件，音色可复现。界面点击优先使用 `assets/audio/ui/` 下的 CC0 素材（Kenney UI Audio，许可见同目录 `LICENSE.txt`），未导入或缺失时自动回落到合成音。
 - 三维牌桌顶部有“声音开/关”按钮；两个版本都可以按 `M` 键切换。开关只影响本次运行，不写入试玩记录，也不改变牌局。
 - 背景音乐为 たつろー《雀鬼の巣窟》，由你提供的网易云 NCM 缓存在本机离线解密为 320 kbps MP3，整场循环，走 Music 总线（-13 dB），随声音开关一起静音。文件在 `assets/audio/bgm/`，版权不属于本项目，导出或发布前必须替换为原创或已授权曲目，详见同目录 `README.txt`。
-- 吃、碰、杠、立直、荣和（含抢杠）、自摸播放真人语音，来自 [Gr1t258/Mahjong](https://github.com/Gr1t258/Mahjong)，按配音者分成 `hisa`、`kai`、`sakurai` 三组放在 `assets/audio/calls/<人>/`，每人六个动作。默认 `hisa`，按 `V` 轮换并在底部提示条显示当前人选；立直时点棒声与宣言语音同时播放。某个动作缺文件时自动回落到合成牌声或和牌钟声。该仓库未声明授权，语音仅用于本地试玩，发布前需联系作者或替换，详见 `assets/audio/calls/README.txt`。
+- 吃、碰、杠、立直、荣和（含抢杠）、自摸播放真人语音，来自 [Gr1t258/Mahjong](https://github.com/Gr1t258/Mahjong)，按配音者分成 `hisa`、`kai`、`sakurai` 三组放在 `assets/audio/calls/<人>/`，每人六个动作。默认 `hisa`，三维牌桌顶栏有“语音 hisa”按钮、也可按 `V` 轮换，底部提示条显示当前人选；立直时点棒声与宣言语音同时播放。某个动作缺文件时自动回落到合成牌声或和牌钟声。该仓库未声明授权，语音仅用于本地试玩，发布前需联系作者或替换，详见 `assets/audio/calls/README.txt`。
 - 事件音由 `audio/sfx.gd` 比较前后两帧公开视图推导，只读取 `view(0)`，不读取牌墙或对手暗牌。以后接正式手部动作时，可在 `table.gd` 的 `play_cues()` 或手部动画时间轴挂同一套音效键。
 
 ## 新手引导与试玩记录

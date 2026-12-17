@@ -87,6 +87,10 @@ func cycle_call_voice() -> void:
 	refresh()
 
 
+func voice_label() -> String:
+	return "语音 " + (sfx.call_voice if sfx != null else "—")
+
+
 func skip_tutorial() -> void:
 	tutorial_on = false
 	refresh()

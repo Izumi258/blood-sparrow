@@ -72,6 +72,7 @@ func draw_board(v: Dictionary) -> void:
 	if v.phase != Round.Phase.END:
 		button("提示开" if guide_enabled else "提示关", Rect2(238,62,90,34), toggle_guide, WOOD, TEXT, 15)
 		button("声音开" if sound_on else "声音关", Rect2(336,62,90,34), toggle_sound, WOOD, TEXT, 15)
+		button(voice_label(), Rect2(436,62,120,34), cycle_call_voice, WOOD, TEXT, 15)
 		button("同局重试", Rect2(1002,17,112,35), retry, WOOD, TEXT, 15)
 		button("重新开场", Rect2(1126,17,120,35), confirm_restart, WOOD, GOLD, 15)
 	for seat in 2:

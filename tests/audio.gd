@@ -45,6 +45,7 @@ func run() -> void:
 	await _test_sfx()
 	_test_cues()
 	await _test_table()
+	await _test_voice_button()
 	print("Audio failures: ", failures)
 	quit(failures)
 
@@ -208,6 +209,41 @@ func _test_table() -> void:
 	table.cycle_call_voice()
 	check(table.sfx.call_voice != voice_before and table.notice_text.begins_with("吃碰杠语音"),
 		"V 键轮换语音包并提示")
+	silence(table.sfx)
+	table.queue_free()
+	await process_frame
+
+
+## 三维牌桌顶栏的“语音 <人>”按钮：点击轮换配音者，并给出提示。
+func _test_voice_button() -> void:
+	var table = load("res://demo/table.tscn").instantiate()
+	table.playtest = Playtest.new("")
+	root.add_child(table)
+	await process_frame
+	var label := ""
+	for node in table.layer.get_children():
+		if node is Button and node.text.begins_with("语音 "):
+			label = node.text
+			break
+	check(label != "", "三维牌桌有语音切换按钮")
+	if label == "":
+		silence(table.sfx)
+		table.queue_free()
+		await process_frame
+		return
+	var before_voice: String = table.sfx.call_voice
+	for node in table.layer.get_children():
+		if node is Button and node.text.begins_with("语音 "):
+			node.pressed.emit()
+			break
+	check(table.sfx.call_voice != before_voice, "语音按钮可切换配音者")
+	check(table.notice_text.begins_with("吃碰杠语音"), "切换后提示当前语音")
+	var relabel := ""
+	for node in table.layer.get_children():
+		if node is Button and node.text.begins_with("语音 "):
+			relabel = node.text
+			break
+	check(relabel.ends_with(table.sfx.call_voice), "按钮文字跟随当前配音者")
 	silence(table.sfx)
 	table.queue_free()
 	await process_frame
