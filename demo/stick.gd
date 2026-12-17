@@ -1,38 +1,38 @@
 ﻿extends Node3D
 
-# 立直棒：65×7×3 毫米，象牙底、顶面一排 8 个红点，不到两克重。
+# 立直棒直接用用户提供的 3mf 打印模型（art/source/tenbou），转换脚本把顶面的圆形
+# 浅坑按“平、朝上、落在 2.0 毫米那一层”挑出来，分别给红墨与黑墨材质；棒身 69×7×3 毫米。
 # 轻的东西在空中会被带着翻，落在呢面只弹起几毫米，滑一小段就停住。
 # 物理量按“羽毛感”取值：重力与摩擦被放大、弹性被压小，读起来比牌轻得多。
-const LENGTH := 0.065
+const LENGTH := 0.069
 const WIDTH := 0.007
 const THICK := 0.003
-const ARC_SEG := 3
-const CAP_SEG := 7
 const IVORY := Color("f0e2d2")
-const INKS := {"red": Color("c0273a"), "green": Color("1f6b45"), "black": Color("2a2724")}
-# 面值按实物照片：四根同长同截面，靠点数认面值——百点 8 个黑点，千点 1 个红点，
-# 五千点 5 个红点，万点 10 个红点并在两端各压一个黑点。
-# 点坐标为沿棒长、沿棒宽的比例；半径按面值给，万点最密所以最小。
-const KINDS := {
-	100: {"length": 0.065, "radius": 0.0013, "dots": [
-		[-0.127, -0.286, "black"], [-0.127, 0.286, "black"], [-0.042, -0.286, "black"], [-0.042, 0.286, "black"],
-		[0.042, -0.286, "black"], [0.042, 0.286, "black"], [0.127, -0.286, "black"], [0.127, 0.286, "black"]]},
-	1000: {"length": 0.065, "radius": 0.0016, "dots": [[0.0, 0.0, "red"]]},
-	5000: {"length": 0.065, "radius": 0.0013, "dots": [
-		[-0.09, -0.286, "red"], [-0.09, 0.286, "red"], [0.0, 0.0, "red"],
-		[0.09, -0.286, "red"], [0.09, 0.286, "red"]]},
-	10000: {"length": 0.065, "radius": 0.0012, "dots": [
-		[-0.20, -0.286, "red"], [-0.20, 0.286, "red"], [-0.10, -0.286, "red"], [-0.10, 0.286, "red"],
-		[0.0, -0.286, "red"], [0.0, 0.286, "red"], [0.10, -0.286, "red"], [0.10, 0.286, "red"],
-		[0.20, -0.286, "red"], [0.20, 0.286, "red"],
-		[-0.30, 0.0, "black"], [0.30, 0.0, "black"]]},
+const INKS := {"dot_red": Color("c0273a"), "dot_black": Color("2a2724"), "body": Color("f0e2d2")}
+const FILES := {100: "100", 1000: "1k", 5000: "5k", 10000: "10k"}
+# 模型顶面已经雕出点坑，这里只在坑底压一片对应颜色的圆片当墨；
+# 坐标沿用实物照片的点阵（沿棒长、沿棒宽的比例），坑距与模型一致。
+const MARKS := {
+	100: {"radius": 0.0010, "dots": [
+		[-0.0522, -0.314, "black"], [-0.0522, 0.314, "black"], [-0.0130, -0.314, "black"], [-0.0130, 0.314, "black"],
+		[0.0130, -0.314, "black"], [0.0130, 0.314, "black"], [0.0522, -0.314, "black"], [0.0522, 0.314, "black"]]},
+	1000: {"radius": 0.0012, "dots": [[0.0, 0.0, "red"]]},
+	5000: {"radius": 0.0010, "dots": [
+		[-0.0348, -0.314, "red"], [-0.0348, 0.314, "red"], [0.0, 0.0, "red"],
+		[0.0348, -0.314, "red"], [0.0348, 0.314, "red"]]},
+	10000: {"radius": 0.0010, "dots": [
+		[-0.0710, -0.314, "red"], [-0.0710, 0.314, "red"], [-0.0355, -0.314, "red"], [-0.0355, 0.314, "red"],
+		[0.0, -0.314, "red"], [0.0, 0.314, "red"], [0.0355, -0.314, "red"], [0.0355, 0.314, "red"],
+		[0.0710, -0.314, "red"], [0.0710, 0.314, "red"],
+		[-0.1406, 0.0, "black"], [0.1406, 0.0, "black"]]},
 }
 const GRAVITY := 6.4
 const BOUNCE := 0.14
 const FRICTION := 5.0
 const DRAG := 0.5
 const SPIN_DRAG := 1.8
-const LIMIT := 0.056
+const LIMIT := 0.06
+static var _cache := {}
 
 var settled := false
 var kind := 1000
@@ -50,29 +50,23 @@ var _running := false
 
 
 func _ready() -> void:
-	var spec: Dictionary = KINDS[kind]
-	var length: float = spec.length
 	var body := MeshInstance3D.new()
-	body.mesh = _rounded_body(length)
-	var paper := StandardMaterial3D.new()
-	paper.albedo_color = IVORY
-	paper.roughness = 0.46
-	paper.cull_mode = BaseMaterial3D.CULL_DISABLED
-	body.material_override = paper
+	body.mesh = _tenbou_mesh(kind)
 	add_child(body)
-	var print := CylinderMesh.new()
-	print.top_radius = spec.radius
-	print.bottom_radius = spec.radius
-	print.height = 0.0003
-	print.radial_segments = 16
-	for dot in spec.dots:
+	var layout: Dictionary = MARKS.get(kind, MARKS[1000])
+	var disc := CylinderMesh.new()
+	disc.top_radius = layout.radius
+	disc.bottom_radius = layout.radius
+	disc.height = 0.00012
+	disc.radial_segments = 16
+	for dot in layout.dots:
 		var face := MeshInstance3D.new()
-		face.mesh = print
+		face.mesh = disc
 		var ink := StandardMaterial3D.new()
-		ink.albedo_color = INKS[dot[2]]
-		ink.roughness = 0.55
+		ink.albedo_color = INKS["dot_" + dot[2]]
+		ink.roughness = 0.6
 		face.material_override = ink
-		face.position = Vector3(float(dot[0]) * length, THICK * 0.5 + 0.00016, float(dot[1]) * WIDTH)
+		face.position = Vector3(float(dot[0]) * LENGTH, 0.00056, float(dot[1]) * WIDTH)
 		add_child(face)
 	_paint()
 
@@ -157,77 +151,78 @@ func _step(dt: float) -> void:
 func _paint() -> void:
 	basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _roll)
 
-
-# 圆角矩形截面：四条边 + 四段 0.8 毫米倒角，沿长轴挤出。
-func _section() -> Array:
-	var w := WIDTH * 0.5
-	var h := THICK * 0.5
-	var rc := minf(0.0012, minf(w, h) * 0.85)
-	var corners := [[Vector2(w - rc, -h + rc), -PI * 0.5], [Vector2(w - rc, h - rc), 0.0],
-		[Vector2(-w + rc, h - rc), PI * 0.5], [Vector2(-w + rc, -h + rc), PI]]
-	var pts := []
-	for corner in corners:
-		for i in ARC_SEG + 1:
-			var angle: float = corner[1] + PI * 0.5 * i / ARC_SEG
-			pts.append(corner[0] + Vector2(cos(angle), sin(angle)) * rc)
-	var dense := []
-	for i in pts.size():
-		var a: Vector2 = pts[i]
-		var b: Vector2 = pts[(i + 1) % pts.size()]
-		dense.append(a)
-		if a.distance_to(b) > rc * 1.2:
-			dense.append((a + b) * 0.5)
-	return dense
-
-
-# 两端各收一个 1.2 毫米的弧形帽，所以近看是打磨过的圆头，不是直角。
-func _rounded_body(length: float) -> ArrayMesh:
-	var sec := _section()
-	var count: int = sec.size()
-	var cap := minf(0.0012, length * 0.25)
-	var half := length * 0.5
-	var verts := [Vector3(-half, 0, 0)]
-	var normals := [Vector3(-1, 0, 0)]
-	for k in range(CAP_SEG - 1, 0, -1):
-		_ring(verts, normals, sec, -half + cap - cap * sin(PI * 0.5 * k / CAP_SEG), -1.0, cos(PI * 0.5 * k / CAP_SEG))
-	_ring(verts, normals, sec, -half + cap, 0.0, 1.0)
-	_ring(verts, normals, sec, half - cap, 0.0, 1.0)
-	for k in range(1, CAP_SEG):
-		_ring(verts, normals, sec, half - cap + cap * sin(PI * 0.5 * k / CAP_SEG), 1.0, cos(PI * 0.5 * k / CAP_SEG))
-	verts.append(Vector3(half, 0, 0))
-	normals.append(Vector3(1, 0, 0))
-	var index := []
-	for i in count:
-		index.append_array([0, 1 + i, 1 + (i + 1) % count])
-	var rings: int = (verts.size() - 2) / count
-	for r in rings - 1:
-		var a := 1 + r * count
-		var b := a + count
-		for i in count:
-			var j := (i + 1) % count
-			index.append_array([a + i, b + i, b + j])
-			index.append_array([a + i, b + j, a + j])
-	var last := 1 + (rings - 1) * count
-	var pole: int = verts.size() - 1
-	for i in count:
-		index.append_array([last + i, pole, last + (i + 1) % count])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(verts)
-	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(normals)
-	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(index)
+# 读取 art/source/tenbou 转出的 OBJ：按 g/usemtl 分组，每组一个表面，各自上色。
+# 法线按面积加权求一遍，模型自带的平滑感不会丢，也不依赖引擎的 OBJ 导入器。
+static func _tenbou_mesh(value: int) -> ArrayMesh:
+	if _cache.has(value):
+		return _cache[value]
+	var file: String = FILES.get(value, "1k")
+	var body := FileAccess.get_file_as_string("res://assets/models/tenbou/%s.obj" % file)
+	var verts := []
+	var groups := {}
+	var order := []
+	var current := "body"
+	for line in body.replace("\r", "").split("\n"):
+		var parts := line.split(" ", false)
+		if parts.size() < 2:
+			continue
+		if parts[0] == "v":
+			verts.append(Vector3(float(parts[1]), float(parts[2]), float(parts[3])))
+		elif parts[0] == "g":
+			current = parts[1]
+			if not groups.has(current):
+				groups[current] = PackedInt32Array()
+				order.append(current)
+		elif parts[0] == "f":
+			var face := []
+			for i in range(1, parts.size()):
+				face.append(int(parts[i].split("/")[0]) - 1)
+			for i in range(1, face.size() - 1):
+				groups[current].append_array([face[0], face[i], face[i + 1]])
+	var normals := []
+	normals.resize(verts.size())
+	for i in normals.size():
+		normals[i] = Vector3.ZERO
+	for name in order:
+		var idx: PackedInt32Array = groups[name]
+		for f in range(0, idx.size(), 3):
+			var a: Vector3 = verts[idx[f]]
+			var b: Vector3 = verts[idx[f + 1]]
+			var c: Vector3 = verts[idx[f + 2]]
+			var n := (b - a).cross(c - a)
+			normals[idx[f]] += n
+			normals[idx[f + 1]] += n
+			normals[idx[f + 2]] += n
+	for i in normals.size():
+		normals[i] = normals[i].normalized()
 	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	for name in order:
+		var idx: PackedInt32Array = groups[name]
+		var remap := {}
+		var local_verts := PackedVector3Array()
+		var local_normals := PackedVector3Array()
+		var local_index := PackedInt32Array()
+		for gi in idx:
+			if not remap.has(gi):
+				remap[gi] = local_verts.size()
+				local_verts.append(verts[gi])
+				local_normals.append(normals[gi])
+			local_index.append(remap[gi])
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = local_verts
+		arrays[Mesh.ARRAY_NORMAL] = local_normals
+		arrays[Mesh.ARRAY_INDEX] = local_index
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		var ink := StandardMaterial3D.new()
+		ink.albedo_color = INKS.get(name, IVORY)
+		ink.roughness = 0.46 if name == "body" else 0.55
+		if name != "body":
+			ink.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mesh.surface_set_material(mesh.get_surface_count() - 1, ink)
+	_cache[value] = mesh
 	return mesh
 
-
-func _ring(verts: Array, normals: Array, sec: Array, x: float, axis: float, spread: float) -> void:
-	for p in sec:
-		verts.append(Vector3(x, p.y * spread, p.x * spread))
-		var n := Vector3(axis * (1.0 - spread), p.y * spread, p.x * spread)
-		if n.length() < 0.00001:
-			n = Vector3(axis, 0, 0)
-		normals.append(n.normalized())
 
 
 func _process(delta: float) -> void:

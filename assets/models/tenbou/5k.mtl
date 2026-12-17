@@ -1,0 +1,14 @@
+newmtl body
+Kd 0.941 0.886 0.824
+Ks 0 0 0
+Ns 10
+
+newmtl dot_red
+Kd 0.706 0.153 0.227
+Ks 0 0 0
+Ns 10
+
+newmtl dot_black
+Kd 0.129 0.121 0.114
+Ks 0 0 0
+Ns 10
