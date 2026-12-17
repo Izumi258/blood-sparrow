@@ -5,6 +5,7 @@ const Selection = preload("res://rules/selection.gd")
 const Hand = preload("res://rules/hand.gd")
 const Calls = preload("res://rules/calls.gd")
 const Yaku = preload("res://rules/yaku.gd")
+const Score = preload("res://rules/score.gd")
 enum Phase { SELECT, DISCARD, RESPONSE, KAN_RESPONSE, END }
 
 var wall := Wall.new()
@@ -28,16 +29,30 @@ var riichi := [false, false]
 var double_riichi := [false, false]
 var ippatsu := [false, false]
 var declaring := -1
-var life := [12, 12]
+var life := [Score.MAX_LIFE, Score.MAX_LIFE]
 var pool := 0
+var settlement := {}
 var last_normal := false
 # 全知回放数据仅供本地调试，不发给界面或 AI。
 var history := []
 
 
-func _init(game_seed: int) -> void:
+func _init(game_seed: int, opening := {}) -> void:
 	hands = wall.deal(game_seed)
-	history.append([&"deal", game_seed, wall.dealer])
+	if not opening.is_empty():
+		wall.dealer = opening.dealer
+		life = opening.life.duplicate()
+		pool = opening.pool
+	history.append([&"deal", game_seed, wall.dealer, life.duplicate(), pool])
+
+
+func _finish() -> void:
+	assert(phase != Phase.END and settlement.is_empty())
+	phase = Phase.END
+	actor = -1
+	settlement = Score.settle(life, pool, wall.dealer, result, tenpai)
+	life = settlement.after.duplicate()
+	pool = settlement.pool
 
 
 func act(seat: int, action: StringName, id := -1) -> bool:
@@ -64,8 +79,7 @@ func act(seat: int, action: StringName, id := -1) -> bool:
 			history.append([action, seat, result.tile])
 			declaring = -1
 			pending = {}
-			phase = Phase.END
-			actor = -1
+			_finish()
 			return true
 		&"discard", &"riichi":
 			if phase != Phase.DISCARD or seat != actor or not hand.has(id) or (id >> 2) in blocked:
@@ -119,8 +133,7 @@ func act(seat: int, action: StringName, id := -1) -> bool:
 		# 最后一摸仍需舍牌并等待对家响应。
 		if wall.live.is_empty():
 			tenpai = [Hand.tenpai(hands[0], melds[0]), Hand.tenpai(hands[1], melds[1])]
-			phase = Phase.END
-			actor = -1
+			_finish()
 			history.append([&"exhaustive_draw", tenpai[0], tenpai[1]])
 		else:
 			_draw()
@@ -260,6 +273,7 @@ func view(seat: int) -> Dictionary:
 	return {
 		"phase": phase, "dealer": wall.dealer, "remaining": wall.live.size(),
 		"offer": _offer(seat), "result": result.duplicate(true),
+		"settlement": settlement.duplicate(true),
 		"riichi": riichi.duplicate(), "declaring": declaring, "pool": pool, "life": life.duplicate(),
 		"double_riichi": double_riichi.duplicate(),
 		"first_uninterrupted": discards[seat].is_empty() and _uninterrupted(),

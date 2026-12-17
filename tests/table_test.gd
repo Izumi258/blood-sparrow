@@ -54,11 +54,14 @@ func finish_round(seed_value: int) -> void:
 		var v := table.game.view(0)
 		if v.phase == Round.Phase.END:
 			check((v.remaining == 0 or not v.result.is_empty()) and playable().is_empty(), "终局禁出")
-			var restart := find_button("再来一局")
-			check(restart != null, "流局可重开")
+			var restart := find_button("下一局")
+			check(restart != null, "小局结束可继续")
 			if restart:
 				restart.pressed.emit()
 				check(playable().size() == 17 and table.game.view(0).remaining == 36, "重新发牌")
+				check(table.game.life == v.life and table.game.pool == v.pool and table.duel.number == 2, "界面跨局继承")
+				find_button("同局重试").pressed.emit()
+				check(table.game.life == v.life and table.game.wall.dealer == v.settlement.next_dealer, "重试保留继承状态")
 			return
 		if v.offer.has("action"):
 			find_button(Table.WINS[v.offer.action] + "  ·  %d 番" % v.offer.han).pressed.emit()
@@ -156,6 +159,8 @@ func check_win() -> void:
 	game.drawn = 97
 	game.phase = Round.Phase.DISCARD
 	game.wall.dead[4] = 21
+	game.life = [9, 4]
+	game.pool = 2
 	table.refresh()
 	find_button("立直").pressed.emit()
 	check(find_button("确认立直").disabled, "立直要先选择舍牌")
@@ -164,9 +169,12 @@ func check_win() -> void:
 	find_button("取消").pressed.emit()
 	find_button("自摸  ·  3 番").pressed.emit()
 	check(game.result.action == &"tsumo" and playable().is_empty(), "自摸终局")
+	check(game.life == [11, 0] and game.pool == 0 and game.settlement.outcome == &"win", "胜利与取注")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://win.png")
+	find_button("再来一场").pressed.emit()
+	check(table.game.life == [12, 12] and table.game.pool == 0 and table.duel.number == 1, "胜利后重开")
 	for rob in [false, true]:
 		table.start(2)
 		game = table.game
@@ -186,12 +194,38 @@ func check_win() -> void:
 		check(game.result.winner == 0 and game.phase == Round.Phase.END, "响应和牌终局")
 
 
+func check_match_end() -> void:
+	for life in [[1, 1], [1, 3], [6, 4]]:
+		table.start(2)
+		var g := table.game
+		g.life = life.duplicate()
+		g.pool = 2
+		g.phase = Round.Phase.RESPONSE
+		g.actor = 0
+		g.last_discard = 10
+		g.wall.live.clear()
+		g.hands = [[0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48],
+			[1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49]]
+		table.refresh()
+		find_button("过 · 流局").pressed.emit()
+		if life[0] == 1:
+			var tie: bool = life[1] == 1
+			check(g.settlement.outcome == (&"tie" if tie else &"loss"), "平局与落败")
+			find_button("平局重赛" if tie else "再来一场").pressed.emit()
+			check(table.game.life == [12, 12] and table.game.pool == 0, "重赛重置")
+		else:
+			find_button("下一局").pressed.emit()
+			check(table.game.life == [5, 3] and table.game.pool == 2, "流局留注")
+			check(table.game.wall.dealer == 1 - g.wall.dealer, "未听换庄")
+
+
 func run() -> void:
 	table = load("res://table.tscn").instantiate()
 	root.add_child(table)
 	await check_choices()
 	await check_immediate_riichi()
 	await check_win()
+	check_match_end()
 	var seeds := {}
 	for i in 128:
 		seeds[Round.new(i).view(0).dealer] = i
