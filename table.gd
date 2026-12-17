@@ -3,6 +3,8 @@ extends Control
 const Round = preload("res://rules/round.gd")
 const Duel = preload("res://rules/match.gd")
 const Tiles = preload("res://rules/tiles.gd")
+const Hands = preload("res://table_hands.gd")
+var pieces := {}
 const Opponent = preload("res://rules/opponent.gd")
 const GOLD = Color("ebc68a")
 const TEXT = Color("e8ebdd")
@@ -63,9 +65,12 @@ func open_round() -> void:
 	Opponent.play(game)
 	game.act(0, &"sort")
 	refresh()
+	Hands.play(layer, {}, pieces, {}, game.view(0))
 
 
 func submit(action: StringName, id := -1) -> void:
+	var before := game.view(0)
+	var old := pieces
 	if not game.act(0, action, id):
 		return
 	choosing = false
@@ -73,13 +78,17 @@ func submit(action: StringName, id := -1) -> void:
 	refresh()
 	var current := game
 	var own := current.view(0)
+	var delay := Hands.play(layer, old, pieces, before, own, id if action == &"toggle" else -1)
 	while own.actor == 1:
-		await get_tree().create_timer(0.35 if own.phase == Round.Phase.RESPONSE else 0.65).timeout
+		await get_tree().create_timer(maxf(delay, 0.35 if own.phase == Round.Phase.RESPONSE else 0.65)).timeout
 		if current != game:
 			return
+		old = pieces
+		before = own
 		Opponent.play(current)
 		refresh()
 		own = current.view(0)
+		delay = Hands.play(layer, old, pieces, before, own)
 
 
 func style(color: Color, radius := 6, depth := 0) -> StyleBoxFlat:
@@ -150,6 +159,7 @@ func tile(id: int, x: int, y: int, small := true, callback := Callable(), marked
 		label("封", x, y - 33, 60, 16, GOLD)
 	var node := button(value, Rect2(Vector2(x, y), size_px), callback, bg, fg, 16 if small else 26)
 	node.tooltip_text = ("赤" if Tiles.red(id) else "") + face
+	pieces[id] = node
 
 
 func river(cards: Array, x: int, title: String, latest: int) -> void:
@@ -172,9 +182,14 @@ func faces(ids: Array) -> String:
 func show_melds(groups: Array, x: int, y: int) -> void:
 	for i in groups.size():
 		var meld: Dictionary = groups[i]
-		var pos: int = x + i * 192
-		panel(Rect2(pos, y, 186, 34), INK)
-		label(NAMES[meld.action] + "  " + faces(meld.tiles), pos, y + 3, 186, 14, GOLD)
+		var pos: int = x - i * 152
+		panel(Rect2(pos, y, 149, 34), INK)
+		label(NAMES[meld.action], pos, y + 3, 34, 13, GOLD)
+		for j in meld.tiles.size():
+			var id: int = meld.tiles[j]
+			var bg := GOLD if id == meld.get("claimed", -1) else Color("f5edda")
+			pieces[id] = button(Tiles.face(id), Rect2(pos + 35 + j * 28, y + 2, 26, 29),
+				Callable(), bg, RED if Tiles.red(id) else INK, 12)
 
 
 func show_options(options: Array) -> void:
@@ -220,14 +235,16 @@ func show_win(r: Dictionary) -> void:
 	var ids: Array = r.hand.duplicate()
 	ids.erase(r.tile)
 	ids.sort()
-	var left: int = 736 - 22 * (ids.size() + 1)
+	var left: int = 625 - 22 * (ids.size() + 1)
 	for i in ids.size():
 		tile(ids[i], left + i * 44, 282)
 	tile(r.tile, left + ids.size() * 44 + 12, 282)
 	var bonus := "宝牌 %d    赤五 %d    里宝牌 %d" % [r.dora, r.red, r.ura]
 	if not r.ura_indicators.is_empty():
-		bonus += "     /     里指示  " + faces(r.ura_indicators)
-	label(bonus, 286, 354, 900, 16, MUTED)
+		for i in r.ura_indicators.size():
+			tile(r.ura_indicators[i], 983 + 44 * i, 282)
+		label("里指示", 983, 354, 200, 15, GOLD)
+	label(bonus, 286, 354, 670, 16, MUTED)
 
 
 func life_bar(value: int, x: int, y: int) -> void:
@@ -273,6 +290,7 @@ func show_settlement(v: Dictionary) -> void:
 
 
 func refresh() -> void:
+	pieces = {}
 	if layer:
 		remove_child(layer)
 		layer.queue_free()
@@ -302,11 +320,22 @@ func refresh() -> void:
 	preload("res://blood_jar.gd").mount(layer, 1, v.life[1])
 	life_bar(v.life[1], 70, 140)
 	label("已封存  %d 张" % v.other_sealed, 64, 144, 174, 15, MUTED)
-	for i in v.other_count:
+	var hidden_count: int = 0 if not v.result.is_empty() and v.result.winner == 1 else v.other_count
+	for i in hidden_count:
 		var x: int = 576 - v.other_count * 19 + i * 38
 		panel(Rect2(x, 96, 35, 45), Color("ac7448"), 4)
+		pieces["back%d" % i] = layer.get_child(-1)
 		panel(Rect2(x + 3, 99, 29, 37), Color("794532"), 3)
-	show_melds(v.melds[1], 202, 148)
+		layer.get_child(-1).reparent(pieces["back%d" % i])
+	show_melds(v.melds[1], 720, 148)
+	for seat in 2:
+		if v.riichi[seat] and v.result.is_empty():
+			var y := 414 if seat == 0 else 161
+			var sx := 548 if seat == 0 else 893
+			panel(Rect2(sx, y, 66, 9), TEXT)
+			pieces["stick%d" % seat] = layer.get_child(-1)
+			panel(Rect2(sx + 30, y + 1, 7, 7), RED)
+			layer.get_child(-1).reparent(pieces["stick%d" % seat])
 	label("宝牌指示", 873, 104, 96, 16, GOLD)
 	if v.indicator < 0:
 		panel(Rect2(1134, 105, 40, 62), INK)
@@ -316,6 +345,8 @@ func refresh() -> void:
 			tile(v.indicators[i], 983 + 44 * i, 105)
 	panel(Rect2(72, 188, 1136, 1), Color("396058"))
 	panel(Rect2(72, 397, 1136, 1), Color("396058"))
+	if not v.result.is_empty():
+		show_melds(v.melds[0], 1076, 401)
 	label("我的封存", 80, 226, 196, 17, GOLD)
 	for i in 4:
 		var x := 88 + 46 * i
@@ -336,7 +367,7 @@ func refresh() -> void:
 		if v.result.is_empty():
 			river(v.rivers[0], 312, "我的牌河", v.last_discard)
 			river(v.rivers[1], 774, "对手牌河", v.last_discard)
-		show_melds(v.melds[0], 76, 401)
+		show_melds(v.melds[0], 1076, 401)
 	label("我方  " + status[0], 64, 348, 220, 17, GOLD)
 	preload("res://blood_jar.gd").mount(layer, 0, v.life[0])
 	life_bar(v.life[0], 91, 381)
@@ -359,7 +390,9 @@ func refresh() -> void:
 		if id == v.drawn:
 			x += gap
 			label("岭上" if v.rinshan else "摸", x, 436, 60, 16, GOLD)
-		tile(id, x, 465, false, callback, id in v.marked)
+		var revealed: bool = not v.result.is_empty() and v.result.winner == 0
+		if not revealed:
+			tile(id, x, 465, false, callback, id in v.marked)
 		if (id >> 2) in v.blocked:
 			label("禁打", x, 560, 60, 15, GOLD)
 	if v.phase == Round.Phase.END:
@@ -378,14 +411,14 @@ func refresh() -> void:
 		button("确认立直", Rect2(952, 624, 226, 56), confirm, GOLD if declaration >= 0 else JADE, INK)
 		return
 	if v.offer.has("action"):
-		button(WINS[v.offer.action] + "  ·  %d 番" % v.offer.han, Rect2(950, 399, 240, 37),
+		button(WINS[v.offer.action] + "  ·  %d 番" % v.offer.han, Rect2(290, 399, 240, 37),
 			submit.bind(v.offer.action, -1), RED, TEXT, 20)
 	elif v.offer.has("reason"):
-		label(v.offer.reason + "，不能和牌", 854, 405, 370, 17, GOLD)
+		label(v.offer.reason + "，不能和牌", 180, 405, 370, 17, GOLD)
 	else:
 		var reasons := game.furiten(0)
 		if not reasons.is_empty():
-			label("、".join(reasons) + " · 仅可自摸", 854, 405, 370, 16, GOLD)
+			label("、".join(reasons) + " · 仅可自摸", 180, 405, 370, 16, GOLD)
 	if not candidates.is_empty():
 		button("立直", Rect2(1040, 626, 170, 56), choose_riichi.bind(true), GOLD, INK, 20)
 	if v.can_select:
