@@ -242,7 +242,7 @@ func scenario_topbar_and_empty_report() -> void:
 		same(report_btn.size, Vector2(156, 46), "试玩记录 size=(156,46)")
 		check(not report_btn.disabled, "试玩记录按钮可用")
 	for spec in [
-		["提示开", Rect2(723, 16, 94, 46)],
+		["设置", Rect2(723, 16, 94, 46)],
 		["同局重试", Rect2(983, 16, 116, 46)],
 		["重新开场", Rect2(1112, 16, 130, 46)],
 		["役种表", Rect2(336, 16, 106, 46)],

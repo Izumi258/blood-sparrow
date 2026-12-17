@@ -458,7 +458,7 @@ func scenario_skip() -> void:
 	table.toggle_guide()
 	await process_frame
 	check(tut() == null, "跳过引导后切换提示开关不再出现")
-	check(find_button("提示关") != null, "提示开关切换为“提示关”")
+	check(table.guide_enabled == false, "提示开关切换为关闭")
 	# 跳过不改变牌局：正常选牌、确认、出牌。
 	check(table.game.phase == Round.Phase.SELECT, "仍在封存阶段")
 	for node in playable():

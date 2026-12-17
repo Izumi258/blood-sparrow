@@ -49,9 +49,11 @@ var tutorial_text := ""
 const NOTICE_MS := 9000
 var notice_text := ""
 var notice_ms := 0
-# 音效：声音开关只影响本次会话，不写入试玩记录或存档。
+# 音效：声音开关与音量、提示开关一起持久化到 settings_path；测试用临时路径或空路径。
 var sfx: Sfx
 var sound_on := true
+var volume := 0.8
+var settings_path := "user://settings.json"
 var tutorial_active: bool:
 	get:
 		return tutorial_on and duel != null and game != null and duel.number == 1 and game.phase != Round.Phase.END
@@ -59,6 +61,7 @@ var tutorial_active: bool:
 
 func toggle_guide() -> void:
 	guide_enabled = not guide_enabled
+	save_settings()
 	refresh()
 
 
@@ -66,7 +69,82 @@ func toggle_sound() -> void:
 	sound_on = not sound_on
 	if sfx != null:
 		sfx.set_muted(not sound_on)
+	save_settings()
 	refresh()
+
+
+func apply_volume() -> void:
+	# Master 总线统一调节；0 用极低分贝代替负无穷。
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
+
+
+func set_volume(value: float) -> void:
+	volume = clampf(value, 0.0, 1.0)
+	apply_volume()
+	save_settings()
+
+
+func save_settings() -> void:
+	if settings_path.is_empty():
+		return
+	var file := FileAccess.open(settings_path, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"volume": volume, "sound_on": sound_on, "guide": guide_enabled}))
+
+
+func load_settings() -> void:
+	if settings_path.is_empty() or not FileAccess.file_exists(settings_path):
+		return
+	var data = JSON.parse_string(FileAccess.get_file_as_string(settings_path))
+	if data is Dictionary:
+		volume = clampf(float(data.get("volume", volume)), 0.0, 1.0)
+		sound_on = bool(data.get("sound_on", sound_on))
+		guide_enabled = bool(data.get("guide", guide_enabled))
+
+
+## 设置面板：音量滑条、声音开关、提示开关放在一起，挂在自身节点上，不随 refresh 重建。
+func settings_dialog() -> void:
+	var dialog := AcceptDialog.new()
+	dialog.title = "设置"
+	dialog.ok_button_text = "关闭"
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(360, 0)
+	box.add_theme_constant_override("separation", 14)
+	var row := HBoxContainer.new()
+	var caption := Label.new()
+	caption.text = "音量"
+	row.add_child(caption)
+	var slider := HSlider.new()
+	slider.min_value = 0
+	slider.max_value = 100
+	slider.step = 1
+	slider.value = roundi(volume*100)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var percent := Label.new()
+	percent.text = "%d%%" % roundi(volume*100)
+	percent.custom_minimum_size = Vector2(48, 0)
+	slider.value_changed.connect(func(value: float):
+		percent.text = "%d%%" % roundi(value)
+		set_volume(value/100.0))
+	row.add_child(slider)
+	row.add_child(percent)
+	box.add_child(row)
+	var sound := CheckBox.new()
+	sound.text = "声音（M 键切换）"
+	sound.button_pressed = sound_on
+	sound.toggled.connect(func(_on: bool): toggle_sound())
+	box.add_child(sound)
+	var guide := CheckBox.new()
+	guide.text = "选牌与向听提示"
+	guide.button_pressed = guide_enabled
+	guide.toggled.connect(func(_on: bool): toggle_guide())
+	box.add_child(guide)
+	dialog.add_child(box)
+	add_child(dialog)
+	dialog.visibility_changed.connect(func():
+		if not dialog.visible:
+			dialog.queue_free())
+	dialog.popup_centered()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -110,6 +188,9 @@ func _ready() -> void:
 		add_child(sfx)
 		sfx.ambient_on()
 		sfx.music_on()
+	load_settings()
+	apply_volume()
+	sfx.set_muted(not sound_on)
 	if playtest == null:
 		playtest = Playtest.new()
 	start(randi())
@@ -532,8 +613,7 @@ func draw_board(v: Dictionary) -> void:
 	label("立直注 %d" % v.pool, 450, 24, 110, 15, MUTED)
 	label("牌墙   %d" % v.remaining, 553, 18, 174, 23, Color("ff9976") if v.remaining <= 4 else GOLD)
 	button("试玩记录", Rect2(822, 16, 156, 46), report_dialog, JADE, GOLD)
-	if v.phase != Round.Phase.END:
-		button("提示开" if guide_enabled else "提示关", Rect2(723, 16, 94, 46), toggle_guide, JADE, GOLD)
+	button("设置", Rect2(723, 16, 94, 46), settings_dialog, JADE, GOLD)
 	if v.phase != Round.Phase.END:
 		button("同局重试", Rect2(983, 16, 116, 46), retry, JADE, TEXT)
 		button("重新开场", Rect2(1112, 16, 130, 46), confirm_restart, JADE, GOLD)

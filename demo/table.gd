@@ -69,10 +69,9 @@ func draw_board(v: Dictionary) -> void:
 	label("东场   第 %d 局   ·   立直注 %d" % [duel.number, v.pool], 140, 16, 210, 16, TEXT)
 	button("役种表", Rect2(30,62,88,34), rules_dialog, WOOD, GOLD, 15)
 	button("试玩记录", Rect2(128,62,100,34), report_dialog, WOOD, TEXT, 15)
+	button("设置", Rect2(238,62,90,34), settings_dialog, WOOD, TEXT, 15)
 	if v.phase != Round.Phase.END:
-		button("提示开" if guide_enabled else "提示关", Rect2(238,62,90,34), toggle_guide, WOOD, TEXT, 15)
-		button("声音开" if sound_on else "声音关", Rect2(336,62,90,34), toggle_sound, WOOD, TEXT, 15)
-		button(voice_label(), Rect2(436,62,120,34), cycle_call_voice, WOOD, TEXT, 15)
+		button(voice_label(), Rect2(336,62,120,34), cycle_call_voice, WOOD, TEXT, 15)
 		button("同局重试", Rect2(1002,17,112,35), retry, WOOD, TEXT, 15)
 		button("重新开场", Rect2(1126,17,120,35), confirm_restart, WOOD, GOLD, 15)
 	for seat in 2:

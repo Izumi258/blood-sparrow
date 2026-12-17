@@ -254,9 +254,10 @@ func run() -> void:
 	select_four()
 	check(table.layer.get_node("Guide").text.contains("保留后"), "封存预览")
 	var selected := table.game.view(0)
-	find_button("提示开").pressed.emit()
+	check(find_button("设置") != null, "顶栏有设置入口")
+	table.toggle_guide()
 	check(not table.layer.has_node("Guide"), "关闭提示")
-	find_button("提示关").pressed.emit()
+	table.toggle_guide()
 	check(table.game.view(0) == selected, "切换提示不改牌局")
 	if "--perspective" in OS.get_cmdline_user_args():
 		var desk = table.get_node("Desk")

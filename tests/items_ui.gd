@@ -223,7 +223,7 @@ func scenario_select() -> void:
 	# 顶栏：原种子位置改为“试玩记录”，其余按钮位置不变。
 	for item in [
 		["试玩记录", Vector2(822, 16), Vector2(156, 46)],
-		["提示开", Vector2(723, 16), Vector2(94, 46)],
+		["设置", Vector2(723, 16), Vector2(94, 46)],
 		["同局重试", Vector2(983, 16), Vector2(116, 46)],
 		["重新开场", Vector2(1112, 16), Vector2(130, 46)],
 		["役种表", Vector2(336, 16), Vector2(106, 46)],

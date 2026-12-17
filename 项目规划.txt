@@ -162,5 +162,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　语音切换按钮。三维牌桌顶栏新增“语音 <人>”按钮（当前位置 436,62，宽 120，紧跟“声音开”），点击与 `V` 键都调用 table.cycle_call_voice()，轮换 hisa/kai/sakurai 并刷新按钮文字、底部提示“吃碰杠语音：<人>”；table.gd 新增 voice_label() 供按钮显示当前配音者。二维版顶栏已满，仍只用 `V`。tests/audio.gd 新增三维场景检查：按钮存在、点击后配音者改变、提示出现、按钮文字跟随当前人；0 失败。窗口截图确认按钮完整、不压邻钮。二维/三维 table_test（headless 与真实窗口）0 失败。
 
+2026-12-17　设置菜单（音量调节）。table.gd 新增 settings_dialog()：AcceptDialog 内放音量滑条（0–100%，set_volume → AudioServer Master 实时调节）、声音开关、选牌与向听提示开关，面板挂在自身节点不随 refresh 重建；二维顶栏原“提示开/关”、三维顶栏原“提示开/关+声音开/关”均替换为“设置”按钮（三维语音轮换按钮移到 336,62）。音量/声音/提示持久化到 user://settings.json（settings_path 可注入，测试用临时文件），_ready 启动时 load_settings+apply_volume+静音同步。M/V 快捷键不变。新增 tests/settings.gd（12 项：面板开合、滑条写音量与 Master dB、开关、持久化恢复），items_ui/report_ui 的顶栏断言改“设置”，table_test 的提示开关改为直接调用 toggle_guide 并断言设置入口，tutorial 断言改 guide_enabled。二维/三维 table_test、items_ui 567、report_ui 170、tutorial 120、audio 全部 0 失败，窗口版 settings 通过。README 同步。稳定副本同步到本提交。
+
 可直接复制给新对话的任务
 请在 E:\AIgame 继续开发《死和》。先读 AGENTS.md、ANGENTS.md 和项目规划.txt，检查 Git 状态与最新交接记录。按当前里程碑完成下一个可验证切片。常规技术决策由你负责，用适合新手的中文说明如何运行和验收。修改前检验，完成后测试、更新交接记录并提交本地 Git。
