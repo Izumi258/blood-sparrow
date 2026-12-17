@@ -6,7 +6,9 @@
 const LENGTH := 0.065
 const WIDTH := 0.007
 const THICK := 0.003
-const IVORY := Color("e7d8c6")
+const ARC_SEG := 3
+const CAP_SEG := 7
+const IVORY := Color("f0e2d2")
 const INKS := {"red": Color("c0273a"), "green": Color("1f6b45"), "black": Color("2a2724")}
 # 面值按实物照片：四根同长同截面，靠点数认面值——百点 8 个黑点，千点 1 个红点，
 # 五千点 5 个红点，万点 10 个红点并在两端各压一个黑点。
@@ -51,12 +53,11 @@ func _ready() -> void:
 	var spec: Dictionary = KINDS[kind]
 	var length: float = spec.length
 	var body := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(length, THICK, WIDTH)
-	body.mesh = mesh
+	body.mesh = _rounded_body(length)
 	var paper := StandardMaterial3D.new()
 	paper.albedo_color = IVORY
 	paper.roughness = 0.46
+	paper.cull_mode = BaseMaterial3D.CULL_DISABLED
 	body.material_override = paper
 	add_child(body)
 	var print := CylinderMesh.new()
@@ -155,6 +156,78 @@ func _step(dt: float) -> void:
 
 func _paint() -> void:
 	basis = Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, _roll)
+
+
+# 圆角矩形截面：四条边 + 四段 0.8 毫米倒角，沿长轴挤出。
+func _section() -> Array:
+	var w := WIDTH * 0.5
+	var h := THICK * 0.5
+	var rc := minf(0.0012, minf(w, h) * 0.85)
+	var corners := [[Vector2(w - rc, -h + rc), -PI * 0.5], [Vector2(w - rc, h - rc), 0.0],
+		[Vector2(-w + rc, h - rc), PI * 0.5], [Vector2(-w + rc, -h + rc), PI]]
+	var pts := []
+	for corner in corners:
+		for i in ARC_SEG + 1:
+			var angle: float = corner[1] + PI * 0.5 * i / ARC_SEG
+			pts.append(corner[0] + Vector2(cos(angle), sin(angle)) * rc)
+	var dense := []
+	for i in pts.size():
+		var a: Vector2 = pts[i]
+		var b: Vector2 = pts[(i + 1) % pts.size()]
+		dense.append(a)
+		if a.distance_to(b) > rc * 1.2:
+			dense.append((a + b) * 0.5)
+	return dense
+
+
+# 两端各收一个 1.2 毫米的弧形帽，所以近看是打磨过的圆头，不是直角。
+func _rounded_body(length: float) -> ArrayMesh:
+	var sec := _section()
+	var count: int = sec.size()
+	var cap := minf(0.0012, length * 0.25)
+	var half := length * 0.5
+	var verts := [Vector3(-half, 0, 0)]
+	var normals := [Vector3(-1, 0, 0)]
+	for k in range(CAP_SEG - 1, 0, -1):
+		_ring(verts, normals, sec, -half + cap - cap * sin(PI * 0.5 * k / CAP_SEG), -1.0, cos(PI * 0.5 * k / CAP_SEG))
+	_ring(verts, normals, sec, -half + cap, 0.0, 1.0)
+	_ring(verts, normals, sec, half - cap, 0.0, 1.0)
+	for k in range(1, CAP_SEG):
+		_ring(verts, normals, sec, half - cap + cap * sin(PI * 0.5 * k / CAP_SEG), 1.0, cos(PI * 0.5 * k / CAP_SEG))
+	verts.append(Vector3(half, 0, 0))
+	normals.append(Vector3(1, 0, 0))
+	var index := []
+	for i in count:
+		index.append_array([0, 1 + i, 1 + (i + 1) % count])
+	var rings: int = (verts.size() - 2) / count
+	for r in rings - 1:
+		var a := 1 + r * count
+		var b := a + count
+		for i in count:
+			var j := (i + 1) % count
+			index.append_array([a + i, b + i, b + j])
+			index.append_array([a + i, b + j, a + j])
+	var last := 1 + (rings - 1) * count
+	var pole: int = verts.size() - 1
+	for i in count:
+		index.append_array([last + i, pole, last + (i + 1) % count])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array(verts)
+	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array(normals)
+	arrays[Mesh.ARRAY_INDEX] = PackedInt32Array(index)
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+func _ring(verts: Array, normals: Array, sec: Array, x: float, axis: float, spread: float) -> void:
+	for p in sec:
+		verts.append(Vector3(x, p.y * spread, p.x * spread))
+		var n := Vector3(axis * (1.0 - spread), p.y * spread, p.x * spread)
+		if n.length() < 0.00001:
+			n = Vector3(axis, 0, 0)
+		normals.append(n.normalized())
 
 
 func _process(delta: float) -> void:
