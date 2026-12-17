@@ -198,12 +198,12 @@ func _build_hands() -> void:
 	var right := HandRig.new()
 	right.name = "RightHand"
 	add_child(right)
-	right.setup(true, Color("7b8179"), Color("433535"), 1.0)
+	right.setup(true, Color("7b8179"), 1.0)
 	hands.append(right)
 	var left := HandRig.new()
 	left.name = "LeftHand"
 	add_child(left)
-	left.setup(false, Color("7b8179"), Color("433535"), 1.0)
+	left.setup(false, Color("7b8179"), 1.0)
 	hands.append(left)
 	for hand in hands:
 		var marker := MeshInstance3D.new()
@@ -459,7 +459,7 @@ func _process(delta: float) -> void:
 		close_target = target
 		var g: Vector3 = target.grip_position()
 		var side := 1.0 if target.right else -1.0
-		close_cam.look_at_from_position(g + Vector3(0.17*side, 0.045, -0.06), g + Vector3(0, -0.012, 0), Vector3.UP)
+		close_cam.look_at_from_position(g + Vector3(0.14*side, 0.022, 0.10), g + Vector3(0, -0.004, 0), Vector3.UP)
 
 
 func _segment_at(t: float) -> int:
@@ -530,11 +530,14 @@ func _hand_window(u: float, start: float, span := 0.22) -> float:
 	return clamp((u - start)/span, 0.0, 1.0)
 
 
-func _pick_and_carry(hand: Node3D, tile: Node3D, p0: Vector3, p1: Vector3, w: float, from_basis: Basis, to_basis: Basis, pitch := -0.62, yaw := 0.0, offset := Vector3(0,-0.020,-0.030)) -> void:
+## local_grip 是抓握点在牌体局部坐标中的位置：直立牌中心为 (0,0.014,0)，
+## 上边缘为 (0,0.028,0)；卡片近边为 (0,0,0.030)。牌体根部始终按 p0→p1 运动，
+## 手掌抓在 local_grip 上，因此翻转时手指跟着牌面走。
+func _pick_and_carry(hand: Node3D, tile: Node3D, p0: Vector3, p1: Vector3, w: float, from_basis: Basis, to_basis: Basis, pitch := -0.62, yaw := 0.0, local_grip := Vector3(0,0.014,0)) -> void:
 	hand.visible = true
 	var idle: Vector3 = hand.grip_position()
-	var g0 := p0 - offset
-	var g1 := p1 - offset
+	var g0 := p0 + from_basis*local_grip
+	var g1 := p1 + to_basis*local_grip
 	var reach := smoothstep(0.0, 0.30, w)
 	var lift := smoothstep(0.34, 0.80, w)
 	var back := smoothstep(0.84, 1.0, w)
@@ -545,12 +548,16 @@ func _pick_and_carry(hand: Node3D, tile: Node3D, p0: Vector3, p1: Vector3, w: fl
 		hand.set_pose("open")
 		return
 	if w >= 0.84:
+		# 牌已到落点，松手并留在落点，手再空手抬起；避免复位时牌跳回起点。
+		hand.release()
+		tile.global_transform = Transform3D(to_basis, p1)
 		hand.aim(g1 + Vector3(0, 0.045, 0.05)*back, pitch, yaw)
 		hand.set_pose("open")
 		return
 	var p := g0.lerp(g1, lift)
 	p.y += 0.035*sin(PI*lift)
 	var basis := from_basis.slerp(to_basis, smoothstep(0.34, 0.78, w))
+	var offset := -(basis*local_grip)
 	hand.set_pose("pinch")
 	hand.carry(tile, p, basis, pitch, yaw, offset)
 
@@ -591,7 +598,7 @@ func _sample_seal(u: float) -> void:
 			_hide(tile)
 			_show(sealed[i].node, sealed[i].base)
 			continue
-		_pick_and_carry(hand, tile, p0, p1, w, Basis(), Basis(Vector3.RIGHT, PI/2), -0.62, 0.10, Vector3(0,-0.006,-0.030))
+		_pick_and_carry(hand, tile, p0, p1, w, Basis(), Basis(Vector3.RIGHT, PI/2), -0.62, 0.10, Vector3(0,0.028,0))
 
 
 func _sample_sort(u: float) -> void:
@@ -621,9 +628,9 @@ func _sample_kan(u: float) -> void:
 	var hand: Node3D = hands[0]
 	var p0 := Vector3(0.155, ROW_Y, ROW_Z)
 	var hover := Vector3(KAN_POS.x, 0.060, KAN_POS.z)
-	var offset := Vector3(0,-0.020,-0.030)
-	var g0 := p0 - offset
-	var ghover := hover - offset
+	var local_grip := Vector3(0,0.028,0)
+	var g0 := p0 + local_grip
+	var ghover := hover + local_grip
 	var w := _hand_window(u, 0.05, 0.82)
 	if u < 0.05:
 		return
@@ -637,18 +644,17 @@ func _sample_kan(u: float) -> void:
 		var p := g0.lerp(ghover, raised)
 		p.y += 0.025*sin(PI*raised)
 		hand.set_pose("pinch")
-		hand.carry(kan_tile, p, Basis(), -0.62, -0.10, offset)
+		hand.carry(kan_tile, p, Basis(), -0.62, -0.10, -local_grip)
 		labels["wait"].visible = u >= 0.48
 		labels["wait"].position = hover + Vector3(0, 0.140, 0.120)
 		labels["wait"].text = "待抢 %.1fs" % maxf(0.0, (0.72-u)*segments[3].dur)
 		return
 	if u < 0.90:
 		var place := smoothstep(0.72, 0.88, u)
-		var off := offset.lerp(Vector3(0,-0.006,-0.020), place)
-		var target := hover.lerp(KAN_POS, place)
 		var basis := Basis().slerp(_flat(0, 0, false).basis, place)
+		var root := hover.lerp(KAN_POS, place)
 		hand.set_pose("pinch")
-		hand.carry(kan_tile, target-off, basis, -0.62, -0.10, off)
+		hand.carry(kan_tile, root + basis*local_grip, basis, -0.62, -0.10, -(basis*local_grip))
 		labels["wait"].visible = false
 		return
 	_hide(kan_tile)
@@ -666,9 +672,10 @@ func _sample_item(u: float) -> void:
 	var hand: Node3D = hands[0]
 	var p0 := ITEM_POS
 	var p1 := Vector3(0.02, 0.052, 0.12)
-	var offset := Vector3(0,-0.006,-0.025)
-	var g0 := p0 - offset
-	var g1 := p1 - offset
+	var local_grip := Vector3(0,0,0.030)
+	var offset := -local_grip
+	var g0 := p0 + local_grip
+	var g1 := p1 + local_grip
 	var w := _hand_window(u, 0.05, 0.88)
 	if u < 0.05:
 		return

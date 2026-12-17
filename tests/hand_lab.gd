@@ -24,6 +24,11 @@ func run() -> void:
 	check(lab.segment_buttons.size() == 5, "五个分段按钮")
 	check(lab.close_cam is Camera3D and lab.close_cam.cull_mask == 0xFFFFD, "手部特写相机排除文字层")
 	check(lab.close_cam.get_parent() is SubViewport, "手部特写使用独立视口")
+	# 左右手模互为镜像，绕 Z 的符号必须相反；抓握点应在腕关节的掌侧（y 为负）。
+	check(lab.hands[0].model.rotation.z > 0.0, "右手掌朝下")
+	check(lab.hands[1].model.rotation.z < 0.0, "左手掌朝下")
+	for hand in lab.hands:
+		check(hand.grip.position.y < 0.0, "抓握点在掌侧")
 
 	# 起牌：中段抓住牌山牌，末段四张落到手牌。
 	lab.apply(lab.segments[0].start + lab.segments[0].dur*0.40)

@@ -5,8 +5,10 @@ const HAND_L := preload("res://assets/models/characters/hands/Hand_Nails_low_L.g
 const HAND_R := preload("res://assets/models/characters/hands/Hand_Nails_low_R.gltf")
 const POSE_KEYS := ["relax", "open", "grip", "pinch", "pinch_large", "hold"]
 const WRIST_OFFSET := 0.027176
-# 捏合手型下拇指尖与食指尖的中点，相对腕关节；已包含掌朝下旋转。
-const GRIP_LOCAL := Vector3(0.024, 0.016, -0.055)
+# 捏合手型下拇指尖与食指尖的中点，相对腕关节。手模掌面朝 -Y（掌朝下），
+# 右手拇指/食指在 -X 侧，左手镜像到 +X。
+const GRIP_R := Vector3(-0.030, -0.045, -0.097)
+const GRIP_L := Vector3(0.030, -0.045, -0.097)
 
 var right := true
 var size := 1.0
@@ -20,14 +22,15 @@ var bound_local := Transform3D.IDENTITY
 var bound_offset := Vector3.ZERO
 
 
-func setup(is_right: bool, tint: Color, sleeve: Color, scale := 1.0) -> void:
+func setup(is_right: bool, tint: Color, scale := 1.0) -> void:
 	right = is_right
 	size = scale
 	model = (HAND_R if right else HAND_L).instantiate()
 	model.name = "Hand"
 	model.scale = Vector3.ONE*size
 	model.position = Vector3(0,WRIST_OFFSET*size,0)
-	model.rotation.z = -PI/2
+	# 左右手模互为镜像：右手掌面朝 -X，左手指向 +X。分别转 ±90°，两手都掌朝下、手指朝 -Z。
+	model.rotation.z = PI/2 if right else -PI/2
 	add_child(model)
 	skeleton = model.find_child("Skeleton3D",true,false)
 	var mesh: MeshInstance3D = model.find_child("mesh_*",true,false)
@@ -35,24 +38,6 @@ func setup(is_right: bool, tint: Color, sleeve: Color, scale := 1.0) -> void:
 	mat.albedo_color = tint
 	mat.roughness = 0.78
 	mesh.set_surface_override_material(0,mat)
-	# 手模不含前臂，这里补一段随腕转动的袖子，正式版替换成角色手臂。
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 0.030*size
-	cyl.bottom_radius = 0.038*size
-	cyl.height = 0.16*size
-	var arm := MeshInstance3D.new()
-	arm.mesh = cyl
-	arm.material_override = _material(sleeve)
-	arm.position = Vector3(0,0,0.10*size)
-	arm.rotation.x = PI/2
-	add_child(arm)
-	var cuff := MeshInstance3D.new()
-	var cuff_mesh := BoxMesh.new()
-	cuff_mesh.size = Vector3(0.070,0.045,0.022)*size
-	cuff.mesh = cuff_mesh
-	cuff.material_override = _material(Color("514337"))
-	cuff.position = Vector3(0,0,0.035*size)
-	add_child(cuff)
 	var player_node := AnimationPlayer.new()
 	model.add_child(player_node)
 	player = player_node
@@ -63,15 +48,8 @@ func setup(is_right: bool, tint: Color, sleeve: Color, scale := 1.0) -> void:
 	player.add_animation_library("",library)
 	player.play("relax",0.0)
 	grip.name = "Grip"
-	grip.position = GRIP_LOCAL*size
+	grip.position = (GRIP_R if right else GRIP_L)*size
 	add_child(grip)
-
-
-func _material(color: Color) -> StandardMaterial3D:
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.roughness = 0.86
-	return mat
 
 
 func set_pose(name: String, blend := 0.0) -> void:
@@ -84,11 +62,11 @@ func set_pose(name: String, blend := 0.0) -> void:
 ## 把腕关节放到让抓握点落在 point 的位置。pitch 为绕 X 的腕部俯仰，yaw 为绕 Y 的转向。
 func aim(point: Vector3, pitch: float, yaw := 0.0) -> void:
 	rotation = Vector3(pitch,yaw,0)
-	position = point-basis*(GRIP_LOCAL*size)
+	position = point-basis*grip.position
 
 
 func grip_position() -> Vector3:
-	return to_global(GRIP_LOCAL*size)
+	return grip.global_position
 
 
 ## 抓住实体牌：牌的位置跟随抓握点，姿态由调用方指定，便于翻面和落到固定牌位。
