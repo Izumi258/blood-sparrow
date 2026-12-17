@@ -20,6 +20,12 @@ var layer: Control
 const WINS = {&"tsumo": "自摸", &"ron": "荣和", &"chankan": "抢杠"}
 var choosing := false
 var declaration := -1
+var guide_enabled := true
+
+
+func toggle_guide() -> void:
+	guide_enabled = not guide_enabled
+	refresh()
 
 
 func _ready() -> void:
@@ -305,7 +311,9 @@ func refresh() -> void:
 	button("役种表", Rect2(336, 16, 106, 46), rules_dialog, JADE, GOLD)
 	label("立直注 %d" % v.pool, 450, 24, 110, 15, MUTED)
 	label("牌墙   %d" % v.remaining, 553, 18, 174, 23, Color("ff9976") if v.remaining <= 4 else GOLD)
-	label("种子  %d" % duel.round_seed, 755, 24, 212, 15, MUTED)
+	label("种子  %d" % duel.round_seed, 822, 24, 156, 15, MUTED)
+	if v.phase != Round.Phase.END:
+		button("提示开" if guide_enabled else "提示关", Rect2(723, 16, 94, 46), toggle_guide, JADE, GOLD)
 	if v.phase != Round.Phase.END:
 		button("同局重试", Rect2(983, 16, 116, 46), retry, JADE, TEXT)
 		button("重新开场", Rect2(1112, 16, 130, 46), confirm_restart, JADE, GOLD)
@@ -375,6 +383,7 @@ func refresh() -> void:
 	if v.may_declare:
 		candidates = v.hand.filter(func(id): return game.can_declare(0, id))
 	var gap := 24 if v.drawn >= 0 else 0
+	var discards := {}
 	var left: int = 640 - v.hand.size() * 34 - gap / 2
 	for i in v.hand.size():
 		var id: int = v.hand[i]
@@ -393,6 +402,8 @@ func refresh() -> void:
 		var revealed: bool = not v.result.is_empty() and v.result.winner == 0
 		if not revealed:
 			tile(id, x, 465, false, callback, id in v.marked)
+		if v.can_discard and callback.is_valid():
+			discards[id] = pieces[id]
 		if (id >> 2) in v.blocked:
 			label("禁打", x, 560, 60, 15, GOLD)
 	if v.phase == Round.Phase.END:
@@ -400,6 +411,10 @@ func refresh() -> void:
 			show_win(v.result)
 		show_settlement(v)
 		return
+	if guide_enabled and (v.can_select or v.can_discard or v.can_pass):
+		var guide := preload("res://table_guide.gd").new()
+		layer.add_child(guide)
+		guide.setup(v, discards, declaration)
 	if choosing:
 		var kind := "双立直 2 番" if v.first_uninterrupted else "立直 1 番"
 		var prompt := "点击标记为可立直的牌" if declaration < 0 else "打出 %s  ·  %s  ·  押 1 点生命" % [faces([declaration]), kind]

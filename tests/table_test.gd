@@ -234,11 +234,26 @@ func run() -> void:
 	table.start(seeds[0])
 	var initial := table.game.view(0)
 	select_four()
+	check(table.layer.get_node("Guide").text.contains("保留后"), "封存预览")
+	var selected := table.game.view(0)
+	find_button("提示开").pressed.emit()
+	check(not table.layer.has_node("Guide"), "关闭提示")
+	find_button("提示关").pressed.emit()
+	check(table.game.view(0) == selected, "切换提示不改牌局")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://selection.png")
 	find_button("确认封存").pressed.emit()
 	check(playable().size() == 14, "玩家庄家可舍牌")
+	var guide := table.layer.get_node("Guide") as Label
+	var suggestion := guide.text
+	playable()[0].mouse_entered.emit()
+	check(guide.text.begins_with("打") and guide.text.contains("未见"), "悬停比较")
+	playable()[0].mouse_exited.emit()
+	check(guide.text == suggestion and suggestion.contains("建议打"), "恢复建议")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("user://guide.png")
 	playable().back().pressed.emit()
 	if find_button("直接打出"):
 		find_button("直接打出").pressed.emit()
