@@ -39,6 +39,7 @@ func run() -> void:
 		check(first.end.x > 1000 and first.end.y > 400, "副露落点在右下角")
 		check(motion.moves.size() == (6 if action == &"kan" else 3), "取牌、摆牌与杠后翻牌补摸")
 		if action == &"pon":
+			check(first.exit == motion.moves[1].entry, "连续摆牌时手腕位置衔接")
 			await create_timer(0.28).timeout
 			if DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
@@ -60,6 +61,12 @@ func run() -> void:
 	table.refresh()
 	table.submit(&"tsumo")
 	var win: Hands = table.layer.get_child(-1)
+	var row: Dictionary = win.moves[1]
+	check(row.row and row.ids.size() == 13 and row.end.x > 550, "双手整排亮牌")
+	if DisplayServer.get_name() != "headless":
+		await create_timer(0.96).timeout
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://.godot/reveal.png")
 	check(win.moves.back().flip and win.moves.back().ids == [23], "立直和牌后最后翻里指示")
 	table.start(2)
 	var before := table.game.view(0)

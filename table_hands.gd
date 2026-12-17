@@ -35,8 +35,16 @@ func add_move(seat: int, origin: Vector2, ids: Array, nodes: Dictionary, seconds
 			targets.append(node)
 	if targets.is_empty():
 		return
-	moves.append({"seat": seat, "origin": origin, "ids": ids, "targets": targets,
-		"end": targets[0].get_rect().get_center(), "seconds": seconds, "flip": flip})
+	var end: Vector2 = targets[0].get_rect().get_center()
+	var move := {"seat": seat, "origin": origin, "ids": ids, "targets": targets,
+		"end": end, "seconds": seconds, "flip": flip, "row": false}
+	if not moves.is_empty() and moves.back().seat == seat:
+		var previous: Dictionary = moves.back()
+		if not previous.row and previous.ids.size() == 1 and ids.size() == 1:
+			var bridge: Vector2 = previous.end.lerp(origin, 0.36) + Vector2(0, -12)
+			previous.exit = bridge
+			move.entry = bridge
+	moves.append(move)
 
 
 func source(old: Dictionary, id: int) -> Vector2:
@@ -60,7 +68,14 @@ func plan(old: Dictionary, now: Dictionary, a: Dictionary, b: Dictionary, tap: i
 		add_move(r.winner, source(old, r.tile), [r.tile], now, 0.45)
 		var rest: Array = r.hand.duplicate()
 		rest.erase(r.tile)
-		add_move(r.winner, FAR if r.winner else Vector2(624, 510), rest, now, 0.52, true)
+		rest.sort()
+		if not rest.is_empty():
+			add_move(r.winner, FAR if r.winner else Vector2(624, 510), rest, now, 0.74, true)
+			var row: Dictionary = moves.back()
+			row.row = true
+			row.end = row.end.lerp(row.targets.back().get_rect().get_center(), 0.5)
+			row.erase("entry")
+			moves[0].erase("exit")
 		for id in r.ura_indicators:
 			add_move(r.winner, now[id].get_rect().get_center() - Vector2(0, 177), [id], now, 0.48, true)
 		return
@@ -108,32 +123,60 @@ func _draw() -> void:
 	if step.is_empty():
 		return
 	var side := 1.0 if step.seat == 0 else -1.0
-	var travel := smoothstep(0.22, 0.81, t)
-	var grip := smoothstep(0.08, 0.25, t) * (1.0 - smoothstep(0.75, 0.91, t))
+	var travel := smoothstep(0.28, 0.79, t)
+	if step.row:
+		travel = smoothstep(0.26, 0.67, t)
+	var grip := smoothstep(0.15, 0.28, t) * (1.0 - smoothstep(0.81, 0.9, t))
 	var lift := sin(PI * travel)
-	var point: Vector2 = step.origin.lerp(step.end, travel) + Vector2(18, -26) * lift
+	var point: Vector2 = step.origin.lerp(step.end, travel)
+	var twist := 0.0
+	if not step.row:
+		var direction := clampf((step.end.x - step.origin.x) / 300.0, -1, 1)
+		point += Vector2(10 * side, -14) * lift
+		twist = (0.15 * direction - 0.09 * side) * lift
+	var turn := smoothstep(0.42, 0.74, t)
 	if t < 0.81:
 		for i in step.targets.size():
 			var dest: Vector2 = step.targets[i].get_rect().get_center()
-			var p := point + (dest - Vector2(step.end)) * (0.1 + travel * 0.9)
+			var p := point + (dest - Vector2(step.end)) * (1.0 if step.row else 0.1 + travel * 0.9)
 			var id = step.ids[i]
-			var width := absf(cos(travel * PI)) if step.flip else 1.0
-			draw_set_transform(p, 0, Vector2(maxf(0.04, width), 1) * (1 + lift * 0.12))
+			var scale_xy := Vector2.ONE
+			if step.row:
+				scale_xy = Vector2(1.1, 0.32 + 0.95 * turn)
+				p.y += side * 19 * (1 - turn)
+			elif step.flip:
+				scale_xy.x = maxf(0.16, absf(cos(turn * PI)))
+			draw_set_transform(p, twist, scale_xy * (1 + lift * 0.06))
 			if typeof(id) == TYPE_STRING and id.begins_with("stick"):
 				draw_rect(Rect2(-33, -5, 66, 10), Color.IVORY)
 				draw_circle(Vector2.ZERO, 4, Color.FIREBRICK)
-			elif typeof(id) == TYPE_STRING or (step.flip and travel < 0.5):
+			elif typeof(id) == TYPE_STRING or (step.flip and turn < 0.5):
 				draw_rect(Rect2(-18, -24, 36, 48), Color("c78d50"))
 				draw_rect(Rect2(-15, -21, 30, 42), Color("7e482c"))
 			else:
 				draw_rect(Rect2(-18, -21, 36, 48), Color("a0805a"))
 				draw_rect(Rect2(-18, -24, 36, 48), Color.IVORY)
-				draw_string(get_theme_default_font(), Vector2(-18, 5), Tiles.face(id),
-					HORIZONTAL_ALIGNMENT_CENTER, 36, 15, Color.FIREBRICK if Tiles.red(id) else Color.BLACK)
-	var reach := smoothstep(0.0, 0.22, t) * (1.0 - smoothstep(0.81, 1.0, t))
-	var wrist := Vector2(point.x + 84 * side, 800 if side > 0 else -80)
-	draw_set_transform(wrist.lerp(point, reach), PI if side < 0 else 0.0, Vector2.ONE)
-	glove(grip, side)
+				var face := Tiles.face(id)
+				var ink := Color.FIREBRICK if Tiles.red(id) else Color("203858")
+				if face.ends_with("索") and not Tiles.red(id):
+					ink = Color("116049")
+				for j in face.length():
+					var baseline := 5 + j * 17 - (face.length() - 1) * 8
+					draw_string(get_theme_default_font(), Vector2(-18, baseline), face[j],
+						HORIZONTAL_ALIGNMENT_CENTER, 36, 14, ink)
+	var rest := Vector2(point.x + 84 * side, 800 if side > 0 else -80)
+	var wrist: Vector2 = step.get("entry", rest).lerp(point, smoothstep(0, 0.21, t))
+	wrist = wrist.lerp(step.get("exit", rest), smoothstep(0.84, 1.0, t))
+	var facing := PI if side < 0 else 0.0
+	if step.row:
+		var spread := maxf(25, (step.ids.size() - 1) * 22 - 8)
+		for mirror in [-1.0, 1.0]:
+			var contact := wrist + Vector2(mirror * spread, side * (19 - 13 * turn))
+			draw_set_transform(contact, facing - mirror * side * 0.13, Vector2(mirror * side, 1))
+			glove(grip * 0.36, side)
+	else:
+		draw_set_transform(wrist, facing + twist, Vector2.ONE)
+		glove(grip, side)
 
 
 func glove(grip: float, side: float) -> void:
@@ -146,7 +189,7 @@ func glove(grip: float, side: float) -> void:
 	for i in 4:
 		var base := Vector2(i * 14 - 1, 40)
 		var joint := base + Vector2(-8 + i * 3, -32 + 3 * i)
-		var tip := joint + Vector2(10 - 15 * grip + i * 2, -26 + grip * 11 + i * 3)
+		var tip := joint + Vector2(10 + 13 * grip - i * 3, -26 + grip * 12 + i * 4)
 		digit(base, joint, tip, leather, edge)
 	draw_circle(Vector2(19, 49), 32, edge, true, -1, true)
 	draw_circle(Vector2(19, 48), 30, leather, true, -1, true)
