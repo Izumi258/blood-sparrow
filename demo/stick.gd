@@ -6,9 +6,24 @@ extends Node3D
 const LENGTH := 0.065
 const WIDTH := 0.007
 const THICK := 0.003
-const DOTS := 8
 const IVORY := Color("e6dcc0")
-const INK := Color("b4282c")
+const INKS := {"red": Color("b4282c"), "green": Color("1f6b45"), "black": Color("23201c")}
+# 面值按实物照片：百点是两行黑点，千点一排红点，五千点两端绿点夹红点，万点是两行红点。
+# 点坐标为沿棒长的比例与沿棒宽的比例，长度单位米。
+const KINDS := {
+	100: {"length": 0.045, "dots": [
+		[-0.30, -0.30, "black"], [-0.10, -0.30, "black"], [0.10, -0.30, "black"], [0.30, -0.30, "black"],
+		[-0.30, 0.30, "black"], [-0.10, 0.30, "black"], [0.10, 0.30, "black"], [0.30, 0.30, "black"]]},
+	1000: {"length": 0.065, "dots": [
+		[-0.41, 0.0, "red"], [-0.29, 0.0, "red"], [-0.17, 0.0, "red"], [-0.06, 0.0, "red"],
+		[0.06, 0.0, "red"], [0.17, 0.0, "red"], [0.29, 0.0, "red"], [0.41, 0.0, "red"]]},
+	5000: {"length": 0.082, "dots": [
+		[-0.41, 0.0, "green"], [0.41, 0.0, "green"], [-0.20, 0.0, "red"],
+		[0.0, 0.30, "red"], [0.0, -0.30, "red"], [0.20, 0.0, "red"]]},
+	10000: {"length": 0.095, "dots": [
+		[-0.30, -0.30, "red"], [-0.10, -0.30, "red"], [0.10, -0.30, "red"], [0.30, -0.30, "red"],
+		[-0.30, 0.30, "red"], [-0.10, 0.30, "red"], [0.10, 0.30, "red"], [0.30, 0.30, "red"]]},
+}
 const GRAVITY := 6.4
 const BOUNCE := 0.14
 const FRICTION := 5.0
@@ -17,6 +32,7 @@ const SPIN_DRAG := 1.8
 const LIMIT := 0.056
 
 var settled := false
+var kind := 1000
 var rebound := 0.0
 var rest_y := THICK * 0.5
 var yaw := 0.0
@@ -31,29 +47,31 @@ var _running := false
 
 
 func _ready() -> void:
+	var spec: Dictionary = KINDS[kind]
+	var length: float = spec.length
 	var body := MeshInstance3D.new()
 	var mesh := BoxMesh.new()
-	mesh.size = Vector3(LENGTH, THICK, WIDTH)
+	mesh.size = Vector3(length, THICK, WIDTH)
 	body.mesh = mesh
 	var paper := StandardMaterial3D.new()
 	paper.albedo_color = IVORY
 	paper.roughness = 0.46
 	body.material_override = paper
 	add_child(body)
-	var ink := StandardMaterial3D.new()
-	ink.albedo_color = INK
-	ink.roughness = 0.55
 	var print := CylinderMesh.new()
 	print.top_radius = 0.0011
 	print.bottom_radius = 0.0011
 	print.height = 0.0003
 	print.radial_segments = 12
-	for i in DOTS:
-		var dot := MeshInstance3D.new()
-		dot.mesh = print
-		dot.material_override = ink
-		dot.position = Vector3(-LENGTH * 0.5 + LENGTH * (i + 0.5) / DOTS, THICK * 0.5 + 0.00016, 0)
-		add_child(dot)
+	for dot in spec.dots:
+		var face := MeshInstance3D.new()
+		face.mesh = print
+		var ink := StandardMaterial3D.new()
+		ink.albedo_color = INKS[dot[2]]
+		ink.roughness = 0.55
+		face.material_override = ink
+		face.position = Vector3(float(dot[0]) * length, THICK * 0.5 + 0.00016, float(dot[1]) * WIDTH)
+		add_child(face)
 	_paint()
 
 
