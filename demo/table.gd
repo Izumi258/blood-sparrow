@@ -5,6 +5,8 @@ var latest := -1
 var seen_riichi := [false, false]
 # 画布背景模式下根画布会被画在三维之后，界面必须放进独立画布层才能压在牌桌上方。
 var ui := CanvasLayer.new()
+var ceremony_active := false
+var blocker: Control
 
 
 class HandButton extends Button:
@@ -25,46 +27,64 @@ func opening_audio() -> void:
 	pass
 
 
-func play_hands(_old: Dictionary, now: Dictionary, a: Dictionary, b: Dictionary, _tap := -1) -> float:
+func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary, _tap := -1) -> float:
 	if not a.is_empty():
 		return 0.0
+	# 仪式期间用整圈牌墙替代对局墙，并拦截输入，避免刷新打断动画。
+	ceremony_active = true
+	blocker = Control.new()
+	blocker.set_anchors_preset(Control.PRESET_FULL_RECT)
+	ui.add_child(blocker)
+	refresh()
+	var now: Dictionary = pieces
 	var ceremony := preload("res://demo/ceremony.gd").new()
 	desk.add_child(ceremony)
 	var base: float = ceremony.play(desk, b.dealer, sfx)
 	var duration := base
-	# 全部轮流拿完后停顿片刻，再统一整理我方手牌。
+	# 全部轮流拿完后停顿片刻，再统一整理我方手牌（理牌=把乱序排回规则顺序）。
 	var settle := base + 9*0.22 + 0.34 + 0.2
 	ceremony.deal_sound(settle, "wall")
-	for seat in 2:
-		var keys: Array = []
-		if seat == 0:
-			keys = b.hand.duplicate()
-		else:
-			for i in b.other_count:
-				keys.append("back%d" % i)
-		for i in keys.size():
-			var key = keys[i]
+	# 视觉乱序：仅起牌落位的槽位打乱，规则手牌数据不变。
+	var slots := range(b.hand.size())
+	for i in range(slots.size()-1, 0, -1):
+		var j := randi_range(0, i)
+		var tmp = slots[i]
+		slots[i] = slots[j]
+		slots[j] = tmp
+	var targets: Array = []
+	for id in b.hand:
+		targets.append(desk.bindings[now[id]].position)
+	# 对方先拿 4 张，我方再拿 4 张，轮流进行；每批从牌首按实际张数拿墩，牌山随之减少。
+	var wall_cursor := 0
+	for batch in 10:
+		var seat: int = 1 if batch%2 == 0 else 0
+		var start: int = (batch/2)*4
+		var total: int = b.other_count if seat == 1 else b.hand.size()
+		var count: int = mini(4, total-start)
+		var delay: float = base + batch*0.22
+		var origin: Vector3 = ceremony.stack_origin(wall_cursor)
+		var stacks_taken := int(ceil(count/2.0))
+		wall_cursor += stacks_taken
+		ceremony.deal_sound(delay)
+		ceremony.take_at(delay, stacks_taken)
+		for t in count:
+			var i: int = start+t
+			var key = "back%d" % i if seat == 1 else b.hand[i]
 			if not now.has(key) or not desk.bindings.has(now[key]):
 				continue
 			var body: Node3D = desk.bindings[now[key]]
-			var target := body.position
-			# 对方先拿 4 张，我方再拿 4 张，轮流进行；每批一张音效，与动作同刻。
-			var order: int = (i/4)*2 + (1 if seat == 0 else 0)
-			var delay: float = base + order*0.22
-			if i%4 == 0:
-				ceremony.deal_sound(delay)
-			# 牌从右手边以背面平放进入，随后翻成正面。
-			body.position = Vector3(0.258, target.y+0.024, 0.086)
+			var target: Vector3 = body.position
+			# 牌从牌首以背面平放拿起，随后翻成正面。
+			body.position = origin+Vector3.UP*0.02
 			body.rotation = Vector3(PI/2,0,0)
 			var tween := body.create_tween().set_parallel(true)
 			if seat == 0:
-				# 我方手牌先落在歪斜的乱位，拿完后统一整理归位（独立 Tween，按绝对时刻执行）。
-				var messy := target+Vector3(randf_range(-0.018,0.018),0,randf_range(-0.014,0.014))
+				var messy: Vector3 = targets[slots[i]]
 				tween.tween_property(body,"position",messy,0.34).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-				tween.tween_property(body,"rotation",Vector3(0,randf_range(-0.22,0.22),0),0.34).set_delay(delay)
+				tween.tween_property(body,"rotation",Vector3(0,randf_range(-0.12,0.12),0),0.34).set_delay(delay)
 				var at := settle + i*0.012
 				var tidy := body.create_tween().set_parallel(true)
-				tidy.tween_property(body,"position",target,0.4).set_delay(at).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+				tidy.tween_property(body,"position",targets[i],0.4).set_delay(at).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 				tidy.tween_property(body,"rotation",Vector3.ZERO,0.4).set_delay(at)
 				duration = maxf(duration, at+0.4)
 			else:
@@ -72,7 +92,16 @@ func play_hands(_old: Dictionary, now: Dictionary, a: Dictionary, b: Dictionary,
 				tween.tween_property(body,"rotation",Vector3(0,PI,0),0.34).set_delay(delay)
 				duration = maxf(duration, delay+0.34)
 	ceremony.finish(duration+0.4)
+	get_tree().create_timer(duration+0.4).timeout.connect(_end_ceremony)
 	return duration
+
+
+func _end_ceremony() -> void:
+	ceremony_active = false
+	if blocker != null:
+		blocker.queue_free()
+		blocker = null
+	refresh()
 
 
 func _ready() -> void:
@@ -135,7 +164,9 @@ func draw_board(v: Dictionary) -> void:
 	desk.sync_pool(maxi(v.pool, int(v.riichi[0]) + int(v.riichi[1])), declared)
 	if declared >= 0 and not desk.sticks.is_empty():
 		bind_piece("stick%d" % declared, desk.sticks.back())
-	draw_walls(v)
+	# 开局仪式期间由整圈牌墙承担牌山，真实墙与王牌在仪式结束后才画。
+	if not ceremony_active:
+		draw_walls(v)
 	if v.can_select:
 		# 不再单独摆保留预览牌排，只提示已选数量；保留牌直接从手牌选中状态辨认。
 		label("已选 %d / 4" % v.marked.size(), 310,446,660,17,GOLD)

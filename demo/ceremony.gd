@@ -4,7 +4,7 @@ extends Node3D
 
 const HALF := 0.00825
 const PITCH := 0.0215
-const WALL := 0.240
+const WALL := 0.200
 const DICE_TIME := 0.9
 const DEAL_AT := 1.4
 
@@ -12,22 +12,41 @@ var desk
 var sound
 var ring: Node3D
 var track: Tween
+var stacks: Array = []
+var cursor := 0
 var rng := RandomNumberGenerator.new()
 
 
-## 返回可以开始起牌的时刻（秒）。
+## 返回可以开始起牌的时刻（秒）。圈墙保留为起牌来源，由 take 逐墩消耗。
 func play(host, dealer: int, audio) -> float:
 	desk = host
 	sound = audio
 	rng.randomize()
 	track = create_tween().set_parallel(true)
-	desk.tiles.visible = false
 	_build_ring()
 	_roll_dice(dealer)
-	get_tree().create_timer(DEAL_AT).timeout.connect(func():
-		desk.tiles.visible = true
-		ring.queue_free())
 	return DEAL_AT
+
+
+## 牌首在右手边墙的近端，序列沿右墙→远边→左墙→近边，牌尾（岭上）在近边右端。
+## 返回第 index 批（2 墩）的世界位置，作为这一批手牌的来源。
+func stack_origin(index: int) -> Vector3:
+	index = clampi(index, 0, stacks.size()-2)
+	return (stacks[index].pos+stacks[index+1].pos)*0.5+Vector3.UP*0.02
+
+
+func take_at(at: float, count: int) -> void:
+	track.tween_callback(take.bind(count)).set_delay(at)
+
+
+## 从牌首按顺序拿走 count 墩，牌山随之减少。
+func take(count: int) -> void:
+	for i in count:
+		if cursor >= stacks.size():
+			return
+		for node in stacks[cursor].nodes:
+			node.queue_free()
+		cursor += 1
 
 
 ## 起牌音效挂在本节点的并行时间轴上，到该批动作时刻才响；节点销毁时未播的自动取消。
@@ -45,32 +64,35 @@ func finish(total: float) -> void:
 	get_tree().create_timer(total).timeout.connect(queue_free)
 
 
-## 54 墩双层围成一圈：近/右/远/左四边各 14/13/14/13 墩。
+## 54 墩双层围成一圈：右 13、远 14、左 13、近 14，从牌首（右墙近端）顺序排列。
 func _build_ring() -> void:
 	ring = Node3D.new()
 	add_child(ring)
-	var sides := [14,13,14,13]
+	var sides := [13,14,13,14]
 	for side in 4:
 		var n: int = sides[side]
+		var half_len := (n-1)*PITCH*0.5
 		for i in n:
-			var offset := (i-(n-1)*0.5)*PITCH
 			var at := Vector3.ZERO
 			var yaw := 0.0
 			match side:
 				0:
-					at = Vector3(offset,0,WALL)
-				1:
-					at = Vector3(WALL,0,offset)
+					at = Vector3(WALL,0,half_len-i*PITCH)
 					yaw = PI/2
-				2:
-					at = Vector3(-offset,0,-WALL)
+				1:
+					at = Vector3(half_len-i*PITCH,0,-WALL)
 					yaw = PI
-				3:
-					at = Vector3(-WALL,0,-offset)
+				2:
+					at = Vector3(-WALL,0,-half_len+i*PITCH)
 					yaw = -PI/2
+				3:
+					at = Vector3(-half_len+i*PITCH,0,WALL)
+			var nodes: Array = []
 			for layer in 2:
 				var tile: Node3D = desk.flat(-1,at.x,at.z,yaw,layer*0.0165)
 				tile.reparent(ring)
+				nodes.append(tile)
+			stacks.append({"nodes": nodes, "pos": at})
 
 
 func _roll_dice(dealer: int) -> void:
