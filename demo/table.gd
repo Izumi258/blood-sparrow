@@ -107,12 +107,8 @@ func draw_board(v: Dictionary) -> void:
 		bind_piece("stick%d" % declared, desk.sticks.back())
 	draw_walls(v)
 	if v.can_select:
-		label("保留预览   /   %d 张       已选 %d / 4" % [17-v.marked.size(), v.marked.size()], 310,446,660,17,GOLD)
-		var x: float = -(16-v.marked.size())*desk.PITCH/2
-		for id in v.hand:
-			if id not in v.marked:
-				bind_piece(id, desk.flat(id,x,0.143))
-				x += desk.PITCH
+		# 不再单独摆保留预览牌排，只提示已选数量；保留牌直接从手牌选中状态辨认。
+		label("已选 %d / 4" % v.marked.size(), 310,446,660,17,GOLD)
 
 
 const WOOD := Color("392a22")

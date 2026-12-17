@@ -113,6 +113,14 @@ func _test_sfx() -> void:
 	check(sfx.call_voice == Sfx.CALL_DEFAULT, "默认吃碰杠语音包")
 	sfx.play_call("pon")
 	check(sfx.last_call == "pon", "播放碰语音")
+	sfx.play_call("rich")
+	check(sfx.last_call == "rich", "播放立直语音")
+	var kept_voice: String = sfx.call_voice
+	sfx.call_voice = "missing"
+	sfx.last_key = ""
+	sfx.play_call("ron")
+	check(sfx.last_key == "win", "语音缺失时回落到和牌声")
+	sfx.call_voice = kept_voice
 	var first_voice: String = sfx.call_voice
 	var next_voice: String = sfx.cycle_call_voice()
 	check(next_voice != first_voice and sfx.call_voice == next_voice, "可切换吃碰杠语音包")
@@ -136,7 +144,15 @@ func _test_cues() -> void:
 	var kakan_after := fake({"melds": [[], [{"action": &"kakan", "tiles": [1, 2, 3, 4]}]]})
 	check(keys(kakan_before, kakan_after) == ["kan"], "加杠升级为杠声")
 	check(keys(fake(), fake({"riichi": [true, false]})) == ["riichi"], "立直点棒声")
+	var riichi_cues := Sfx.cues(fake(), fake({"riichi": [true, false]}))
+	check(riichi_cues[0].get("call") == "rich", "立直事件带立直语音")
 	check(keys(fake(), fake({"result": {"winner": 0, "action": &"tsumo"}, "phase": Round.Phase.END})) == ["win"], "和牌声")
+	var tsumo_cues := Sfx.cues(fake(), fake({"result": {"winner": 0, "action": &"tsumo"}, "phase": Round.Phase.END}))
+	check(tsumo_cues[0].get("call") == "tumo", "自摸带自摸语音")
+	var ron_cues := Sfx.cues(fake(), fake({"result": {"winner": 1, "action": &"ron"}, "phase": Round.Phase.END}))
+	check(ron_cues[0].get("call") == "ron", "荣和带荣和语音")
+	var chankan_cues := Sfx.cues(fake(), fake({"result": {"winner": 0, "action": &"chankan"}, "phase": Round.Phase.END}))
+	check(chankan_cues[0].get("call") == "ron", "抢杠使用荣和语音")
 	check(keys(fake(), fake({"phase": Round.Phase.END})) == ["exhaust"], "流局声")
 	check(keys(fake(), fake({"life": [12, 9]})) == ["life_down"], "扣血声")
 	check(keys(fake(), fake({"life": [11, 13]})) == ["life_down", "life_up"], "扣血与回血分别发声")
@@ -178,6 +194,16 @@ func _test_table() -> void:
 	table.sfx.last_call = ""
 	table.play_cues(fake(), fake({"melds": [[], [{"action": &"kan", "tiles": [1, 2, 3, 4]}]]}))
 	check(table.sfx.last_call == "kan", "牌桌转发杠语音")
+	table.sfx.last_call = ""
+	table.sfx.last_key = ""
+	table.play_cues(fake(), fake({"riichi": [true, false]}))
+	check(table.sfx.last_key == "riichi" and table.sfx.last_call == "rich", "立直同时播点棒声与立直语音")
+	table.sfx.last_call = ""
+	table.play_cues(fake(), fake({"result": {"winner": 0, "action": &"tsumo"}, "phase": Round.Phase.END}))
+	check(table.sfx.last_call == "tumo", "牌桌转发自摸语音")
+	table.sfx.last_call = ""
+	table.play_cues(fake(), fake({"result": {"winner": 1, "action": &"ron"}, "phase": Round.Phase.END}))
+	check(table.sfx.last_call == "ron", "牌桌转发荣和语音")
 	var voice_before: String = table.sfx.call_voice
 	table.cycle_call_voice()
 	check(table.sfx.call_voice != voice_before and table.notice_text.begins_with("吃碰杠语音"),

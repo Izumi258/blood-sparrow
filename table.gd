@@ -222,6 +222,14 @@ func play_cues(before: Dictionary, after: Dictionary) -> void:
 		if key == "meld" or key == "kan":
 			sfx.play_call(String(cue.get("call", "kan" if key == "kan" else "pon")))
 			continue
+		if key == "riichi":
+			# 点棒落桌照常发声，再叠一句立直宣言。
+			sfx.play("riichi")
+			sfx.play_call("rich")
+			continue
+		if key == "win":
+			sfx.play_call(String(cue.get("call", "ron")))
+			continue
 		var offset := 0.0
 		var pitch := 1.0
 		if key == "tile_draw" and int(after.get("remaining", 36)) <= 4:
@@ -581,12 +589,7 @@ func draw_board(v: Dictionary) -> void:
 		else:
 			panel(Rect2(x, 268, 40, 62), INK)
 	if v.can_select:
-		label("保留预览   /   %d 张" % (17 - v.marked.size()), 310, 226, 734, 17, MUTED)
-		var x: int = 677 - (17 - v.marked.size()) * 21
-		for id in v.hand:
-			if id not in v.marked:
-				tile(id, x, 268)
-				x += 42
+		# 不再单独摆保留预览牌排，只保留已选计数。
 		label("已选", 1050, 235, 130, 17, MUTED)
 		label("%d / 4" % v.marked.size(), 1050, 270, 130, 31, GOLD)
 	else:

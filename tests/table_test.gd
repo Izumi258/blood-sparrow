@@ -263,7 +263,7 @@ func run() -> void:
 		check(desk.compass.plate.mesh.size.is_equal_approx(Vector3(0.14,0.00825,0.14)), "场风盘 140 毫米见方、厚 8.25 毫米")
 		check(desk.compass.face.position.y > 0.00825 and desk.compass.winds[0].position.y > 0.00825, "图案与风位坐在盘面上")
 		check(desk.TABLE == 0.830 and desk.MAT == 0.650, "桌体与帆布")
-		check(desk.camera.current and desk.bindings.size() == 17 + 13 + selected.other_count, "三维手牌、预览与对手牌背")
+		check(desk.camera.current and desk.bindings.size() == 17 + selected.other_count, "三维手牌与对手牌背，不再摆保留预览")
 		for id in selected.hand:
 			var node = table.pieces[id]
 			var projected: Vector2 = desk.camera.unproject_position(desk.bindings[node].global_position)

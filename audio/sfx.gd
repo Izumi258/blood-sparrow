@@ -15,9 +15,11 @@ const BGM_DB := -13.0
 ## 吃碰杠语音包：每位配音者一个目录，按人分组，便于切换。来源与授权见 assets/audio/calls/README.txt。
 const CALL_DIR := "res://assets/audio/calls/"
 const CALL_PACKS := ["hisa", "kai", "sakurai"]
-const CALL_ACTIONS := ["chi", "pon", "kan"]
+const CALL_ACTIONS := ["chi", "pon", "kan", "rich", "ron", "tumo"]
 const CALL_DEFAULT := "hisa"
 const CALL_DB := -6.0
+## 语音缺失时回落的合成音；rich 已有独立的点棒声，不再回落。
+const CALL_FALLBACK := {"chi": "meld", "pon": "meld", "kan": "kan", "rich": "", "ron": "win", "tumo": "win"}
 
 ## UI 点击优先用 CC0 素材（Kenney UI Audio，见 assets/audio/ui/LICENSE.txt），缺失时回落到合成音。
 const CC0 := {
@@ -140,14 +142,16 @@ func play(key: String, db_offset := 0.0, pitch := 1.0) -> void:
 	player.play()
 
 
-## 播放吃/碰/杠语音；当前语音包缺少该动作时回落到合成牌声。
+## 播放吃/碰/杠/立直/荣和/自摸语音；当前语音包缺少该动作时回落到合成牌声。
 func play_call(action: String, db_offset := 0.0) -> void:
 	if muted:
 		return
 	var pack: Dictionary = call_streams.get(call_voice, {})
 	var stream = pack.get(action)
 	if stream == null:
-		play("kan" if action == "kan" else "meld", db_offset)
+		var fallback: String = CALL_FALLBACK.get(action, "")
+		if fallback != "":
+			play(fallback, db_offset)
 		return
 	if voices.is_empty():
 		return
@@ -245,10 +249,11 @@ static func cues(before: Dictionary, after: Dictionary) -> Array:
 	if int(after.remaining) < int(before.remaining):
 		out.append({"key": "tile_draw", "seat": int(after.actor)})
 	if before.result.is_empty() and not after.result.is_empty():
-		out.append({"key": "win", "seat": int(after.result.winner)})
+		var action := String(after.result.get("action", "ron"))
+		out.append({"key": "win", "seat": int(after.result.winner), "call": "tumo" if action == "tsumo" else "ron"})
 	for seat in 2:
 		if after.riichi[seat] and not before.riichi[seat]:
-			out.append({"key": "riichi", "seat": seat})
+			out.append({"key": "riichi", "seat": seat, "call": "rich"})
 		var old_life: int = int(before.life[seat])
 		var new_life: int = int(after.life[seat])
 		if new_life < old_life:
