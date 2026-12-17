@@ -62,7 +62,7 @@ func _ready() -> void:
 func draw_board(v: Dictionary) -> void:
 	desk.clear_tiles()
 	latest = v.last_discard
-	desk.compass.digits.text = "%02d" % v.remaining
+	desk.compass.show_remaining(v.remaining)
 	desk.compass.set_dealer(v.dealer)
 	panel(Rect2(0,624,1280,96), Color("121311"), 0)
 	label("死  和", 16, 9, 116, 29, GOLD)

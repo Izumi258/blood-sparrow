@@ -4,11 +4,24 @@ extends Node3D
 # 盘体是真有厚度的方块，厚度取麻将牌厚的一半，图案与文字都落在盘面上。
 const SIDE := 0.140
 const THICK := 0.00825
-# 参考自动麻将机的中央面板：深炭灰盖板、浅色圆窗、四角螺钉与四枚彩色指示灯。
+# 参考自动麻将机的中央面板：深炭灰盖板、浅色圆窗、四角螺钉与彩色指示灯。
 const RIM := Color("232529")
+# 余牌数用七段数码管画在圆窗里，暗霓虹橙；a–g 是标准段序。
+const SEGMENTS := {
+	0: "abcdef", 1: "bc", 2: "abged", 3: "abgcd", 4: "fgbc",
+	5: "afgcd", 6: "afgedc", 7: "abc", 8: "abcdefg", 9: "abcdfg"}
+const SEG_LAYOUT := {
+	"a": [Vector2(0, 0.0095), Vector2(0.011, 0.0021)],
+	"b": [Vector2(0.0055, 0.00475), Vector2(0.0021, 0.0095)],
+	"c": [Vector2(0.0055, -0.00475), Vector2(0.0021, 0.0095)],
+	"d": [Vector2(0, -0.0095), Vector2(0.011, 0.0021)],
+	"e": [Vector2(-0.0055, -0.00475), Vector2(0.0021, 0.0095)],
+	"f": [Vector2(-0.0055, 0.00475), Vector2(0.0021, 0.0095)],
+	"g": [Vector2(0, 0), Vector2(0.0098, 0.0020)]}
 var plate := MeshInstance3D.new()
 var face := MeshInstance3D.new()
-var digits := Label3D.new()
+var display := Node3D.new()
+var digits := []
 var winds := []
 
 
@@ -39,12 +52,12 @@ func _ready() -> void:
 	svg += '<circle cx="70" cy="70" r="29" fill="#a9a69f"/>'
 	svg += '<circle cx="70" cy="70" r="27" fill="#e6e3db"/>'
 	svg += '<circle cx="70" cy="70" r="27" fill="none" stroke="#8b8881" stroke-width=".8"/>'
-	svg += '<circle cx="70" cy="70" r="21" fill="none" stroke="#bcb9b1" stroke-width=".7"/>'
-	# 四枚指示灯按风位摆放；SVG 上方对应远端，所以颜色按 [2,1,0,3] 取。
-	var tints := ["#b73a31", "#3358c4", "#d95d73", "#3b3f47"]
-	var slots := [2, 1, 0, 3]
-	for k in 4:
-		svg += '<g transform="rotate(%d 70 70)"><rect x="55" y="14.5" width="30" height="13" rx="6.5" fill="%s" stroke="#101114" stroke-width="1"/>' % [90*k, tints[slots[k]]]
+	svg += '<circle cx="70" cy="70" r="21.5" fill="#0a0b0d"/>'
+	svg += '<circle cx="70" cy="70" r="21.5" fill="none" stroke="#3c4046" stroke-width="1"/>'
+	# 双人规则只用对坐两席，盘上只留东、南两枚灯，相对摆放。
+	var tints := {0: "#3358c4", 2: "#b73a31"}
+	for k in [0, 2]:
+		svg += '<g transform="rotate(%d 70 70)"><rect x="55" y="14.5" width="30" height="13" rx="6.5" fill="%s" stroke="#101114" stroke-width="1"/>' % [90*k, tints[k]]
 		svg += '<rect x="58" y="18.5" width="6" height="4" rx="2" fill="#f4f2ec" opacity=".62"/>'
 		svg += '<circle cx="81" cy="21" r="1.7" fill="#f4f2ec" opacity=".5"/></g>'
 	# 右下角小铭牌，呼应参考图边缘的品牌条。
@@ -64,28 +77,70 @@ func _ready() -> void:
 	add_child(face)
 	var font := SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei","SimHei"])
-	for i in 4:
+	for i in 2:
 		var wind := Label3D.new()
 		wind.font = font
 		wind.rotation.x = -PI/2
-		wind.rotate_y(PI/2*i)
-		wind.position = Vector3(0,THICK+0.0004,0.0485).rotated(Vector3.UP, PI/2*i)
+		wind.rotate_y(PI*i)
+		wind.position = Vector3(0,THICK+0.0004,0.0485).rotated(Vector3.UP, PI*i)
 		wind.font_size = 64
 		wind.pixel_size = 0.00019
 		wind.outline_size = 2
 		add_child(wind)
 		winds.append(wind)
-	digits.rotation.x = -PI/2
-	digits.position = Vector3(0,THICK+0.0004,0)
-	digits.font_size = 64
-	digits.pixel_size = 0.00030
-	digits.modulate = Color("1b1d21")
-	add_child(digits)
+	_build_display()
+	show_remaining(0)
+
+
+# 两枚七段数码管平躺在圆窗里，正面朝近座；不亮时也留一点段影，像真的数码屏。
+func _build_display() -> void:
+	var lit := StandardMaterial3D.new()
+	lit.albedo_color = Color("3f1a09")
+	lit.emission_enabled = true
+	lit.emission = Color("ff6f28")
+	lit.emission_energy_multiplier = 0.55
+	lit.roughness = 0.35
+	var off := StandardMaterial3D.new()
+	off.albedo_color = Color("221507")
+	off.roughness = 0.6
+	for slot in 2:
+		var digit := Node3D.new()
+		digit.rotation.x = -PI/2
+		digit.position = Vector3((slot - 0.5) * 0.014, THICK + 0.0006, 0)
+		var segs := []
+		for name in "abcdefg":
+			var part := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			var layout: Array = SEG_LAYOUT[name]
+			box.size = Vector3(layout[1].x, layout[1].y, 0.0005)
+			part.mesh = box
+			part.position = Vector3(layout[0].x, layout[0].y, 0)
+			part.material_override = off
+			part.set_meta("lit", lit)
+			part.set_meta("off", off)
+			digit.add_child(part)
+			segs.append(part)
+		display.add_child(digit)
+		digits.append(segs)
+	add_child(display)
+
+
+func show_remaining(value: int) -> void:
+	var shown := clampi(value, 0, 99)
+	_paint_digit(0, shown / 10 if shown >= 10 else -1)
+	_paint_digit(1, shown % 10)
+
+
+func _paint_digit(slot: int, value: int) -> void:
+	var on: String = SEGMENTS.get(value, "")
+	var segs: Array = digits[slot]
+	for i in 7:
+		segs[i].material_override = segs[i].get_meta("lit") if on.contains("abcdefg"[i]) else segs[i].get_meta("off")
 
 
 func set_dealer(seat: int) -> void:
-	# 双人规则中，对坐两席为东、南。侧面仅保留未使用的两个风位。
-	for i in 4:
-		var wind: Label3D = winds[i]
-		wind.text = ["東" if seat==0 else "南","西","南" if seat==0 else "東","北"][i]
-		wind.modulate = Color("ffd166") if wind.text=="東" else Color("f0efe9")
+	# 双人规则只有对坐两席，盘上仅留东、南两枚灯：近座与对座相对摆放。
+	winds[0].text = "東" if seat == 0 else "南"
+	winds[1].text = "南" if seat == 0 else "東"
+	for wind in winds:
+		wind.modulate = Color("ffd166") if wind.text == "東" else Color("f0efe9")

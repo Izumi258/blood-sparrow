@@ -170,5 +170,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　桌布纹理修正（按玩家反馈“纹理看上去像斜的”）。demo/felt.gdshader 原先 warp=mod(cell.x+cell.y,2) 是对角奇偶明暗，透视下呈斜纹；改为经线 mod(cell.x,2)、纬线 mod(cell.y,2) 的正交平纹，UV 密度统一 512×512，经纬对比度降到 0.07。desk_proof 校样实际输出在 .work/tile28-v03/desk.png，需复制到 art/previews/tile28_vendor_desk.png 入库；新图纹理横平竖直、无斜向格纹，已确认。稳定副本同步到本提交。
 
+2026-12-17　场风盘余牌数改为七段数码管，风位只留东南。按用户要求，demo/compass.gd 弃用 Label3D 字体，改由 14 个 BoxMesh 拼两枚七段数字（SEGMENTS/SEG_LAYOUT 表），亮段暗霓虹橙自发光（#ff6f28、能量 0.55）、灭段留极暗段影，十位为 0 不显示；接口从 digits.text 改为 compass.show_remaining(n)，demo/table.gd 同步。圆窗内加深色屏底衬托橙光。风位按用户要求只保留东、南，近座与对座相对摆放，近座红灯、对座蓝灯，東暖金、南米白。面板尺寸、厚度与 POOL_Y 不变。tests/table_test --perspective 与 tests/sticks.gd 0 失败；compass.png、compass_edge.png、stick.png、stick_flight.gif 已重出。
+
 可直接复制给新对话的任务
 请在 E:\AIgame 继续开发《死和》。先读 AGENTS.md、ANGENTS.md 和项目规划.txt，检查 Git 状态与最新交接记录。按当前里程碑完成下一个可验证切片。常规技术决策由你负责，用适合新手的中文说明如何运行和验收。修改前检验，完成后测试、更新交接记录并提交本地 Git。
