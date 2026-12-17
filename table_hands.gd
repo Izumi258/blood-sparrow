@@ -103,7 +103,7 @@ func plan(old: Dictionary, now: Dictionary, a: Dictionary, b: Dictionary, tap: i
 		if id not in a.indicators:
 			var flipper: int = b.actor if b.rinshan else b.dealer
 			add_move(flipper, now[id].get_rect().get_center(), [id], now, 0.38, true)
-	var wall := Vector2(1140, 135) if b.rinshan else WALL
+	var wall: Vector2 = old.get("replacement_origin",Vector2(1140,135)) if b.rinshan else old.get("draw_origin",WALL)
 	if b.drawn >= 0 and b.drawn != a.drawn:
 		add_move(0, wall, [b.drawn], now, 0.38, true)
 	elif b.actor == 1 and b.remaining < a.remaining:

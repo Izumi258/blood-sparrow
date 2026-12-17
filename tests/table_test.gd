@@ -346,3 +346,24 @@ func check_projection(seed_value: int) -> void:
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://perspective.png")
+	check_walls(desk)
+
+
+func check_walls(desk) -> void:
+	for kans in 5:
+		for count in [36-kans,19,18,17,1,0]:
+			desk.clear_tiles()
+			var indicators := [0,1,2,3,4].slice(0,kans+1)
+			table.call("draw_walls", {"remaining":count, "indicators":indicators, "result":{}})
+			var live := 0
+			var dead := 0
+			var exposed := 0
+			for body in desk.tiles.get_children():
+				if body.get_meta("pile")=="live":
+					live += 1
+					check(body.basis.z.y < -0.99, "常规墙始终背面朝上")
+				else:
+					dead += 1
+					if body.basis.z.y > 0:
+						exposed += 1
+			check(live==count and dead==14 and exposed==kans+1, "牌山余量与杠指示数量")

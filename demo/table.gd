@@ -65,9 +65,7 @@ func draw_board(v: Dictionary) -> void:
 			var dot := desk.box(desk.tiles, point+Vector3.UP*0.002,Vector3(0.004,0.001,0.004),RED)
 			dot.reparent(stick)
 			bind_piece("stick%d" % seat, stick)
-	for i in v.indicators.size():
-		var id: int = v.indicators[i]
-		bind_piece(id, desk.flat(id, -0.17+i*0.022, -0.027))
+	draw_walls(v)
 	if v.can_select:
 		label("保留预览   /   %d 张       已选 %d / 4" % [17-v.marked.size(), v.marked.size()], 310,446,660,17,GOLD)
 		var x: float = -(16-v.marked.size())*desk.PITCH/2
@@ -78,6 +76,39 @@ func draw_board(v: Dictionary) -> void:
 
 
 const WOOD := Color("392a22")
+
+
+func draw_walls(v: Dictionary) -> void:
+	# 仅用公开数量推断头尾；单张剩余的墩始终贴桌，不能悬空。
+	var kans := maxi(0,v.indicators.size()-1)
+	var end := 36-kans
+	var start: int = end-v.remaining
+	for stack in 18:
+		var count := mini(end,stack*2+2)-maxi(start,stack*2)
+		var side := 1 if stack<9 else -1
+		for level in count:
+			var wall := desk.flat(-1,side*0.258,side*(0.086-(stack%9)*desk.PITCH),PI/2,level*0.0165)
+			wall.set_meta("pile","live")
+			if stack == start/2:
+				pieces["draw_origin"] = desk.project(wall)
+	# 右起第三墩开始翻表指示。亮里指示时将该墩两层并排放下。
+	var ura: Array = v.result.get("ura_indicators",[])
+	for stack in 7:
+		var x := -0.094-stack*desk.PITCH
+		var index := stack-2
+		var reveal := index>=0 and index<ura.size()
+		var top_id: int = v.indicators[index] if index>=0 and index<v.indicators.size() else -1
+		var bottom_id: int = ura[index] if reveal else -1
+		var bottom := desk.flat(bottom_id,x,0.032 if reveal else 0.0)
+		var top := desk.flat(top_id,x,0.0,0.0,0.0 if reveal else 0.0165)
+		for part in [top,bottom]:
+			part.set_meta("pile","dead")
+		if top_id>=0:
+			bind_piece(top_id,top)
+		if bottom_id>=0:
+			bind_piece(bottom_id,bottom)
+		if stack==kans/2:
+			pieces["replacement_origin"] = desk.project(top if kans%2==0 else bottom)
 
 
 func bind_piece(key, body: Node3D, action := Callable()) -> Button:
@@ -152,7 +183,7 @@ func draw_groups(groups: Array, seat: int) -> void:
 	var side := 1 if seat==0 else -1
 	for index in groups.size():
 		var group: Dictionary = groups[index]
-		var cursor := 0.259
+		var cursor := 0.234
 		for i in group.tiles.size():
 			var id: int = group.tiles[i]
 			var across: bool = id == group.get("claimed",-1)
@@ -203,8 +234,6 @@ func show_win(r: Dictionary) -> void:
 	ids.append(r.tile)
 	for i in ids.size():
 		bind_piece(ids[i],desk.flat(ids[i],(i-(ids.size()-1)*0.5)*desk.PITCH,0.232))
-	for i in r.ura_indicators.size():
-		bind_piece(r.ura_indicators[i],desk.flat(r.ura_indicators[i],-0.17+i*0.022,0.006))
 	var names := []
 	for key in r.yaku:
 		names.append(str(key) if r.yakuman else "%s %d" % [key,r.yaku[key]])
