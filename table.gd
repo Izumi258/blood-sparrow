@@ -299,6 +299,7 @@ func refresh() -> void:
 			state = "双立直"
 		status.append("%s  %d命  %s" % ["东" if v.dealer == seat else "南", v.life[seat], state])
 	label("对手  " + status[1], 48, 108, 212, 17, GOLD)
+	preload("res://blood_jar.gd").mount(layer, 1, v.life[1])
 	life_bar(v.life[1], 70, 140)
 	label("已封存  %d 张" % v.other_sealed, 64, 144, 174, 15, MUTED)
 	for i in v.other_count:
@@ -337,6 +338,7 @@ func refresh() -> void:
 			river(v.rivers[1], 774, "对手牌河", v.last_discard)
 		show_melds(v.melds[0], 76, 401)
 	label("我方  " + status[0], 64, 348, 220, 17, GOLD)
+	preload("res://blood_jar.gd").mount(layer, 0, v.life[0])
 	life_bar(v.life[0], 91, 381)
 	var candidates := []
 	if v.may_declare:
