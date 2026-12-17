@@ -47,6 +47,14 @@ Windows 中文原型，使用 Godot 4.5.1 stable 标准版和 GDScript。与 AI 
 - 护身符生效时，己方道具栏显示“护符生效中”，对手库存旁显示“护符生效”。结算栏分别显示有效伤害、抵消值和原始伤害；护身符只减少伤害，不改变和牌、立直注、流局罚点或连庄。
 - 道具随机使用独立随机源，不消耗牌墙随机；同一种子“同局重试”会得到相同的道具结果。选牌阶段不能使用道具。
 
+## 音效
+
+- 牌桌已有核心音效：洗牌、摸牌、舍牌、吃碰、开杠、立直点棒、和牌、流局、血罐升降与界面点击。摸到常规牌墙最后四张时，摸牌声会略微抬高，呼应规划里的紧张感要求。
+- 环境声是 8 秒可循环的地下室低频气流与电流声。任一方立直后自动压低，取消立直或进入下一局后恢复。
+- 牌声、点棒、钟声与环境音由 `audio/synth.gd` 在启动时按固定随机种子合成，不依赖外部音频文件，音色可复现。界面点击优先使用 `assets/audio/ui/` 下的 CC0 素材（Kenney UI Audio，许可见同目录 `LICENSE.txt`），未导入或缺失时自动回落到合成音。
+- 三维牌桌顶部有“声音开/关”按钮；两个版本都可以按 `M` 键切换。开关只影响本次运行，不写入试玩记录，也不改变牌局。
+- 事件音由 `audio/sfx.gd` 比较前后两帧公开视图推导，只读取 `view(0)`，不读取牌墙或对手暗牌。以后接正式手部动作时，可在 `table.gd` 的 `play_cues()` 或手部动画时间轴挂同一套音效键。
+
 ## 新手引导与试玩记录
 
 - 每次启动后的第一局，底部显示随局面更新的引导条；“跳过引导”可立即关闭。引导不拦截点击，也不暂停计时；首局结束或跳过后，本会话内不再出现，重启游戏后会重新出现。
@@ -96,6 +104,7 @@ $godot = '.\.tools\Godot_v4.5.1-stable_win64_console.exe'
 & $godot --headless --path . --script res://tests/tutorial.gd
 & $godot --headless --path . --script res://tests/items_ui.gd
 & $godot --headless --path . --script res://tests/report_ui.gd
+& $godot --headless --path . --script res://tests/audio.gd
 # 平衡对照（较慢，约数分钟）
 & $godot --headless --path . --script res://tests/balance.gd
 & $godot --headless --path . --script res://tests/balance_items.gd
@@ -108,5 +117,6 @@ $godot = '.\.tools\Godot_v4.5.1-stable_win64_console.exe'
 - `playtest.gd`：试玩记录与报告聚合（场次、局数、耗时、起手听牌、首立巡、庄胜、流局、每场局数、工具使用与护符抵消、弃场与重开）。
 - `table_test.gd`：三种和牌按钮、立直选择与取消、双方坐庄、重开。`hands.gd`：鸣牌/自摸/放棒等手部动画轨迹。`hand_model.gd`：手模 26 骨骼、六种手型轨道、抓握指尖位移与演示场景手型切换。`hand_lab.gd`：九段动作的分段跳转、实体牌跟随抓握点、起牌/封存/理牌/加杠/道具/鸣牌/立直横摆/点棒/出牌的落位与时间轴控件。`tutorial.gd`：首局引导的显示、文案切换、跳过与重开。`items_ui.gd`：封存阶段、六件道具点击、情报条、护符结算、跨局与 AI 道具提示。`report_ui.gd`：顶栏按钮、报告对话框、真实记录与弃场/重开、测试不写用户记录。
 - `balance.gd`：无道具 256 场整场基线（1941 小局）。`balance_items.gd`：同种子对照带道具 256 场（3747 小局）并输出道具使用/治疗/护符/磁铁统计。
+- `audio.gd`：合成音效齐全且固定种子可复现、CC0 素材加载与回落、SFX/Ambient/Music 总线、播放池复用、静音、立直压低环境声、视图差分事件（舍牌/摸牌/碰/杠/加杠/立直/和牌/流局/扣血/回血）、牌桌接线、声音开关与最后四张抬高。
 
 规则入口为 `rules/round.gd` 的 `act` 和 `view`。座位 0 为玩家，1 为对手。牌河横置由公开的 `view.sideways[seat]` 提供；`riichi_tile`、`riichi_called` 仅在规则内部使用，不进入视图。内存中的 `history` 包括种子、庄家、已接受的动作和摸牌，含隐藏信息，仅供本地调试。AI 优先和牌，其次杠、碰、吃。舍牌时优先保留相邻数牌、对子与赤牌，选定舍牌可以立直时会立直。

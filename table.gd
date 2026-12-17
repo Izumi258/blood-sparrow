@@ -7,6 +7,7 @@ const Hands = preload("res://table_hands.gd")
 const Playtest = preload("res://rules/playtest.gd")
 const Tutorial = preload("res://table_tutorial.gd")
 const ItemsUI = preload("res://table_items.gd")
+const Sfx = preload("res://audio/sfx.gd")
 var pieces := {}
 const Opponent = preload("res://rules/opponent.gd")
 const GOLD = Color("ebc68a")
@@ -48,6 +49,9 @@ var tutorial_text := ""
 const NOTICE_MS := 9000
 var notice_text := ""
 var notice_ms := 0
+# 音效：声音开关只影响本次会话，不写入试玩记录或存档。
+var sfx: Sfx
+var sound_on := true
 var tutorial_active: bool:
 	get:
 		return tutorial_on and duel != null and game != null and duel.number == 1 and game.phase != Round.Phase.END
@@ -56,6 +60,18 @@ var tutorial_active: bool:
 func toggle_guide() -> void:
 	guide_enabled = not guide_enabled
 	refresh()
+
+
+func toggle_sound() -> void:
+	sound_on = not sound_on
+	if sfx != null:
+		sfx.set_muted(not sound_on)
+	refresh()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M:
+		toggle_sound()
 
 
 func skip_tutorial() -> void:
@@ -72,6 +88,10 @@ func _ready() -> void:
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei"])
 	theme = Theme.new()
 	theme.default_font = font
+	if sfx == null:
+		sfx = Sfx.new()
+		add_child(sfx)
+		sfx.ambient_on()
 	if playtest == null:
 		playtest = Playtest.new()
 	start(randi())
@@ -132,6 +152,8 @@ func open_round() -> void:
 	game.act(0, &"sort")
 	refresh()
 	play_hands({}, pieces, {}, game.view(0))
+	if sfx != null:
+		sfx.play("wall")
 
 
 # id 可能是牌编号（int）或道具键（StringName），不要写成 `id := -1`（会被推断成 int，道具点击会失败）。
@@ -150,6 +172,12 @@ func submit(action: StringName, id = -1) -> void:
 	refresh()
 	var current := game
 	var own := current.view(0)
+	play_cues(before, own)
+	if sfx != null:
+		if action == &"toggle":
+			sfx.play("tile_select")
+		elif action == &"item":
+			sfx.play("item")
 	var delay := play_hands(old, pieces, before, own, id if action == &"toggle" else -1)
 	var turns := 0
 	while own.actor == 1 and own.phase != Round.Phase.END and turns < 64:
@@ -167,7 +195,22 @@ func submit(action: StringName, id = -1) -> void:
 			notice_ms = Time.get_ticks_msec()
 		refresh()
 		own = after_ai
+		play_cues(before, own)
 		delay = play_hands(old, pieces, before, own)
+
+
+## 按前后视图差异播放事件音；最后四张的摸牌声略抬高，呼应规划中的紧张感要求。
+func play_cues(before: Dictionary, after: Dictionary) -> void:
+	if sfx == null:
+		return
+	for cue in Sfx.cues(before, after):
+		var key: String = cue.key
+		var offset := 0.0
+		var pitch := 1.0
+		if key == "tile_draw" and int(after.get("remaining", 36)) <= 4:
+			offset = 4.0
+			pitch = 1.06
+		sfx.play(key, offset, pitch)
 
 
 func style(color: Color, radius := 6, depth := 0) -> StyleBoxFlat:
@@ -216,6 +259,10 @@ func button(value: String, rect: Rect2, callback: Callable, bg: Color, fg: Color
 	node.disabled = not callback.is_valid()
 	if not node.disabled:
 		node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		# 界面点击先出声，再执行回调；静音时 play() 会直接返回。
+		node.pressed.connect(func():
+			if sfx != null:
+				sfx.play("ui_click"))
 		node.pressed.connect(callback)
 	layer.add_child(node)
 	# 入树后再定尺寸：否则尺寸会被默认主题的最小高度（约 31）钳制，紧凑按钮会变高。
@@ -554,6 +601,10 @@ func refresh() -> void:
 	layer.size = Vector2(1280, 720)
 	ui_root().add_child(layer)
 	var v := game.view(0)
+	if sfx != null:
+		sfx.ambient_on()
+		# 任一方立直时压低环境声，让牌声与点棒更突出。
+		sfx.set_ducked(bool(v.riichi[0]) or bool(v.riichi[1]))
 	draw_board(v)
 	var candidates := []
 	if v.may_declare:

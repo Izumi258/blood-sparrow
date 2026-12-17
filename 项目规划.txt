@@ -148,5 +148,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 
 2026-12-17　场风盘加厚度。盘面仍是 140×140 毫米，改为实心盘体：底面离桌 0.5 毫米、厚 8.25 毫米（麻将牌厚 16.5 的一半），盘面高度 POOL_Y=0.00875。demo/compass.gd 由单面 PlaneMesh 改为 Node3D 容器，内含深蓝灰侧壁的盘体 BoxMesh、贴在盘顶的图案平面，以及抬到盘面上的四个风位与余牌数字；demo/desk.gd 新增 PLATE_Y/PLATE_THICK/POOL_Y，立直注摆位随盘面抬高（静止中心 10.25 毫米）。tests/sticks.gd 三处高度断言改读 Desk.POOL_Y；tests/table_test.gd 的透视断言（盘体 140×8.25×140 毫米、图案与风位在盘面之上）已随并行的起牌提交 7b0fe33 入库，两处断言与本次代码配套，故场风盘改动需紧跟其后提交以免 HEAD 短暂不一致。两项测试 0 失败；art/previews/stick.png 与 stick_flight.gif 已重出。工作区里另有并行推进的声音与手部改动，本次未纳入提交。
 
+2026-12-17　音效第一段（牌桌核心音＋框架）。新增 audio/synth.gd：固定随机种子程序合成洗牌、摸牌、舍牌、吃碰、开杠、立直点棒、和牌钟声、流局、扣血、回血与 8 秒可循环地下室环境声，不依赖外部音频；合成结果两次逐字节一致。界面点击用 assets/audio/ui 的 Kenney UI Audio（CC0，LICENSE.txt 随件）五个 wav；audio/synth.gd 的 load_wav 直接解析 16 位 PCM 并构造 AudioStreamWAV，绕开 Godot 导入缓存，未打开编辑器、没有 .import 的机器也能发声，缺失时回落到合成音。新增 audio/sfx.gd：运行时建立 SFX/Ambient/Music 总线（默认送 Master）、10 路播放池、按音效键分配分贝与音高抖动、静音与立直压低环境声；事件音由比较前后两帧 view(0) 的 rivers/melds/remaining/riichi/result/life/phase 推导，不读取隐藏信息。table.gd 接入：开局洗牌声、每次玩家/AI 动作后由 play_cues 播事件音、界面按钮点击音、摸牌到常规牌墙最后四张时摸牌声 +4 dB 且音高 1.06、任一方立直时环境声 -17→-27 dB；M 键切换声音，demo/table.gd 顶栏新增“声音开/关”按钮（二维版只留 M 键，顶栏已满）。新增 tests/audio.gd（合成表与可复现、CC0 加载与回落、总线、播放池复用、静音、压低、差分事件含加杠升级、牌桌接线、最后四张抬高），0 失败且连跑 5 次稳定。二维/三维 table_test（headless 与真实窗口）、hands、items_ui、report_ui、tutorial、river_ui 全部 0 失败。未做：手部八段与开局起牌的音效对齐、六件道具各自音色、BGM、三维定位音与 Windows 导出验收；M4 声音总体验收仍待真人试听。
+
 可直接复制给新对话的任务
 请在 E:\AIgame 继续开发《死和》。先读 AGENTS.md、ANGENTS.md 和项目规划.txt，检查 Git 状态与最新交接记录。按当前里程碑完成下一个可验证切片。常规技术决策由你负责，用适合新手的中文说明如何运行和验收。修改前检验，完成后测试、更新交接记录并提交本地 Git。

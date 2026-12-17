@@ -1,0 +1,185 @@
+extends Node
+## 牌桌音效管理：初始化音频总线、维护播放池、环境音压低与静音，
+## 并从两帧公开视图的差异推导该播哪些事件音。不参与规则，不读取隐藏信息。
+
+const Synth = preload("res://audio/synth.gd")
+const Round = preload("res://rules/round.gd")
+
+const BUSES := ["SFX", "Ambient", "Music"]
+const VOICES := 10
+const AMBIENT_NORMAL := -17.0
+const AMBIENT_DUCKED := -27.0
+
+## UI 点击优先用 CC0 素材（Kenney UI Audio，见 assets/audio/ui/LICENSE.txt），缺失时回落到合成音。
+const CC0 := {
+	"ui_click": "res://assets/audio/ui/click1.wav",
+	"ui_confirm": "res://assets/audio/ui/click5.wav",
+	"ui_hover": "res://assets/audio/ui/rollover1.wav",
+	"ui_toggle": "res://assets/audio/ui/switch1.wav",
+	"item": "res://assets/audio/ui/click2.wav",
+}
+
+## 键名 → [基础分贝, 随机音高幅度]。牌声带一点随机音高，连续摸打不会机械重复。
+const MIX := {
+	"tile_select": [-12.0, 0.03],
+	"tile_discard": [-4.0, 0.05],
+	"tile_draw": [-7.0, 0.05],
+	"meld": [-5.0, 0.04],
+	"kan": [-4.0, 0.04],
+	"riichi": [-4.0, 0.02],
+	"win": [-5.0, 0.0],
+	"exhaust": [-6.0, 0.0],
+	"life_down": [-5.0, 0.0],
+	"life_up": [-8.0, 0.0],
+	"wall": [-9.0, 0.03],
+	"ui_click": [-13.0, 0.0],
+	"ui_confirm": [-10.0, 0.0],
+	"ui_hover": [-18.0, 0.0],
+	"ui_toggle": [-11.0, 0.0],
+	"item": [-8.0, 0.0],
+	"ambient": [-17.0, 0.0],
+}
+
+var streams := {}
+var cc0_loaded := {}
+var voices: Array = []
+var ambient: AudioStreamPlayer
+var next_voice := 0
+var muted := false
+var ducked := false
+var last_key := ""
+var last_db := 0.0
+var last_pitch := 1.0
+
+
+func _ready() -> void:
+	_setup_buses()
+	_build()
+	for i in VOICES:
+		var player := AudioStreamPlayer.new()
+		player.bus = &"SFX"
+		player.name = "Voice%d" % i
+		add_child(player)
+		voices.append(player)
+
+
+func _setup_buses() -> void:
+	for bus_name in BUSES:
+		if AudioServer.get_bus_index(bus_name) >= 0:
+			continue
+		AudioServer.add_bus()
+		var index := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(index, bus_name)
+		AudioServer.set_bus_send(index, &"Master")
+
+
+func _build() -> void:
+	streams = Synth.library()
+	streams["ui_click"] = Synth.ui_click(1800.0, 101)
+	for key in CC0:
+		var path: String = CC0[key]
+		var res: AudioStream = null
+		if ResourceLoader.exists(path):
+			var imported = load(path)
+			if imported is AudioStream:
+				res = imported
+		if res == null:
+			res = Synth.load_wav(path)
+		if res != null:
+			streams[key] = res
+			cc0_loaded[key] = true
+	# 道具音没有现成素材时用短促金属声代替。
+	if not cc0_loaded.has("item"):
+		streams["item"] = Synth.ui_click(1200.0, 103)
+
+
+func play(key: String, db_offset := 0.0, pitch := 1.0) -> void:
+	if muted or not streams.has(key) or voices.is_empty():
+		return
+	var mix: Array = MIX.get(key, [0.0, 0.0])
+	var jitter: float = mix[1]
+	last_key = key
+	last_db = float(mix[0]) + db_offset
+	last_pitch = clampf(pitch * (1.0 + randf_range(-jitter, jitter)), 0.5, 2.0)
+	var player: AudioStreamPlayer = voices[next_voice]
+	next_voice = (next_voice + 1) % voices.size()
+	player.stream = streams[key]
+	player.volume_db = last_db
+	player.pitch_scale = last_pitch
+	player.play()
+
+
+func ambient_on() -> void:
+	if ambient != null or not streams.has("ambient"):
+		return
+	ambient = AudioStreamPlayer.new()
+	ambient.name = "Ambient"
+	ambient.bus = &"Ambient"
+	ambient.stream = streams["ambient"]
+	ambient.volume_db = AMBIENT_DUCKED if ducked else AMBIENT_NORMAL
+	add_child(ambient)
+	ambient.play()
+
+
+func set_ducked(state: bool) -> void:
+	if ducked == state:
+		return
+	ducked = state
+	if ambient != null:
+		ambient.volume_db = AMBIENT_DUCKED if state else AMBIENT_NORMAL
+
+
+func set_muted(state: bool) -> void:
+	muted = state
+	for bus_name in BUSES:
+		var index := AudioServer.get_bus_index(bus_name)
+		if index >= 0:
+			AudioServer.set_bus_mute(index, state)
+
+
+func toggle_muted() -> bool:
+	set_muted(not muted)
+	return muted
+
+
+## 比较前后两帧 view(0)，返回需要播放的事件音，按发生顺序排列。
+static func cues(before: Dictionary, after: Dictionary) -> Array:
+	var out: Array = []
+	if before.is_empty() or after.is_empty():
+		return out
+	for seat in 2:
+		if after.rivers[seat].size() > before.rivers[seat].size():
+			out.append({"key": "tile_discard", "seat": seat})
+		if _meld_tiles(after.melds[seat]) > _meld_tiles(before.melds[seat]):
+			out.append({"key": "kan" if _kan_count(after.melds[seat]) > _kan_count(before.melds[seat]) else "meld", "seat": seat})
+	if int(after.remaining) < int(before.remaining):
+		out.append({"key": "tile_draw", "seat": int(after.actor)})
+	if before.result.is_empty() and not after.result.is_empty():
+		out.append({"key": "win", "seat": int(after.result.winner)})
+	for seat in 2:
+		if after.riichi[seat] and not before.riichi[seat]:
+			out.append({"key": "riichi", "seat": seat})
+		var old_life: int = int(before.life[seat])
+		var new_life: int = int(after.life[seat])
+		if new_life < old_life:
+			out.append({"key": "life_down", "seat": seat})
+		elif new_life > old_life:
+			out.append({"key": "life_up", "seat": seat})
+	if int(before.phase) != Round.Phase.END and int(after.phase) == Round.Phase.END and after.result.is_empty():
+		out.append({"key": "exhaust"})
+	return out
+
+
+static func _meld_tiles(groups: Array) -> int:
+	var total := 0
+	for group in groups:
+		total += group.tiles.size()
+	return total
+
+
+static func _kan_count(groups: Array) -> int:
+	var total := 0
+	for group in groups:
+		if String(group.get("action", "")) in ["kan", "ankan", "kakan"]:
+			total += 1
+	return total

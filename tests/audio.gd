@@ -1,0 +1,150 @@
+extends SceneTree
+
+const Sfx = preload("res://audio/sfx.gd")
+const Synth = preload("res://audio/synth.gd")
+const Round = preload("res://rules/round.gd")
+const Playtest = preload("res://rules/playtest.gd")
+var failures := 0
+
+
+func _init() -> void:
+	run.call_deferred()
+
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(message)
+
+
+func fake(state := {}) -> Dictionary:
+	var view := {
+		"rivers": [[], []], "melds": [[], []], "remaining": 36, "actor": 0,
+		"result": {}, "riichi": [false, false], "life": [12, 12],
+		"phase": Round.Phase.SELECT,
+	}
+	view.merge(state, true)
+	return view
+
+
+func keys(before: Dictionary, after: Dictionary) -> Array:
+	return Sfx.cues(before, after).map(func(cue): return cue.key)
+
+
+func silence(sfx) -> void:
+	for player in sfx.voices:
+		player.stop()
+	if sfx.ambient != null:
+		sfx.ambient.stop()
+
+
+func run() -> void:
+	_test_synth()
+	await _test_sfx()
+	_test_cues()
+	await _test_table()
+	print("Audio failures: ", failures)
+	quit(failures)
+
+
+func _test_synth() -> void:
+	var lib: Dictionary = Synth.library()
+	var names := ["tile_select", "tile_discard", "tile_draw", "meld", "kan", "riichi",
+		"win", "exhaust", "life_down", "life_up", "wall", "ambient"]
+	for key in names:
+		check(lib.has(key), "合成音效缺失：" + key)
+		var stream = lib.get(key)
+		check(stream is AudioStreamWAV, "%s 应为 AudioStreamWAV" % key)
+		if stream is AudioStreamWAV:
+			check(stream.data.size() > 400, "%s 数据非空" % key)
+			check(stream.get_length() > 0.03, "%s 有可听时长" % key)
+			check(stream.mix_rate in [Synth.RATE, Synth.AMBIENT_RATE], "%s 采样率" % key)
+	check(lib["ambient"].loop_mode == AudioStreamWAV.LOOP_FORWARD, "环境音循环")
+	check(lib["ambient"].get_length() > 7.0, "环境音约 8 秒")
+	# 固定种子：两次合成结果逐字节一致，便于回归。
+	var again: Dictionary = Synth.library()
+	check(again["tile_discard"].data == lib["tile_discard"].data, "陶瓷牌声可复现")
+	check(again["ambient"].data == lib["ambient"].data, "环境音可复现")
+
+
+func _test_sfx() -> void:
+	var sfx = Sfx.new()
+	root.add_child(sfx)
+	for bus_name in Sfx.BUSES:
+		var index := AudioServer.get_bus_index(bus_name)
+		check(index >= 0, "总线存在：" + bus_name)
+		if index >= 0:
+			check(String(AudioServer.get_bus_send(index)) == "Master", bus_name + " 送往 Master")
+	check(sfx.voices.size() == Sfx.VOICES, "播放池数量")
+	check(sfx.streams.has("ui_click") and sfx.streams["ui_click"] is AudioStream, "UI 点击音可用")
+	check(sfx.cc0_loaded.get("ui_click", false), "UI 点击音来自 CC0 素材")
+	check(sfx.streams["ui_click"].get_length() > 0.03, "CC0 点击音时长")
+	for i in 40:
+		sfx.play("tile_discard")
+	check(sfx.voices.size() == Sfx.VOICES, "播放池循环复用")
+	check(sfx.last_key == "tile_discard", "记录最后播放的音效")
+	var silent: AudioStreamPlayer = sfx.voices[sfx.next_voice]
+	silent.stop()
+	sfx.set_muted(true)
+	sfx.play("tile_discard")
+	check(not silent.playing, "静音时不启动播放")
+	sfx.set_muted(false)
+	sfx.ambient_on()
+	check(sfx.ambient != null and sfx.ambient.playing, "环境音开始播放")
+	var normal: float = sfx.ambient.volume_db
+	sfx.set_ducked(true)
+	check(sfx.ambient.volume_db < normal, "立直时压低环境声")
+	sfx.set_ducked(false)
+	check(is_equal_approx(sfx.ambient.volume_db, normal), "取消压低后恢复音量")
+	silence(sfx)
+	sfx.queue_free()
+	await process_frame
+
+func _test_cues() -> void:
+	check(keys(fake(), fake()) == [], "无变化不发声")
+	check(keys(fake(), fake({"rivers": [[3], []], "last_discard": 3})) == ["tile_discard"], "舍牌声")
+	check(keys(fake(), fake({"remaining": 35})) == ["tile_draw"], "摸牌声")
+	check(keys(fake(), fake({"melds": [[], [{"action": &"pon", "tiles": [1, 2, 3]}]]})) == ["meld"], "碰声")
+	check(keys(fake(), fake({"melds": [[], [{"action": &"kan", "tiles": [4, 5, 6, 7]}]]})) == ["kan"], "明杠声")
+	var kakan_before := fake({"melds": [[], [{"action": &"pon", "tiles": [1, 2, 3]}]]})
+	var kakan_after := fake({"melds": [[], [{"action": &"kakan", "tiles": [1, 2, 3, 4]}]]})
+	check(keys(kakan_before, kakan_after) == ["kan"], "加杠升级为杠声")
+	check(keys(fake(), fake({"riichi": [true, false]})) == ["riichi"], "立直点棒声")
+	check(keys(fake(), fake({"result": {"winner": 0, "action": &"tsumo"}, "phase": Round.Phase.END})) == ["win"], "和牌声")
+	check(keys(fake(), fake({"phase": Round.Phase.END})) == ["exhaust"], "流局声")
+	check(keys(fake(), fake({"life": [12, 9]})) == ["life_down"], "扣血声")
+	check(keys(fake(), fake({"life": [11, 13]})) == ["life_down", "life_up"], "扣血与回血分别发声")
+
+
+func _test_table() -> void:
+	var table = load("res://table.tscn").instantiate()
+	# 入树前替换记录，避免 _ready 创建默认 Playtest 写真实 user://playtest.jsonl。
+	table.playtest = Playtest.new("")
+	root.add_child(table)
+	await process_frame
+	check(table.sfx != null, "牌桌创建音效管理器")
+	if table.sfx == null:
+		table.queue_free()
+		await process_frame
+		return
+	check(table.sfx.voices.size() == Sfx.VOICES, "牌桌播放池")
+	check(table.sfx.ambient != null and table.sfx.ambient.playing, "牌桌开局环境音")
+	var hand: Array = table.game.view(0).hand
+	table.sfx.last_key = ""
+	table.submit(&"toggle", hand[0])
+	check(table.sfx.last_key == "tile_select", "勾选手牌播放轻响")
+	var was_on: bool = table.sound_on
+	table.toggle_sound()
+	check(table.sound_on == not was_on, "声音开关切换")
+	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")) == not table.sound_on, "总线静音同步")
+	table.toggle_sound()
+	table.sfx.last_key = ""
+	table.play_cues(fake(), fake({"remaining": 35}))
+	check(table.sfx.last_key == "tile_draw", "牌桌转发摸牌事件")
+	table.sfx.last_key = ""
+	table.play_cues(fake(), fake({"remaining": 3}))
+	check(table.sfx.last_key == "tile_draw" and table.sfx.last_db > -7.0 and table.sfx.last_pitch > 1.0,
+		"最后四张摸牌声抬高")
+	silence(table.sfx)
+	table.queue_free()
+	await process_frame
