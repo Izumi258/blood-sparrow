@@ -105,6 +105,8 @@ $godot = '.\.tools\Godot_v4.5.1-stable_win64_console.exe'
 & $godot --headless --path . --script res://tests/items_ui.gd
 & $godot --headless --path . --script res://tests/report_ui.gd
 & $godot --headless --path . --script res://tests/audio.gd
+# 性能验收（需真实窗口，不要加 --headless）
+& $godot --path . --script res://tests/perf.gd
 # 平衡对照（较慢，约数分钟）
 & $godot --headless --path . --script res://tests/balance.gd
 & $godot --headless --path . --script res://tests/balance_items.gd
@@ -118,5 +120,6 @@ $godot = '.\.tools\Godot_v4.5.1-stable_win64_console.exe'
 - `table_test.gd`：三种和牌按钮、立直选择与取消、双方坐庄、重开。`hands.gd`：鸣牌/自摸/放棒等手部动画轨迹。`tutorial.gd`：首局引导的显示、文案切换、跳过与重开。`items_ui.gd`：封存阶段、六件道具点击、情报条、护符结算、跨局与 AI 道具提示。`report_ui.gd`：顶栏按钮、报告对话框、真实记录与弃场/重开、测试不写用户记录。
 - `balance.gd`：无道具 256 场整场基线（1941 小局）。`balance_items.gd`：同种子对照带道具 256 场（3747 小局）并输出道具使用/治疗/护符/磁铁统计。
 - `audio.gd`：合成音效齐全且固定种子可复现、CC0 素材加载与回落、SFX/Ambient/Music 总线、播放池复用、静音、立直压低环境声、视图差分事件（舍牌/摸牌/碰/杠/加杠/立直/和牌/流局/扣血/回血）、牌桌接线、声音开关、最后四张抬高、BGM 文件存在/循环/可解码时长/自动播放，以及三组吃碰杠和牌语音的加载、切换、回落与落表（含自摸/荣和/抢杠/立直语音）。
+- `perf.gd`：M4 性能验收。真实窗口关闭垂直同步，分别采 1280×720 与 1920×1080；覆盖开局仪式、稳定牌桌和固定自摸牌例触发的和牌演出（推倒、翻里指示、抽血特写、终幕）。持续帧率要求 p95 ≤ 16.7 毫秒（60 帧），绘制调用 ≤ 1500；演出首帧装填贴图与字体的一次性尖峰只记录不判失败。本机（RTX 4060 Laptop、Compatibility）实测牌桌 720p p95 约 2.2 毫秒、1080p 约 3.8 毫秒，演出 p99 约 4.2 毫秒，绘制调用约 1000～1230。
 
 规则入口为 `rules/round.gd` 的 `act` 和 `view`。座位 0 为玩家，1 为对手。牌河横置由公开的 `view.sideways[seat]` 提供；`riichi_tile`、`riichi_called` 仅在规则内部使用，不进入视图。内存中的 `history` 包括种子、庄家、已接受的动作和摸牌，含隐藏信息，仅供本地调试。AI 优先和牌，其次杠、碰、吃。舍牌时优先保留相邻数牌、对子与赤牌，选定舍牌可以立直时会立直。
