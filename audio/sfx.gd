@@ -59,6 +59,8 @@ var cc0_loaded := {}
 var voices: Array = []
 var ambient: AudioStreamPlayer
 var music: AudioStreamPlayer
+## 三维定位音池，由三维版牌桌注入；为空时所有声音走二维播放池。
+var spatial: Node = null
 var call_streams := {}
 var call_voice := CALL_DEFAULT
 var last_call := ""
@@ -68,6 +70,8 @@ var ducked := false
 var last_key := ""
 var last_db := 0.0
 var last_pitch := 1.0
+## 最近一次请求的座位；-1 表示不定位（界面音）。
+var last_seat := -1
 
 
 func _ready() -> void:
@@ -129,14 +133,21 @@ func _build_calls() -> void:
 		call_streams[pack_name] = pack
 
 
-func play(key: String, db_offset := 0.0, pitch := 1.0) -> void:
-	if muted or not streams.has(key) or voices.is_empty():
+func play(key: String, db_offset := 0.0, pitch := 1.0, seat := -1) -> void:
+	if muted or not streams.has(key):
 		return
 	var mix: Array = MIX.get(key, [0.0, 0.0])
 	var jitter: float = mix[1]
 	last_key = key
 	last_db = float(mix[0]) + db_offset
 	last_pitch = clampf(pitch * (1.0 + randf_range(-jitter, jitter)), 0.5, 2.0)
+	if seat >= 0:
+		last_seat = seat
+		# 三维版按座位发声；没有定位池（二维牌桌）时仍用二维播放池。
+		if spatial != null and spatial.play_stream(streams[key], last_db, last_pitch, seat):
+			return
+	if voices.is_empty():
+		return
 	var player: AudioStreamPlayer = voices[next_voice]
 	next_voice = (next_voice + 1) % voices.size()
 	player.stream = streams[key]
@@ -146,7 +157,7 @@ func play(key: String, db_offset := 0.0, pitch := 1.0) -> void:
 
 
 ## 播放吃/碰/杠/立直/荣和/自摸语音；当前语音包缺少该动作时回落到合成牌声。
-func play_call(action: String, db_offset := 0.0) -> void:
+func play_call(action: String, db_offset := 0.0, seat := -1) -> void:
 	if muted:
 		return
 	var pack: Dictionary = call_streams.get(call_voice, {})
@@ -154,11 +165,15 @@ func play_call(action: String, db_offset := 0.0) -> void:
 	if stream == null:
 		var fallback: String = CALL_FALLBACK.get(action, "")
 		if fallback != "":
-			play(fallback, db_offset)
-		return
-	if voices.is_empty():
+			play(fallback, db_offset, 1.0, seat)
 		return
 	last_call = action
+	if seat >= 0:
+		last_seat = seat
+		if spatial != null and spatial.play_stream(stream, CALL_DB + db_offset, 1.0, seat):
+			return
+	if voices.is_empty():
+		return
 	var player: AudioStreamPlayer = voices[next_voice]
 	next_voice = (next_voice + 1) % voices.size()
 	player.stream = stream

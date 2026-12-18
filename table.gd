@@ -198,6 +198,9 @@ func _ready() -> void:
 		add_child(sfx)
 		sfx.ambient_on()
 		sfx.music_on()
+		var spatial := spatial_audio()
+		if spatial != null:
+			sfx.spatial = spatial
 	load_settings()
 	apply_volume()
 	sfx.set_muted(not sound_on)
@@ -239,6 +242,11 @@ func confirm_restart() -> void:
 # 二维手部动画只属于二维牌桌；三维版覆盖为直接到位，由三维实体与正式手模承担表现。
 func play_hands(old: Dictionary, now: Dictionary, a: Dictionary, b: Dictionary, tap := -1) -> float:
 	return Hands.play(layer, old, now, a, b, tap)
+
+
+# 三维版返回定位音池；二维版没有三维座位，保持空值。
+func spatial_audio() -> Node:
+	return null
 
 
 func open_round() -> void:
@@ -316,40 +324,42 @@ func submit(action: StringName, id = -1) -> void:
 
 
 ## 按前后视图差异播放事件音；最后四张的摸牌声略抬高，呼应规划中的紧张感要求。
+## 座位音只作为定位提示，二维牌桌没有定位池时自动回落到普通播放池。
 func play_cues(before: Dictionary, after: Dictionary) -> void:
 	if sfx == null:
 		return
 	for cue in Sfx.cues(before, after):
 		var key: String = cue.key
+		var seat: int = int(cue.get("seat", -1))
 		if key == "life_down":
-			play_life_down()
+			play_life_down(seat)
 			continue
 		if key == "meld" or key == "kan":
-			sfx.play_call(String(cue.get("call", "kan" if key == "kan" else "pon")))
+			sfx.play_call(String(cue.get("call", "kan" if key == "kan" else "pon")), 0.0, seat)
 			continue
 		if key == "riichi":
 			# 点棒落桌照常发声，再叠一句立直宣言；立直后背景音乐切换为指定曲目。
-			sfx.play("riichi")
-			sfx.play_call("rich")
+			sfx.play("riichi", 0.0, 1.0, seat)
+			sfx.play_call("rich", 0.0, seat)
 			sfx.riichi_music()
 			continue
 		if key == "win":
-			sfx.play_call(String(cue.get("call", "ron")))
+			sfx.play_call(String(cue.get("call", "ron")), 0.0, seat)
 			continue
 		var offset := 0.0
 		var pitch := 1.0
 		if key == "tile_draw" and int(after.get("remaining", 36)) <= 4:
 			offset = 4.0
 			pitch = 1.06
-		play_tile_sound(key, offset, pitch)
+		play_tile_sound(key, offset, pitch, seat)
 
 
-func play_tile_sound(key: String, offset: float, pitch: float) -> void:
-	sfx.play(key, offset, pitch)
+func play_tile_sound(key: String, offset: float, pitch: float, seat := -1) -> void:
+	sfx.play(key, offset, pitch, seat)
 
 
-func play_life_down() -> void:
-	sfx.play("life_down")
+func play_life_down(seat := -1) -> void:
+	sfx.play("life_down", 0.0, 1.0, seat)
 
 
 func style(color: Color, radius := 6, depth := 0) -> StyleBoxFlat:

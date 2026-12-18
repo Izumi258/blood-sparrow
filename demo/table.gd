@@ -10,6 +10,7 @@ var ceremony_active := false
 var blocker: Control
 var current_ceremony: Node3D
 var shots := preload("res://demo/shots.gd").new()
+var space := preload("res://demo/voice_space.gd").new()
 
 
 class HandButton extends Button:
@@ -144,6 +145,8 @@ func _ready() -> void:
 	add_child(ui)
 	desk.name = "Desk"
 	add_child(desk)
+	space.mount(desk)
+	desk.add_child(space)
 	tray.mount(desk)
 	add_child(shots)
 	shots.mount(desk, background)
@@ -313,20 +316,24 @@ func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candida
 		label(tag,int(center.x)-20,int(node.position.y)-20,40,12,GOLD,18).mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 
-func play_tile_sound(key: String, offset: float, pitch: float) -> void:
+func play_tile_sound(key: String, offset: float, pitch: float, seat := -1) -> void:
 	if not ceremony_active:
 		if key == "tile_discard":
-			layer.create_tween().tween_callback(sfx.play.bind(key, offset, pitch)).set_delay(
+			layer.create_tween().tween_callback(sfx.play.bind(key, offset, pitch, seat)).set_delay(
 				preload("res://demo/tile_motion.gd").DISCARD - 0.02)
 			return
 		if key == "tile_draw" and game.rinshan:
 			return # 补摸音由副露与翻牌动画结束时触发。
-	super(key, offset, pitch)
+	super(key, offset, pitch, seat)
 
 
-func play_life_down() -> void:
+func play_life_down(seat := -1) -> void:
 	if not shots.active:
-		super()
+		super(seat)
+
+
+func spatial_audio() -> Node:
+	return space
 
 
 func draw_row(cards: Array, sideways: Array, seat: int) -> void:

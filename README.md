@@ -56,6 +56,7 @@ Windows 中文原型，使用 Godot 4.5.1 stable 标准版和 GDScript。与 AI 
 - 任一方立直后，背景音乐切换为你提供的 たつろー《Raise or Fold》（`assets/audio/bgm/raise_or_fold.mp3`），下一小局恢复常规曲目；点棒声与立直宣言语音不变。授权限制与常规 BGM 相同。
 - 吃、碰、杠、立直、荣和（含抢杠）、自摸播放真人语音，来自 [Gr1t258/Mahjong](https://github.com/Gr1t258/Mahjong)，按配音者分成 `hisa`、`kai`、`sakurai` 三组放在 `assets/audio/calls/<人>/`，每人六个动作。默认 `hisa`，三维牌桌顶栏有“语音 hisa”按钮、也可按 `V` 轮换，底部提示条显示当前人选；立直时点棒声与宣言语音同时播放。某个动作缺文件时自动回落到合成牌声或和牌钟声。该仓库未声明授权，语音仅用于本地试玩，发布前需联系作者或替换，详见 `assets/audio/calls/README.txt`。
 - 事件音由 `audio/sfx.gd` 比较前后两帧公开视图推导，只读取 `view(0)`，不读取牌墙或对手暗牌。以后接正式手部动作时，可在 `table.gd` 的 `play_cues()` 或手部动画时间轴挂同一套音效键。
+- 三维版把吃、碰、杠、立直、和牌语音与摸打牌声按座位定位：近端我方、远端对手各一个嘴部锚点，距离越远越轻；界面与道具音仍居中播放。实现见 `demo/voice_space.gd`，二维版没有定位池时自动走原二维播放池，听感不变。测试见 `tests/spatial_audio.gd`。
 
 ## 新手引导与试玩记录
 
@@ -105,6 +106,7 @@ $godot = '.\.tools\Godot_v4.5.1-stable_win64_console.exe'
 & $godot --headless --path . --script res://tests/items_ui.gd
 & $godot --headless --path . --script res://tests/report_ui.gd
 & $godot --headless --path . --script res://tests/audio.gd
+& $godot --headless --path . --script res://tests/spatial_audio.gd
 # 性能验收（需真实窗口，不要加 --headless）
 & $godot --path . --script res://tests/perf.gd
 # 平衡对照（较慢，约数分钟）
@@ -120,6 +122,7 @@ $godot = '.\.tools\Godot_v4.5.1-stable_win64_console.exe'
 - `table_test.gd`：三种和牌按钮、立直选择与取消、双方坐庄、重开。`hands.gd`：鸣牌/自摸/放棒等手部动画轨迹。`tutorial.gd`：首局引导的显示、文案切换、跳过与重开。`items_ui.gd`：封存阶段、六件道具点击、情报条、护符结算、跨局与 AI 道具提示。`report_ui.gd`：顶栏按钮、报告对话框、真实记录与弃场/重开、测试不写用户记录。
 - `balance.gd`：无道具 256 场整场基线（1941 小局）。`balance_items.gd`：同种子对照带道具 256 场（3747 小局）并输出道具使用/治疗/护符/磁铁统计。
 - `audio.gd`：合成音效齐全且固定种子可复现、CC0 素材加载与回落、SFX/Ambient/Music 总线、播放池复用、静音、立直压低环境声、视图差分事件（舍牌/摸牌/碰/杠/加杠/立直/和牌/流局/扣血/回血）、牌桌接线、声音开关、最后四张抬高、BGM 文件存在/循环/可解码时长/自动播放，以及三组吃碰杠和牌语音的加载、切换、回落与落表（含自摸/荣和/抢杠/立直语音）。
+- `spatial_audio.gd`：三维定位音池（数量、SFX 总线、距离衰减、座椅锚点远近）、带座位播放不占二维池、界面音仍居中、碰语音与摸牌/碰/立直/荣和事件定位到对应座位、舍牌延迟定位、静音拦截、无定位池时回落二维。
 - `perf.gd`：M4 性能验收。真实窗口关闭垂直同步，分别采 1280×720 与 1920×1080；覆盖开局仪式、稳定牌桌和固定自摸牌例触发的和牌演出（推倒、翻里指示、抽血特写、终幕）。持续帧率要求 p95 ≤ 16.7 毫秒（60 帧），绘制调用 ≤ 1500；演出首帧装填贴图与字体的一次性尖峰只记录不判失败。本机（RTX 4060 Laptop、Compatibility）实测牌桌 720p p95 约 2.2 毫秒、1080p 约 3.8 毫秒，演出 p99 约 4.2 毫秒，绘制调用约 1000～1230。
 
 规则入口为 `rules/round.gd` 的 `act` 和 `view`。座位 0 为玩家，1 为对手。牌河横置由公开的 `view.sideways[seat]` 提供；`riichi_tile`、`riichi_called` 仅在规则内部使用，不进入视图。内存中的 `history` 包括种子、庄家、已接受的动作和摸牌，含隐藏信息，仅供本地调试。AI 优先和牌，其次杠、碰、吃。舍牌时优先保留相邻数牌、对子与赤牌，选定舍牌可以立直时会立直。
