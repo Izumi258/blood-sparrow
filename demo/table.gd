@@ -58,7 +58,7 @@ func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary
 	var duration := base
 	# 全部轮流拿完后停顿片刻，再统一整理我方手牌（理牌=把乱序排回规则顺序）。
 	var settle := base + 9*0.22 + 0.34 + 0.2
-	ceremony.deal_sound(settle, "wall")
+	ceremony.deal_sound(settle, "tile_sort")
 	# 视觉乱序：仅起牌落位的槽位打乱，规则手牌数据不变。
 	var slots := range(b.hand.size())
 	for i in range(slots.size()-1, 0, -1):

@@ -52,7 +52,7 @@ func run() -> void:
 
 func _test_synth() -> void:
 	var lib: Dictionary = Synth.library()
-	var names := ["tile_select", "tile_discard", "tile_draw", "meld", "kan", "riichi",
+	var names := ["tile_select", "tile_discard", "tile_draw", "tile_sort", "meld", "kan", "riichi",
 		"win", "exhaust", "life_down", "life_up", "wall", "ambient"]
 	for key in names:
 		check(lib.has(key), "合成音效缺失：" + key)
@@ -66,10 +66,54 @@ func _test_synth() -> void:
 	check(lib["ambient"].get_length() > 7.0, "环境音约 8 秒")
 	check(lib["tile_discard"].get_length() > lib["tile_draw"].get_length(), "打牌尾音长于摸牌")
 	check(lib["tile_draw"].data != lib["tile_discard"].data, "摸牌与打牌音色不同")
+	check(lib["tile_sort"].get_length() >= 0.8, "理牌回退音达到牌声规范时长")
 	# 固定种子：两次合成结果逐字节一致，便于回归。
 	var again: Dictionary = Synth.library()
-	check(again["tile_discard"].data == lib["tile_discard"].data, "陶瓷牌声可复现")
+	check(again["tile_discard"].data == lib["tile_discard"].data, "合成牌声可复现")
+	check(again["tile_sort"].data == lib["tile_sort"].data, "理牌回退音可复现")
 	check(again["ambient"].data == lib["ambient"].data, "环境音可复现")
+
+
+## 预生成的树脂牌 WAV 优先于合成回退加载；同键 8 条 take 满足格式和时长规范。
+func _test_tile_takes(sfx) -> void:
+	check(sfx.tile_takes.size() == Sfx.TILE_KEYS.size(), "八个牌声键均加载了预生成 take")
+	var length_limits := {
+		"tile_draw": [0.10, 0.50],
+		"tile_discard": [0.25, 0.45],
+		"tile_sort": [0.8, 1.2],
+		"wall": [1.5, 2.0],
+	}
+	for key in Sfx.TILE_KEYS:
+		var takes: Array = sfx.tile_takes.get(key, [])
+		check(takes.size() == Sfx.TILE_TAKES.size(), "%s 有 8 条 take" % key)
+		if not takes.is_empty():
+			check(sfx.streams.get(key) == takes[0], "%s 优先加载预生成素材" % key)
+		for take in takes:
+			var stream: AudioStreamWAV = take
+			check(stream != null, "%s take 可解码" % key)
+			if stream == null:
+				continue
+			check(stream.format == AudioStreamWAV.FORMAT_16_BITS, "%s take 为 16-bit" % key)
+			check(not stream.stereo, "%s take 为单声道" % key)
+			check(stream.mix_rate == Synth.RATE, "%s take 为 44.1 kHz" % key)
+			check(stream.data.size() > 400, "%s take 数据非空" % key)
+			if length_limits.has(key):
+				check(stream.get_length() >= length_limits[key][0] and stream.get_length() <= length_limits[key][1],
+					"%s take 时长在规范范围内" % key)
+	check(Sfx.MIX.has("tile_sort"), "理牌有独立混音项")
+	if Sfx.MIX.has("tile_sort"):
+		check(Sfx.MIX["tile_sort"][0] > Sfx.MIX["tile_draw"][0] and Sfx.MIX["tile_sort"][0] < Sfx.MIX["tile_discard"][0],
+			"理牌音量介于摸牌与打牌之间")
+	# 同键多条 take 随机取用；连续两次不会抽到同一条。
+	sfx.play("tile_draw")
+	var previous := int(sfx.last_take.get("tile_draw", -1))
+	check(previous >= 0 and previous < Sfx.TILE_TAKES.size(), "摸牌从 take 池取用")
+	for i in 48:
+		sfx.play("tile_draw")
+		var picked := int(sfx.last_take.get("tile_draw", -1))
+		check(picked >= 0 and picked < Sfx.TILE_TAKES.size(), "摸牌 take 下标有效")
+		check(picked != previous, "同一键不连续使用同一 take")
+		previous = picked
 
 
 func _test_sfx() -> void:
@@ -89,6 +133,7 @@ func _test_sfx() -> void:
 	check(Sfx.BGM_DB >= -10.0, "背景音乐基础音量不低于 -10 dB")
 	check(Sfx.MIX["tile_draw"][0] >= -8.0, "摸牌基础音量不低于 -8 dB")
 	check(Sfx.MIX["tile_discard"][0] > Sfx.MIX["tile_draw"][0], "打牌仍比摸牌响")
+	_test_tile_takes(sfx)
 	for i in 40:
 		sfx.play("tile_discard")
 	check(sfx.voices.size() == Sfx.VOICES, "播放池循环复用")

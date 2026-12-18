@@ -35,12 +35,20 @@ const CC0 := {
 	"item": "res://assets/audio/ui/click2.wav",
 }
 
+## 树脂牌声：assets/audio/tile/<键>_<后缀>.wav，由 tools/synth_tile_audio.py 生成。
+## 直接读取 WAV，不依赖 Godot 导入缓存；同键多个 take 由 play() 随机取用。
+const TILE_DIR := "res://assets/audio/tile/"
+const TILE_TAKES := ["a", "b", "c", "d", "e", "f", "g", "h"]
+const TILE_KEYS := ["tile_select", "tile_draw", "tile_discard", "tile_sort",
+	"meld", "kan", "riichi", "wall"]
+
 ## 键名 → [基础分贝, 随机音高幅度]。牌声带一点随机音高，连续摸打不会机械重复。
 ## 按试玩反馈整体抬高约 3～4 dB；保留打牌响于摸牌、界面音最轻的层次。
 const MIX := {
 	"tile_select": [-9.0, 0.03],
 	"tile_discard": [-1.0, 0.05],
 	"tile_draw": [-6.0, 0.05],
+	"tile_sort": [-4.0, 0.03],
 	"meld": [-2.0, 0.04],
 	"kan": [-1.0, 0.04],
 	"riichi": [-1.0, 0.02],
@@ -59,6 +67,9 @@ const MIX := {
 
 var streams := {}
 var cc0_loaded := {}
+## 牌桌专用：key → Array[AudioStreamWAV]（同键多个 take），以及上次用到的下标。
+var tile_takes := {}
+var last_take := {}
 var voices: Array = []
 var ambient: AudioStreamPlayer
 var music: AudioStreamPlayer
@@ -110,6 +121,7 @@ func _setup_buses() -> void:
 
 func _build() -> void:
 	streams = Synth.library()
+	_load_tile_takes()
 	streams["ui_click"] = Synth.ui_click(1800.0, 101)
 	for key in CC0:
 		var path: String = CC0[key]
@@ -126,6 +138,19 @@ func _build() -> void:
 	# 道具音没有现成素材时用短促金属声代替。
 	if not cc0_loaded.has("item"):
 		streams["item"] = Synth.ui_click(1200.0, 103)
+
+
+## 优先按路径加载预生成的树脂牌 take；某个键全部不可用时保留 Synth.library() 的合成音。
+func _load_tile_takes() -> void:
+	for key in TILE_KEYS:
+		var takes: Array = []
+		for suffix in TILE_TAKES:
+			var stream: AudioStreamWAV = Synth.load_wav(TILE_DIR + key + "_" + suffix + ".wav")
+			if stream != null and not stream.data.is_empty():
+				takes.append(stream)
+		if not takes.is_empty():
+			tile_takes[key] = takes
+			streams[key] = takes[0]
 
 
 ## 按配音者分组载入吃碰杠语音；缺文件时该人该动作回落到合成牌声。
@@ -153,6 +178,18 @@ func _build_calls() -> void:
 	print("[audio] calls=",loaded)
 
 
+## 同键多个 take 时随机取一条；有多个 take 时避免连续两次完全相同的牌声。
+func _pick_tile_stream(key: String) -> AudioStream:
+	var takes: Array = tile_takes.get(key, [])
+	if takes.is_empty():
+		return streams[key]
+	var index := randi() % takes.size()
+	if takes.size() > 1 and index == int(last_take.get(key, -1)):
+		index = (index + 1) % takes.size()
+	last_take[key] = index
+	return takes[index]
+
+
 func play(key: String, db_offset := 0.0, pitch := 1.0, seat := -1) -> void:
 	if muted or not streams.has(key):
 		return
@@ -161,16 +198,17 @@ func play(key: String, db_offset := 0.0, pitch := 1.0, seat := -1) -> void:
 	last_key = key
 	last_db = float(mix[0]) + db_offset
 	last_pitch = clampf(pitch * (1.0 + randf_range(-jitter, jitter)), 0.5, 2.0)
+	var stream := _pick_tile_stream(key)
 	if seat >= 0:
 		last_seat = seat
 		# 三维版按座位发声；没有定位池（二维牌桌）时仍用二维播放池。
-		if spatial != null and spatial.play_stream(streams[key], last_db, last_pitch, seat):
+		if spatial != null and spatial.play_stream(stream, last_db, last_pitch, seat):
 			return
 	if voices.is_empty():
 		return
 	var player: AudioStreamPlayer = voices[next_voice]
 	next_voice = (next_voice + 1) % voices.size()
-	player.stream = streams[key]
+	player.stream = stream
 	player.volume_db = last_db
 	player.pitch_scale = last_pitch
 	player.play()

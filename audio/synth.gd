@@ -1,6 +1,7 @@
 extends RefCounted
-## 程序合成音效：固定随机种子离线生成，不依赖外部素材。
-## 麻将专属的陶瓷牌碰撞、点棒落桌、钟声与环境音都在这里生成；
+## 程序合成音效与回退库：固定随机种子离线生成，不依赖外部素材。
+## 牌桌优先使用 assets/audio/tile/ 下预生成的 WAV（audio/sfx.gd 按路径读取）；
+## 这里的牌面碰撞、点棒落桌、钟声与环境音是缺失/未导入素材时的回退。
 ## UI 点击声优先使用 assets/audio/ui 下的 CC0 素材（Kenney），缺失时回落到这里的近似音。
 
 const RATE := 44100
@@ -37,7 +38,7 @@ static func _add(buffer: PackedFloat32Array, start: int, values: PackedFloat32Ar
 			buffer[index] += values[i] * gain
 
 
-## 陶瓷牌碰撞：短噪声撞击 + 三组衰减模态 + 低频牌身。
+## 回退的牌面碰撞：短噪声撞击 + 三组衰减模态 + 低频牌身。
 static func _tap(seconds: float, base: float, decay: float, noise: float, thump: float, seed: int) -> PackedFloat32Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed
@@ -238,6 +239,18 @@ static func _wall() -> PackedFloat32Array:
 	return buffer
 
 
+## 理牌回退：八下不等间隔的轻碰，预生成的 tile_sort take 缺失时使用。
+static func _sort() -> PackedFloat32Array:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 75
+	var buffer := _buffer(1.05)
+	var at := 0.006
+	for k in 8:
+		_add(buffer, int(at * RATE), _tap(0.09, rng.randf_range(2500.0, 3100.0), 175.0, 0.55, 0.08, 90 + k), rng.randf_range(0.55, 0.85))
+		at += rng.randf_range(0.075, 0.125)
+	return buffer
+
+
 ## 8 秒可循环的地下室环境声：低沉气流 + 55 赫兹电流声，首尾交叉淡化避免爆音。
 static func _ambient() -> AudioStreamWAV:
 	var rate := AMBIENT_RATE
@@ -274,6 +287,7 @@ static func library() -> Dictionary:
 		"tile_select": wav(_click(0.06, 1600.0, 300.0, 0.2, 11)),
 		"tile_discard": wav(_discard_sound()),
 		"tile_draw": wav(_draw_sound()),
+		"tile_sort": wav(_sort()),
 		"meld": wav(_meld()),
 		"kan": wav(_kan()),
 		"riichi": wav(_riichi()),
