@@ -11,6 +11,9 @@ var blocker: Control
 var current_ceremony: Node3D
 var shots := preload("res://demo/shots.gd").new()
 var space := preload("res://demo/voice_space.gd").new()
+# 对手表演：布景角色按当前局势切换凝视/思考/立直/受创/倒毙。
+var room: Control
+var shown_life := 12
 
 
 class HandButton extends Button:
@@ -138,7 +141,7 @@ func _ready() -> void:
 	var background := CanvasLayer.new()
 	background.layer = -2
 	add_child(background)
-	var room := preload("res://demo/room.gd").new()
+	room = preload("res://demo/room.gd").new()
 	room.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	background.add_child(room)
 	ui.layer = 1
@@ -154,6 +157,7 @@ func _ready() -> void:
 
 
 func draw_board(v: Dictionary) -> void:
+	_sync_opponent(v)
 	if not v.settlement.is_empty() and (shots.current != game or not shots.settled):
 		trace_round("settlement." + str(v.settlement.outcome))
 	shots.sync(game, v, layer)
@@ -356,6 +360,35 @@ func riichi_thrown() -> void:
 # 取消宣言：把还没提交的点棒收回，规则状态不变。
 func riichi_aborted() -> void:
 	desk.drop_pending_stick()
+
+
+## 对手表演：只读本人视图与公开状态，不接触牌墙或对手手牌。
+## 轮到玩家时锁定凝视，对手行动时低头思考，立直后前压，失血受创，生命归零倒下。
+func _sync_opponent(v: Dictionary) -> void:
+	if room == null:
+		return
+	room.reduced_effects = reduced_effects
+	var life: int = v.life[1]
+	if life < shown_life:
+		# 一次失去越多，冲击越明显；后续由角色自行衰减。
+		room.hit(0.5+0.1*(shown_life-life))
+	elif life > shown_life and (shown_life == 0 or life == 12):
+		room.reset()
+	shown_life = life
+	room.set_wound((12.0-life)/12.0)
+	var s: Dictionary = v.settlement
+	if life <= 0:
+		room.set_pose(&"dead")
+	elif not s.is_empty():
+		room.set_pose(&"idle")
+	elif v.riichi[1]:
+		room.set_pose(&"riichi")
+	elif v.actor == 1:
+		room.set_pose(&"think")
+	elif v.can_discard or v.can_select or v.can_pass or v.offer.has("action"):
+		room.set_pose(&"stare")
+	else:
+		room.set_pose(&"idle")
 
 
 func draw_row(cards: Array, sideways: Array, seat: int) -> void:

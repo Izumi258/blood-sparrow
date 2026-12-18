@@ -233,7 +233,7 @@ func settings_dialog() -> void:
 	dialog.add_child(margin)
 	add_child(dialog)
 	var started := Time.get_ticks_msec()
-	var prior := [guide_enabled,bottom_hints,sound_on]
+	var prior := [guide_enabled,bottom_hints,sound_on,reduced_effects]
 	get_tree().paused = true
 	dialog.visibility_changed.connect(func():
 		if not dialog.visible and pause_dialog == dialog:
@@ -245,7 +245,7 @@ func settings_dialog() -> void:
 			pause_dialog = null
 			dialog.queue_free()
 			# 起牌时重绘会销毁正在移动的实体，仪式结束会自行刷新。
-			if prior != [guide_enabled,bottom_hints,sound_on] and (not uses_3d() or not get("ceremony_active")):
+			if prior != [guide_enabled,bottom_hints,sound_on,reduced_effects] and (not uses_3d() or not get("ceremony_active")):
 				refresh())
 	dialog.popup_centered()
 

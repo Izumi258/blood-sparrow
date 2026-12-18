@@ -31,6 +31,10 @@ func poses() -> void:
 	room.set_pose(&"stare")
 	check(room.aim_tension > 0.6 and room.aim_lean > 0.3, "凝视：张力与前倾")
 	room.set_pose(&"think")
+	check(room.aim_gaze < 0,"思考时视线移向牌桌")
+	var angle: float = room.fan_angle
+	room._process(0.1)
+	check(room.fan_angle > angle,"排风扇运转")
 	check(room.aim_tension < 0.4 and room.aim_lean < 0.25, "思考：张力低于凝视")
 	room.set_pose(&"riichi")
 	check(room.aim_tension >= 0.99 and room.aim_lean > 0.8, "立直：最大前压")
@@ -60,6 +64,9 @@ func poses() -> void:
 	for i in 240:
 		room._process(1.0/60.0)
 	check(room.slump >= 0.99, "倒毙最终塌落到底")
+	angle = room.fan_angle
+	room._process(0.1)
+	check(room.fan_angle == angle,"倒下后停转")
 	check(half > 0.0, "塌落有过程而非瞬移")
 	# 伤势随生命下降，并留下可见痕迹。
 	room.set_wound(0.6)
@@ -83,8 +90,7 @@ func drive() -> void:
 	Engine.time_scale = 1
 	var room = table.get("room")
 	if room == null:
-		# 驱动接线（demo/table.gd 的 room 成员）尚未入库时，只验证角色本体。
-		print("对手表演驱动未接入，跳过集成检查")
+		check(false,"三维牌桌缺少对手表演驱动")
 		table.queue_free()
 		return
 	var game = table.game

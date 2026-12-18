@@ -230,6 +230,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 - BGM 两首（雀鬼の巣窟、Raise or Fold）均为玩家提供 NCM 离线解密，仅本地试玩，发布前必须替换授权曲目（assets/audio/bgm/README.txt）。
 
 【下一步（按优先级）】
+2026-12-18　将工作区已有的对手表演接线纳入三维试玩版，tests/opponent.gd 缺少接线时会报错。增加思考视线和镜片反光、连续呼吸、排风扇惯性停转、全景熄灯，减弱特效时取消对手震颤和背光脉动。
 2026-12-18　Esc 或设置打开暂停面板，立直蓄势中 Esc 仍先取消立直。分开保存总音量、音乐、音效；三维可减弱晃动、触桌冲击和濒死暗角。tests/settings.gd 增加暂停起牌、AI 等待、终局及恢复。平衡复测见 tests/balance_items.gd，同组种子各 256 场，带道具平均 14.637 小局，无道具 7.582，首庄胜场分别 129 和 128。暂不改规则，重点收集带道具场长反馈。
 2026-12-18　Windows x64 独立试玩版。python tools/pack_windows.py --exe 从 HEAD 构建内嵌资源的 SiHe.exe 及含许可文本的 .work/SiHe-Windows-版本号.zip。工具依赖 .tools/4.5.1-windows_release_x86_64.exe（官方 4.5.1 stable 模板内 windows_release_x86_64.exe）、godot-LICENSE.txt 与 godot-COPYRIGHT.txt。资源包和 EXE 都检查发牌完成。使用原创配乐、合成鸣牌音，未签名，尚待另一台 Windows 电脑试玩。
 2026-12-18　Windows 资源包阶段。运行 python tools/pack_windows.py，从 Git HEAD 单独导入运行文件，排除本地 MP3 和测试，保留点棒原始 OBJ、原创配乐、牌面和许可文本。检查 ZIP 目录、空文件、CRC 及独立启动至发牌完成。产物在 .work/sihe-提交号.zip，须配合 Godot --main-pack 使用。尚需 4.5.1 对应 Windows 导出模板生成独立 EXE，并在干净机器上验收。

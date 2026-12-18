@@ -14,6 +14,9 @@ var slump := 0.0
 var wound := 0.0
 var surge := 0.0
 var clock := 0.0
+var fan_angle := 0.42
+var breath_phase := 0.0
+var reduced_effects := false
 var aim_gaze := 0.0
 var aim_lean := 0.0
 var aim_tension := 0.0
@@ -68,7 +71,7 @@ func basement() -> void:
 	var hub := Vector2(458,54)
 	draw_circle(hub,32,Color("070707"))
 	for i in 4:
-		place(hub,0.42+i*PI/2)
+		place(hub,fan_angle+i*PI/2)
 		poly([-1,0,6,-22,18,-19,18,-11,3,2],"50392c")
 	place(hub)
 	for r in [7,16,24,28,30]:
@@ -139,8 +142,11 @@ func head(dx: float, glint: float) -> void:
 		draw_circle(Vector2(x,43)-HEAD_PIVOT,6.4,Color("855734"))
 		draw_circle(Vector2(x,43)-HEAD_PIVOT,5.7,Color("0c090a"))
 		headline(Vector2(x-4,44),Vector2(x,47),"301e18",1)
-	hbar(9+dx,38,3,1,"ffe3a1")
-	hbar(9+dx,39,1,1,"ffca73")
+	var reflection := clampf(glint+dx,-2.5,2.5)
+	for x in [-8,8]:
+		var shine := (0.44 if x < 0 else 0.89)*(1.0-slump)
+		hbar(x-1+reflection,39,3,1,Color("ffe3a1",shine))
+		hbar(x-1+reflection,40,1,1,Color("ffca73",shine))
 	hpoly([0,39,-4,51,1,53,4,51],"381f17")
 	hpoly([0,40,1,50,-3,50],"b67345")
 	hpoly([-8,56,2,54,8,55,-3,57],"201112")
@@ -197,19 +203,21 @@ func _draw() -> void:
 		var x := rng.randf_range(-226,226)
 		var y := rng.randf_range(0,104)
 		bar(x,y,rng.randf_range(.25,1.4),.5,"ffc88026")
-	# 对手倒下后，布景随之熄灭。
+	# 先还原画布坐标，让熄灯覆盖整个背景，避免只暗下右半边。
+	draw_set_transform(Vector2.ZERO)
 	if slump > 0.002:
 		draw_rect(Rect2(0,0,1280,720),Color(0.02,0.012,0.01,0.6*slump))
-	draw_set_transform(Vector2.ZERO)
 
 ## 把躯干与头部按当前表演姿态合成为一帧。
 func character() -> void:
-	var breath := sin(clock*(1.12+0.62*tension+0.55*wound))
+	var breath := sin(breath_phase)*(1.0-slump)
 	var bob := breath*(1.2-0.5*tension)*(1.0-slump)
 	# 受创是短促后仰，倒毙带一次逐渐消失的抽搐。
 	var recoil := hurt*hurt*(2.6-1.1*hurt)
 	var tremor := sin(clock*26.0)*hurt*1.2 + sin(clock*21.0)*slump*(1.0-slump)*2.0
-	var sway := sin(clock*0.45)*(0.55+lean*0.9)
+	if reduced_effects:
+		tremor = 0
+	var sway := sin(clock*0.45)*(0.55+lean*0.9)*(1.0-slump)
 	var sink := slump*26.0
 	# 前压要能一眼看出：只露出上半身，纵向位移与轻微放大都放大到可见量级。
 	var body := Vector2(sway+tremor+recoil*1.8, bob+sink-lean*4.2-recoil*1.2-surge*2.4)
@@ -258,7 +266,7 @@ func backlight(breath: float) -> void:
 	var heat := clampf(tension*(0.55 if mood == &"stare" else 0.95)+hurt*0.9,0.0,1.0)
 	if heat < 0.02:
 		return
-	var pulse := 0.78+0.22*sin(clock*2.1)
+	var pulse := 0.78 if reduced_effects else 0.78+0.22*sin(clock*2.1)
 	var tint := Color(0.58,0.76,0.92,0.040*heat*pulse) if mood == &"stare" else Color(1.0,0.66,0.3,0.052*heat*pulse)
 	tint = tint.lerp(Color(1.0,0.22,0.14,0.16*hurt),clampf(hurt,0.0,1.0))
 	for j in range(20,0,-1):
@@ -274,14 +282,17 @@ func set_pose(name: StringName) -> void:
 	aim_gaze = 0.0
 	match name:
 		&"stare":
+			aim_gaze = 0.18
 			aim_lean = 0.42
 			aim_tension = 0.72
 			aim_slump = 0.0
 		&"think":
+			aim_gaze = -0.86
 			aim_lean = 0.16
 			aim_tension = 0.34
 			aim_slump = 0.0
 		&"riichi":
+			aim_gaze = 0.48
 			aim_lean = 0.86
 			aim_tension = 1.0
 			aim_slump = 0.0
@@ -325,6 +336,8 @@ func reset() -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	breath_phase = fmod(breath_phase + delta*(1.12+0.62*tension+0.55*wound),TAU)
+	fan_angle = fmod(fan_angle + delta*(1.42+0.08*sin(clock*1.6))*(1.0-slump),TAU)
 	hurt = maxf(0.0, hurt-delta*1.9)
 	surge = maxf(0.0, surge-delta*2.4)
 	var k := minf(1.0, delta*2.6)
