@@ -55,10 +55,10 @@ func mount(desk, background: CanvasLayer) -> void:
 	add_child(focus)
 	focus.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pump.bus = &"SFX"
-	pump.volume_db = -9
+	pump.volume_db = -6
 	add_child(pump)
 	impact.bus = &"SFX"
-	impact.volume_db = -8
+	impact.volume_db = -5
 	impact.stream = preload("res://demo/pump.gd").thud()
 	add_child(impact)
 	add_child(finale)

@@ -4,7 +4,9 @@ extends Node3D
 
 const VOICES := 8
 const SEATS := [Vector3(0,0.24,0.30), Vector3(0,0.24,-0.30)]
-const UNIT := 0.45
+## 参考距离。试玩反馈对手声音太小：0.45 米时对岸衰减约 6 dB，
+## 提高到 0.9 米后对手约 0.93 米、只轻 0.3 dB，双方语音响度基本一致。
+const UNIT := 0.9
 const MAX_DISTANCE := 4.0
 var players: Array = []
 var next := 0

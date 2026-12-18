@@ -63,7 +63,7 @@ func _process(delta: float) -> void:
 	if beat >= 0.48 + 0.12*(life[0] if visible else life[1]):
 		beat = 0
 		if life[0] <= 3:
-			sound.volume_db = -13 - 3*life[0]
+			sound.volume_db = -10 - 2*life[0]
 			sound.play()
 	var pulse := Pump.heartbeat(beat)
 	for i in jars.size():
@@ -81,7 +81,7 @@ func enqueue(timeline: Tween, settlement: Dictionary, number: int, font_theme: T
 		theme = font_theme
 		outcome = settlement.outcome
 		record = "共 %d 局    /    剩余生命    我方  %02d     对手  %02d" % [number,settlement.after[0],settlement.after[1]]
-		sound.volume_db = -8
+		sound.volume_db = -5
 		sound.stream = note
 		sound.play()
 		show()

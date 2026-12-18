@@ -65,6 +65,11 @@ func run() -> void:
 		"对手座位离听者明显更远")
 	check(absf(near.x) < 0.05 and absf(far.x) < 0.05, "座位锚点在桌中线")
 	check(near.y > 0.15 and near.y < 0.35, "座位锚点取听者高度")
+	# 试玩反馈对手声音太小：参考距离必须保证对岸几乎不衰减。
+	var far_gain: float = space.UNIT / maxf(space.UNIT, camera.global_position.distance_to(far))
+	var near_gain: float = space.UNIT / maxf(space.UNIT, camera.global_position.distance_to(near))
+	check(far_gain > 0.8, "对手座位衰减不超过 2 dB")
+	check(near_gain >= 0.99, "我方座位不按距离衰减")
 	# 直接播放：带座位时走三维池，不占用二维播放池。
 	space.stop_all()
 	var before_next: int = sfx.next_voice

@@ -239,6 +239,8 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 2026-12-18　M4 性能验收。新增 tests/perf.gd：真实窗口并关闭垂直同步，采样开局仪式、1280×720 与 1920×1080 稳定牌桌，以及固定自摸牌例触发的和牌演出（推倒、翻里指示、抽血特写、终幕）。本机 RTX 4060 Laptop + Compatibility：仪式 p95 约 2.2～3.0 ms，牌桌 720p p95 约 1.9～2.3 ms、1080p 约 3.5～4.0 ms，演出 p99 约 4.2 ms；绘制调用约 1000～1230。门槛为持续帧 p95 ≤ 16.7 ms、运行中峰值 ≤ 40 ms、绘制 ≤ 1500，演出首帧装填贴图与字体的一次性尖峰只记录不判失败。连续两次 0 失败，headless 下自动跳过。剩余 M4 为 Windows 可运行导出（本机尚无导出模板，导出前须替换 BGM）与真人试玩。
 
 2026-12-18　三维定位音。新增 demo/voice_space.gd：八个 AudioStreamPlayer3D 走 SFX 总线、反距离衰减，我方与对手各取嘴部锚点（近端 z=0.30、远端 z=-0.30，高 0.24 米）；Sfx 新增 spatial 注入与 last_seat，play/play_call 增加可选座位参数，带座位时优先定位、无定位池自动回落二维池。play_cues 把摸打、吃碰杠、立直、和牌与扣血的座位传给音效；界面与道具音保持居中。二维牌桌没有定位池，听感不变。新增 tests/spatial_audio.gd 覆盖池、锚点远近、二维池隔离、语音/摸打/立直/荣和定位、舍牌延迟、静音与回落；audio、二维与三维 table_test、finale、shots、win_reveal、tile_motion、item_tray、sticks 全部 0 失败。
+
+2026-12-18　按试玩反馈抬高音量并修对手过轻。Sfx 的 MIX 各事件音约 +3～4 dB（打牌 -1、摸牌 -6、立直 -1、和牌 -2、界面音仍最轻），CALL_DB -6→-2，BGM -13→-9，环境声 -17→-12、立直压低 -27→-22；demo/shots.gd 抽血泵 -9→-6、触桌冲击 -8→-5；demo/finale.gd 濒死心音由 -13-3×生命 改为 -10-2×生命，终幕音 -8→-5。voice_space.gd 的 UNIT 0.45→0.9：原对岸约 0.93 米被反距离衰减削掉约 6 dB，现仅约 0.3 dB，对手语音与我方基本一致，锚点不变。tests/audio.gd 增加语音/BGM/摸牌音量下限与打牌响于摸牌断言，tests/spatial_audio.gd 增加对手衰减 ≤2 dB、我方不衰减断言。audio、spatial_audio、settings、finale、shots、win_reveal、tile_motion、item_tray、二维与三维 table_test、menu 全部 0 失败。音量滑条默认值未改，老用户的 settings.json 不受影响。
 1. 并行工作正在做：角色/语音（demo/voice 等）。场风盘换庄亮灯已完成，见 art/previews/compass.png 与 compass_far.png。接手前先 git status 与 git log 确认其状态，不要提交别人的中间态；若需等待其完成，先做不冲突的切片。
 2. M4 剩余：正式对手角色、房间与音效完善、性能验收（帧率）、Windows 可运行导出（导出前替换 BGM）。
 3. M3 收尾：继续收集真人试玩反馈（选牌是否好懂、引导够不够、场长体感、新牌面小尺寸可读性）。

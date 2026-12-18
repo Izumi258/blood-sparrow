@@ -7,11 +7,11 @@ const Round = preload("res://rules/round.gd")
 
 const BUSES := ["SFX", "Ambient", "Music"]
 const VOICES := 10
-const AMBIENT_NORMAL := -17.0
-const AMBIENT_DUCKED := -27.0
+const AMBIENT_NORMAL := -12.0
+const AMBIENT_DUCKED := -22.0
 ## 背景音乐直接读取 mp3 字节，不依赖 Godot 导入缓存；版权说明见同目录 README.txt。
 const BGM_PATH := "res://assets/audio/bgm/jakki_no_sukutsu.mp3"
-const BGM_DB := -13.0
+const BGM_DB := -9.0
 ## 立直后的背景音乐（玩家提供曲目，授权限制同 BGM，见 assets/audio/bgm/README.txt）。
 const RIICHI_BGM_PATH := "res://assets/audio/bgm/raise_or_fold.mp3"
 var riichi_active := false
@@ -20,7 +20,7 @@ const CALL_DIR := "res://assets/audio/calls/"
 const CALL_PACKS := ["hisa", "kai", "sakurai"]
 const CALL_ACTIONS := ["chi", "pon", "kan", "rich", "ron", "tumo"]
 const CALL_DEFAULT := "hisa"
-const CALL_DB := -6.0
+const CALL_DB := -2.0
 ## 语音缺失时回落的合成音；rich 已有独立的点棒声，不再回落。
 const CALL_FALLBACK := {"chi": "meld", "pon": "meld", "kan": "kan", "rich": "", "ron": "win", "tumo": "win"}
 
@@ -34,24 +34,25 @@ const CC0 := {
 }
 
 ## 键名 → [基础分贝, 随机音高幅度]。牌声带一点随机音高，连续摸打不会机械重复。
+## 按试玩反馈整体抬高约 3～4 dB；保留打牌响于摸牌、界面音最轻的层次。
 const MIX := {
-	"tile_select": [-12.0, 0.03],
-	"tile_discard": [-4.0, 0.05],
-	"tile_draw": [-10.0, 0.05],
-	"meld": [-5.0, 0.04],
-	"kan": [-4.0, 0.04],
-	"riichi": [-4.0, 0.02],
-	"win": [-5.0, 0.0],
-	"exhaust": [-6.0, 0.0],
-	"life_down": [-5.0, 0.0],
-	"life_up": [-8.0, 0.0],
-	"wall": [-9.0, 0.03],
-	"ui_click": [-13.0, 0.0],
-	"ui_confirm": [-10.0, 0.0],
-	"ui_hover": [-18.0, 0.0],
-	"ui_toggle": [-11.0, 0.0],
-	"item": [-8.0, 0.0],
-	"ambient": [-17.0, 0.0],
+	"tile_select": [-9.0, 0.03],
+	"tile_discard": [-1.0, 0.05],
+	"tile_draw": [-6.0, 0.05],
+	"meld": [-2.0, 0.04],
+	"kan": [-1.0, 0.04],
+	"riichi": [-1.0, 0.02],
+	"win": [-2.0, 0.0],
+	"exhaust": [-3.0, 0.0],
+	"life_down": [-2.0, 0.0],
+	"life_up": [-5.0, 0.0],
+	"wall": [-6.0, 0.03],
+	"ui_click": [-11.0, 0.0],
+	"ui_confirm": [-8.0, 0.0],
+	"ui_hover": [-16.0, 0.0],
+	"ui_toggle": [-9.0, 0.0],
+	"item": [-5.0, 0.0],
+	"ambient": [-12.0, 0.0],
 }
 
 var streams := {}

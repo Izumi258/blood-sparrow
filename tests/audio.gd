@@ -84,6 +84,11 @@ func _test_sfx() -> void:
 	check(sfx.streams.has("ui_click") and sfx.streams["ui_click"] is AudioStream, "UI 点击音可用")
 	check(sfx.cc0_loaded.get("ui_click", false), "UI 点击音来自 CC0 素材")
 	check(sfx.streams["ui_click"].get_length() > 0.03, "CC0 点击音时长")
+	# 试玩反馈整体音量偏小：锁住抬高后的下限，避免被无意调回。
+	check(Sfx.CALL_DB >= -4.0, "语音基础音量不低于 -4 dB")
+	check(Sfx.BGM_DB >= -10.0, "背景音乐基础音量不低于 -10 dB")
+	check(Sfx.MIX["tile_draw"][0] >= -8.0, "摸牌基础音量不低于 -8 dB")
+	check(Sfx.MIX["tile_discard"][0] > Sfx.MIX["tile_draw"][0], "打牌仍比摸牌响")
 	for i in 40:
 		sfx.play("tile_discard")
 	check(sfx.voices.size() == Sfx.VOICES, "播放池循环复用")
