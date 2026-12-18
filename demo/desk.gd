@@ -23,6 +23,8 @@ var cube := BoxMesh.new()
 var tiles := Node3D.new()
 var bindings := {}
 var hand := {}
+## 玩家点棒后先抛出、尚未提交立直的那根棒；提交后直接转为正式立直注。
+var pending_stick = null
 
 
 # 透视下相邻包围框有交叠，取射线最先碰到的牌，包括不可出的牌。
@@ -173,8 +175,51 @@ static func stick_throw(seat: int) -> Vector3:
 		0.035 if seat == 0 else 0.045, THROW_Z * side)
 
 
+func has_pending_stick() -> bool:
+	return pending_stick != null and is_instance_valid(pending_stick)
+
+
+## 玩家点棒：立刻从近端桌沿抛向场风盘，先不计入规则立直注，取消时可干净收回。
+func aim_player_stick() -> void:
+	if has_pending_stick():
+		return
+	var slot := stick_slot()
+	var spot: Vector3 = slot[0]
+	var angle: float = slot[1]
+	var stick = Stick.new()
+	stick.name = "stick%d" % sticks.size()
+	stick.set_meta("spot", spot)
+	stick.set_meta("yaw", angle)
+	pool.add_child(stick)
+	stick.launch(spot, stick_throw(0), angle)
+	sticks.append(stick)
+	pending_stick = stick
+
+
+## 规则已提交立直：待定棒留在盘上作为正式立直注。
+func commit_pending_stick() -> void:
+	pending_stick = null
+
+
+## 取消宣言：收走待定棒，不改变池计数。
+func drop_pending_stick() -> void:
+	if not has_pending_stick():
+		return
+	var index := sticks.find(pending_stick)
+	if index >= 0:
+		sticks.remove_at(index)
+	if pending_stick.get_parent() == pool:
+		pool.remove_child(pending_stick)
+	pending_stick.queue_free()
+	pending_stick = null
+
+
 func sync_pool(count: int, declared := -1) -> void:
-	while sticks.size() > count:
+	# 待定棒还没计入规则立直注，收敛时不能把它当多余棒删掉。
+	var target := count
+	if has_pending_stick():
+		target = maxi(target, sticks.find(pending_stick)+1)
+	while sticks.size() > target:
 		var gone: Node3D = sticks.pop_back()
 		pool.remove_child(gone)
 		gone.queue_free()

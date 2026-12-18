@@ -36,8 +36,9 @@ var game: Round
 var duel: Duel
 var layer: Control
 const WINS = {&"tsumo": "自摸", &"ron": "荣和", &"chankan": "抢杠"}
-var choosing := false
-var declaration := -1
+var riichi_armed := false
+## 立直交互层（点棒、黄光、二维抛棒）常驻最上层，不随 refresh 重建。
+var riichi_ui
 var guide_enabled := true
 var bottom_hints := false
 # 不需要选择就能推进的动作自动执行：没有吃碰杠和机会时过牌、立直后摸切。
@@ -162,6 +163,16 @@ func settings_dialog() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	# 宣言待机时，右键或 Esc 只取消立直，不出牌也不扣注。
+	if riichi_armed:
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			cancel_riichi()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+			cancel_riichi()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_M:
 			toggle_sound()
@@ -208,6 +219,10 @@ func _ready() -> void:
 	load_settings()
 	apply_volume()
 	sfx.set_muted(not sound_on)
+	riichi_ui = preload("res://riichi_ui.gd").new()
+	riichi_ui.bind(self)
+	riichi_ui.use_3d = uses_3d()
+	ui_root().add_child(riichi_ui)
 	if playtest == null:
 		playtest = Playtest.new()
 	start(randi())
@@ -253,9 +268,27 @@ func spatial_audio() -> Node:
 	return null
 
 
+# 三维版用真实点棒抛向场风盘；二维版由 riichi_ui 画飞行中的点棒。
+func uses_3d() -> bool:
+	return false
+
+
+# 点击点棒时的表现钩子：三维版在这里抛真实点棒。
+func riichi_aimed() -> void:
+	pass
+
+
+# 取消宣言时的表现钩子：三维版把还没提交的点棒收回。
+func riichi_aborted() -> void:
+	pass
+
+
 func open_round() -> void:
-	choosing = false
-	declaration = -1
+	riichi_armed = false
+	# 重试、下一局或重新开场时收回还没提交的点棒，避免跨局残留。
+	riichi_aborted()
+	if riichi_ui != null:
+		riichi_ui.clear_fly()
 	notice_text = ""
 	notice_ms = 0
 	game = duel.current
@@ -290,8 +323,7 @@ func submit(action: StringName, id = -1) -> void:
 	var old := pieces
 	if not game.act(0, action, id):
 		return
-	choosing = false
-	declaration = -1
+	riichi_armed = false
 	if action == &"confirm" and playtest != null:
 		playtest.note_selection(Time.get_ticks_msec() - selection_started_ms)
 	if action == &"item":
@@ -554,10 +586,43 @@ func show_options(options: Array) -> void:
 		button(title, rect, submit.bind(choice.action, i), JADE, GOLD, 15)
 
 
-func choose_riichi(enabled: bool, id := -1) -> void:
-	choosing = enabled
-	declaration = id
+## 点击点棒：进入宣言待机，点棒立刻抛出；此时只允许点黄光候选牌。
+## 未点棒时点候选牌只是默听（普通舍牌），不会自动立直。
+func arm_riichi() -> void:
+	if riichi_armed:
+		return
+	var v := game.view(0)
+	if not v.may_declare or not v.can_discard:
+		return
+	if not v.hand.any(func(id): return game.can_declare(0, id)):
+		return
+	riichi_armed = true
+	if sfx != null:
+		sfx.play("tile_select", -2.0)
+	riichi_aimed()
+	if riichi_ui != null:
+		riichi_ui.throw_stick()
+		riichi_ui.sync(true, true)
 	refresh()
+
+
+## 取消宣言：点棒收回、黄光保留，不出牌也不扣注。
+func cancel_riichi(quiet := false) -> void:
+	if not riichi_armed:
+		return
+	riichi_armed = false
+	riichi_aborted()
+	if riichi_ui != null:
+		riichi_ui.retract_stick()
+		riichi_ui.sync(true, false)
+	if not quiet:
+		refresh()
+
+
+## 点棒后点非黄光牌：先撤掉宣言，再按普通舍牌打出。
+func discard_canceling(id: int) -> void:
+	cancel_riichi(true)
+	submit(&"discard", id)
 
 
 func rules_dialog() -> void:
@@ -762,11 +827,12 @@ func draw_board(v: Dictionary) -> void:
 
 
 func draw_hand_tile(v: Dictionary, id: int, x: int, callback: Callable, candidate: bool) -> void:
-	if candidate:
-		label("选中" if declaration == id else "可立直", x, 561, 60, 12, GOLD, 17)
 	if id == v.drawn:
 		label("岭上" if v.rinshan else "摸", x, 436, 60, 16, GOLD)
 	tile(id, x, 465, false, callback, id in v.marked)
+	# 黄光由常驻的 riichi_ui 按 meta 绘制，layer 重建后自然跟随。
+	if pieces.has(id):
+		pieces[id].set_meta("riichi_candidate", candidate)
 	if (id >> 2) in v.blocked:
 		label("禁打", x, 560, 60, 12, GOLD, 17)
 
@@ -793,8 +859,13 @@ func refresh() -> void:
 		sfx.set_ducked(bool(v.riichi[0]) or bool(v.riichi[1]))
 	draw_board(v)
 	var candidates := []
-	if v.may_declare:
+	var can_arm: bool = v.may_declare and v.can_discard and forced == &""
+	if can_arm:
 		candidates = v.hand.filter(func(id): return game.can_declare(0, id))
+		can_arm = not candidates.is_empty()
+	# 资格消失（提交、换巡、流局、重开）时收起宣言状态，避免残留黄光或点棒。
+	if not can_arm and riichi_armed:
+		cancel_riichi(true)
 	var gap := 24 if v.drawn >= 0 else 0
 	var discards := {}
 	var left: int = 640 - v.hand.size() * 34 - gap / 2
@@ -804,9 +875,10 @@ func refresh() -> void:
 		if v.can_select and (not v.can_confirm or id in v.marked):
 			callback = submit.bind(&"toggle", id)
 		elif id in candidates:
-			callback = choose_riichi.bind(true, id)
-		elif not choosing and v.can_discard and forced == &"" and (id >> 2) not in v.blocked and (not v.riichi[0] or id == v.drawn):
-			callback = submit.bind(&"discard", id)
+			# 已点棒：点黄光牌立即立直舍出；未点棒：默认听，按普通舍牌处理。
+			callback = submit.bind(&"riichi", id) if riichi_armed else submit.bind(&"discard", id)
+		elif v.can_discard and forced == &"" and (id >> 2) not in v.blocked and (not v.riichi[0] or id == v.drawn):
+			callback = discard_canceling.bind(id) if riichi_armed else submit.bind(&"discard", id)
 		var x: int = left + i * 68 + 4 + (gap if id == v.drawn else 0)
 		if v.result.is_empty() or v.result.winner != 0:
 			draw_hand_tile(v, id, x, callback, id in candidates)
@@ -824,10 +896,13 @@ func refresh() -> void:
 			show_win(v.result)
 		show_settlement(v)
 		ItemsUI.bars(self, v)
+		if riichi_ui != null:
+			riichi_ui.sync(false, false)
+			riichi_ui.move_to_front()
 		return
 	# 首局引导条：仅小局第一局且未跳过时显示；不拦截点击、不暂停计时。
 	if tutorial_active:
-		tutorial_text = Tutorial.describe(v, choosing, v.phase)
+		tutorial_text = Tutorial.describe(v, riichi_armed, v.phase)
 		var tutorial := Tutorial.new()
 		layer.add_child(tutorial)
 		tutorial.setup(tutorial_text, skip_tutorial)
@@ -836,24 +911,18 @@ func refresh() -> void:
 	if guide_enabled and (v.can_select or v.can_discard or v.can_pass):
 		var guide := preload("res://table_guide.gd").new()
 		layer.add_child(guide)
-		guide.setup(v, discards, declaration)
+		guide.setup(v, discards, -1)
 	# 道具栏与情报条：旧无道具模式（items_enabled=false）不显示，布局与旧测试保持不变。
 	ItemsUI.bars(self, v)
 	var fresh_notice := ""
 	if notice_text != "" and Time.get_ticks_msec() - notice_ms < NOTICE_MS:
 		fresh_notice = notice_text
 	ItemsUI.intel(self, v, fresh_notice)
-	if choosing:
-		var kind := "双立直 2 番" if v.first_uninterrupted else "立直 1 番"
-		var prompt := "点击标记为可立直的牌" if declaration < 0 else "打出 %s  ·  %s  ·  押 1 点生命" % [faces([declaration]), kind]
-		if bottom_hints or declaration >= 0:
-			label(prompt, 40, 632, 552, 21, GOLD)
-		button("取消", Rect2(610, 624, 120, 56), choose_riichi.bind(false), JADE, TEXT)
-		if declaration >= 0:
-			button("直接打出", Rect2(746, 624, 177, 56), submit.bind(&"discard", declaration), JADE, TEXT)
-		var confirm := submit.bind(&"riichi", declaration) if declaration >= 0 else Callable()
-		button("确认立直", Rect2(952, 624, 226, 56), confirm, GOLD if declaration >= 0 else JADE, INK)
-		return
+	# 宣言待机时锁住道具：避免使用道具改变手牌或候选，取消后自动恢复。
+	if riichi_armed:
+		for node in layer.get_children():
+			if node is Button and node.has_meta("item_key"):
+				node.disabled = true
 	if v.offer.has("action"):
 		button(WINS[v.offer.action] + "  ·  %d 番" % v.offer.han, Rect2(290, 399, 240, 37),
 			submit.bind(v.offer.action, -1), RED, TEXT, 20)
@@ -863,8 +932,9 @@ func refresh() -> void:
 		var reasons := game.furiten(0)
 		if not reasons.is_empty():
 			label("、".join(reasons) + " · 仅可自摸", 180, 405, 370, 16, GOLD)
-	if not candidates.is_empty():
-		button("立直", Rect2(1040, 626, 170, 56), choose_riichi.bind(true), GOLD, INK, 20)
+	if riichi_ui != null:
+		riichi_ui.sync(can_arm, riichi_armed)
+		riichi_ui.move_to_front()
 	if v.can_select:
 		bottom_hint("从 17 张中封存 4 张", 50, 626, 316, 24, GOLD)
 		bottom_hint("点击标记，再点取消。确认后本局无法取回。", 354, 631, 500, 17, MUTED)

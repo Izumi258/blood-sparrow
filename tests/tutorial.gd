@@ -15,16 +15,16 @@ const BAR := Rect2(80, 580, 1150, 24)
 
 # 文案逐字对照 table_tutorial.gd，防止改文案时静默漂移。
 const T_SELECT := "点选 4 张封存：封存牌本局不回牌墙、不入牌河、不计舍牌；选满后点右下「确认封存」。"
-const T_CHOOSING := "选择立直：点标记为可立直的牌，再点「确认立直」；「取消」不扣生命，「直接打出」为默听。"
+const T_CHOOSING := "立直宣言：点棒已抛出，点任意发黄光的牌立即立直舍出；点其它可打牌或右键/Esc 取消，不扣生命。"
 const T_OFFER := "和牌机会出现：先点上方和牌按钮，和牌优先于道具；不想和牌按下方提示操作。"
 const T_PASS := "对手舍牌：有吃/碰/杠或和牌机会时按下方按钮；都没有时自动过牌，不用点「过」。"
 const T_KAN := "对手申请加杠：可抢杠和牌；没有和牌机会时自动过牌，过牌后对手补摸。"
 const T_RIICHI := "立直中：摸到什么就自动摸切；只有可暗杠或自摸、荣和时才会出现按钮。"
 const T_RINSHAN := "杠后补摸：本次不能换牌、不能使用道具；点这张岭上牌舍出。"
 const T_AFTER_CALL := "吃碰后直接出牌：本次不能换牌或替代牌，也不能使用道具；点一张手牌舍出。"
-const T_USED := "本次已使用道具，本巡不能再换；点一张手牌舍出；立直在右下。"
+const T_USED := "本次已使用道具，本巡不能再换；点一张手牌舍出；听牌时可点下方点棒立直。"
 const T_ITEM_WINDOW := "出牌前可用一件道具。老花镜看手牌、铜镜看牌墙、收音机看向听、磁铁夺道具、护身符抵2伤、绷带回1命。"
-const T_DEFAULT := "轮到你了：点一张手牌舍出；绿色提示给出建议；出牌前可点道具（如有）；立直在右下。"
+const T_DEFAULT := "轮到你了：点一张手牌舍出；绿色提示给出建议；听牌时可点下方点棒，再点发黄光的牌立直。"
 const T_OPPONENT := "对手行动中，请稍候；轮到你时再按提示操作。"
 const T_FALLBACK := "按当前提示操作；可随时点右侧「跳过引导」。"
 
@@ -323,15 +323,26 @@ func scenario_state_texts() -> void:
 	await process_frame
 	same(table.tutorial_text, T_ITEM_WINDOW, "还原后回到道具窗口文案")
 
-	# 立直选牌（choosing）。
-	table.choose_riichi(true, -1)
+	# 立直宣言待机（点棒已抛）：先摆一手可立直的手牌。
+	var hold: Array = g.hands[0].duplicate()
+	var hold_drawn: int = g.drawn
+	g.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+	g.actor = 0
+	g.drawn = 68
+	g.phase = Round.Phase.DISCARD
+	table.refresh()
+	table.arm_riichi()
 	await process_frame
-	check(table.choosing == true, "进入立直选牌")
-	same(table.tutorial_text, T_CHOOSING, "立直选牌文案")
-	same(tut_text(), T_CHOOSING, "立直选牌界面文案")
-	table.choose_riichi(false, -1)
+	check(table.riichi_armed == true, "进入立直宣言待机")
+	same(table.tutorial_text, T_CHOOSING, "宣言待机文案")
+	same(tut_text(), T_CHOOSING, "宣言待机界面文案")
+	table.cancel_riichi()
+	g.hands[0] = hold
+	g.drawn = hold_drawn
+	g.phase = Round.Phase.DISCARD
+	table.refresh()
 	await process_frame
-	same(table.tutorial_text, T_ITEM_WINDOW, "取消立直选牌后回到道具窗口文案")
+	same(table.tutorial_text, T_ITEM_WINDOW, "取消宣言后回到道具窗口文案")
 
 	# 立直中。
 	g.riichi[0] = true

@@ -32,6 +32,18 @@ func playable() -> Array:
 	)
 
 
+## 立直点棒是常驻控件，不随 refresh 重建。
+func stick_button() -> Button:
+	return table.riichi_ui.stick if table.riichi_ui != null else null
+
+
+## 带黄光的候选牌（可立直舍牌）。
+func candidates() -> Array:
+	return table.layer.get_children().filter(func(node):
+		return node is Button and node.get_meta("riichi_candidate", false) and not node.disabled
+	)
+
+
 func wait_until(condition: Callable, limit := 6000) -> bool:
 	var deadline := Time.get_ticks_msec() + limit
 	while Time.get_ticks_msec() < deadline:
@@ -113,8 +125,6 @@ func finish_round(seed_value: int) -> void:
 		elif v.can_discard and not playable().is_empty():
 			check(playable().size() == v.hand.filter(func(id): return (id >> 2) not in v.blocked).size(), "禁打牌")
 			playable().front().pressed.emit()
-			if find_button("直接打出"):
-				find_button("直接打出").pressed.emit()
 		else:
 			check(false, "无可用操作")
 			return
@@ -150,28 +160,138 @@ func check_immediate_riichi() -> void:
 	game.drawn = 68
 	game.phase = Round.Phase.DISCARD
 	table.refresh()
+	check(stick_button() != null and stick_button().visible, "听牌后出现点棒")
+	check(candidates().size() > 0, "候选舍牌带黄光")
+	check(find_button("立直") == null and find_button("确认立直") == null
+		and find_button("取消") == null and find_button("直接打出") == null, "不再出现立直文字按钮")
+	check(find_button("可立直") == null and find_button("选中") == null, "不再出现可立直标签")
+	# 未点棒：点黄光牌只是默听，不自动立直。
+	check(find_button("东").get_meta("riichi_candidate", false), "东是黄光候选")
 	find_button("东").pressed.emit()
-	check(game.phase == Round.Phase.DISCARD and game.rivers[0].is_empty(), "点听牌舍牌后等待当巡确认")
-	if not find_button("确认立直"):
-		check(false, "直接点东应可当巡立直")
-		return
+	check(game.declaring == -1 and game.rivers[0] == [80], "未点棒点黄光牌为默听")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png("user://riichi.png")
-	find_button("取消").pressed.emit()
-	check(game.hands[0].size() == 14 and game.pool == 0, "取消不出牌不扣注")
-	find_button("东").pressed.emit()
-	find_button("确认立直").pressed.emit()
-	check(game.declaring == 0 and game.rivers[0] == [80], "同一巡宣告并出牌")
+		root.get_texture().get_image().save_png("user://riichi_wait.png")
+	# 重新摆同手牌：点棒后黄光仍在，点黄光牌立即立直。
 	table.start(2, false)
-	table.game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 68, 72, 76, 96, 80]
-	table.game.actor = 0
-	table.game.drawn = 80
-	table.game.phase = Round.Phase.DISCARD
+	game = table.game
+	game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+	game.actor = 0
+	game.drawn = 68
+	game.phase = Round.Phase.DISCARD
 	table.refresh()
+	stick_button().pressed.emit()
+	check(table.riichi_armed, "点棒进入宣言待机")
+	check(game.hands[0].size() == 14 and game.rivers[0].is_empty(), "点棒本身不出牌")
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("user://riichi_armed.png")
 	find_button("东").pressed.emit()
-	find_button("直接打出").pressed.emit()
-	check(table.game.declaring == -1 and table.game.rivers[0] == [80], "起手听牌可选择默听")
+	check(game.declaring == 0 and game.rivers[0] == [80], "点黄光牌立即立直舍出")
+
+
+## 点棒后的取消与边界：非黄光牌、右键/Esc、未听牌、双立直、同局重试与道具锁定。
+func check_riichi_interaction() -> void:
+	table.start(2, true)
+	var game := table.game
+	game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+	game.actor = 0
+	game.drawn = 68
+	game.phase = Round.Phase.DISCARD
+	table.refresh()
+	# 道具在点棒后禁用，取消后恢复。
+	game.items[0] = [1, 1, 1, 1, 1, 1]
+	table.refresh()
+	var item_button: Button = null
+	for node in table.layer.get_children():
+		if node is Button and node.has_meta("item_key") and not node.disabled:
+			item_button = node
+			break
+	check(item_button != null, "点棒前有可用道具")
+	stick_button().pressed.emit()
+	# 点棒会重建界面，旧按钮已移除，重新按 meta 取当前道具按钮。
+	var after_arm: Button = null
+	for node in table.layer.get_children():
+		if node is Button and node.has_meta("item_key"):
+			after_arm = node
+			break
+	check(after_arm != null and after_arm.disabled, "点棒后禁用道具")
+	table.cancel_riichi()
+	check(not table.riichi_armed and game.hands[0].size() == 14 and game.pool == 0, "取消不出牌不扣注")
+	var after_cancel: Button = null
+	for node in table.layer.get_children():
+		if node is Button and node.has_meta("item_key") and node.get_meta("item_key") == after_arm.get_meta("item_key"):
+			after_cancel = node
+			break
+	check(after_cancel != null and not after_cancel.disabled, "取消后恢复道具")
+	# 点棒后点非黄光牌：取消立直并普通舍出。
+	stick_button().pressed.emit()
+	check(table.riichi_armed, "再次点棒可重新宣言")
+	var plain: Button = null
+	for node in playable():
+		if not node.get_meta("riichi_candidate", false):
+			plain = node
+			break
+	check(plain != null, "存在非黄光可打牌")
+	plain.pressed.emit()
+	check(not table.riichi_armed and game.declaring == -1 and game.pool == 0, "非黄光牌取消宣言")
+	check(not game.rivers[0].is_empty(), "非黄光牌按普通舍牌打出")
+	# 右键与 Esc 只取消，不出牌。
+	for kind in ["right", "escape"]:
+		table.start(2, false)
+		game = table.game
+		game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+		game.actor = 0
+		game.drawn = 68
+		game.phase = Round.Phase.DISCARD
+		table.refresh()
+		stick_button().pressed.emit()
+		if kind == "right":
+			var mouse := InputEventMouseButton.new()
+			mouse.button_index = MOUSE_BUTTON_RIGHT
+			mouse.pressed = true
+			table._unhandled_input(mouse)
+		else:
+			var key := InputEventKey.new()
+			key.keycode = KEY_ESCAPE
+			key.pressed = true
+			table._unhandled_input(key)
+		check(not table.riichi_armed and game.hands[0].size() == 14 and game.rivers[0].is_empty()
+			and game.pool == 0, "%s 只取消不出牌" % kind)
+	# 不可立直（生命不足）时没有点棒与黄光。
+	table.start(2, false)
+	game = table.game
+	game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+	game.life[0] = 1
+	game.actor = 0
+	game.drawn = 68
+	game.phase = Round.Phase.DISCARD
+	table.refresh()
+	check(not game.view(0).may_declare, "生命不足时规则不允许立直")
+	check(not stick_button().visible and candidates().is_empty(), "不可立直不出现点棒与黄光")
+	# 双立直：首次舍牌立直仍是 2 番。
+	table.start(2, false)
+	game = table.game
+	game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+	game.actor = 0
+	game.drawn = 68
+	game.phase = Round.Phase.DISCARD
+	table.refresh()
+	stick_button().pressed.emit()
+	find_button("东").pressed.emit()
+	check(game.declaring == 0 and game.view(0).double_riichi, "首次舍牌立直为双立直")
+	# 同局重试清理宣言状态与点棒。
+	table.start(2, false)
+	game = table.game
+	game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+	game.actor = 0
+	game.drawn = 68
+	game.phase = Round.Phase.DISCARD
+	table.refresh()
+	stick_button().pressed.emit()
+	table.retry()
+	check(not table.riichi_armed, "同局重试清除宣言状态")
+	check(stick_button() != null and not stick_button().visible, "重试后点棒按新局资格收起")
 
 
 func check_win() -> void:
@@ -185,11 +305,11 @@ func check_win() -> void:
 	game.life = [9, 4]
 	game.pool = 2
 	table.refresh()
-	find_button("立直").pressed.emit()
-	check(find_button("确认立直").disabled, "立直要先选择舍牌")
-	playable().back().pressed.emit()
-	check(not find_button("确认立直").disabled, "选牌后可确认立直")
-	find_button("取消").pressed.emit()
+	check(stick_button().visible and candidates().size() > 0, "和牌机会前仍可点棒")
+	stick_button().pressed.emit()
+	check(table.riichi_armed, "点棒进入待机")
+	table.cancel_riichi()
+	check(not table.riichi_armed and game.hands[0].size() == 14 and game.pool == 2, "取消立直不扣注")
 	find_button("自摸  ·  3 番").pressed.emit()
 	check(game.result.action == &"tsumo" and playable().is_empty(), "自摸终局")
 	check(game.life == [11, 0] and game.pool == 0 and game.settlement.outcome == &"win", "胜利与取注")
@@ -227,9 +347,9 @@ func check_auto_mochikiri() -> void:
 	game.drawn = 68
 	game.phase = Round.Phase.DISCARD
 	table.refresh()
+	stick_button().pressed.emit()
 	find_button("东").pressed.emit()
-	find_button("确认立直").pressed.emit()
-	check(game.declaring == 0 and game.rivers[0] == [80], "宣告立直并舍出东")
+	check(game.declaring == 0 and game.rivers[0] == [80], "点棒后点黄光牌宣告立直并舍出东")
 	check(await wait_until(func(): return game.view(0).riichi[0] and game.view(0).can_discard),
 		"对手响应后己方摸牌")
 	var v := game.view(0)
@@ -277,6 +397,7 @@ func run() -> void:
 	root.add_child(table)
 	await check_choices()
 	await check_immediate_riichi()
+	await check_riichi_interaction()
 	await check_win()
 	await check_auto_mochikiri()
 	check_match_end()
@@ -335,8 +456,6 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://guide.png")
 	playable().back().pressed.emit()
-	if find_button("直接打出"):
-		find_button("直接打出").pressed.emit()
 	check(table.game.phase == Round.Phase.RESPONSE and playable().is_empty(), "玩家首次舍牌")
 	find_button("同局重试").pressed.emit()
 	check(table.game.view(0) == initial, "复现开局")

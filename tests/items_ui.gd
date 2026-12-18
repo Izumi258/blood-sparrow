@@ -717,15 +717,27 @@ func scenario_unavailable() -> void:
 	g.last_discard = -1
 	table.refresh()
 
-	# ⑥ 立直选牌期间：规则上仍可和牌/解禁，但 table 侧按钮统一置灰，避免选中牌与道具冲突。
-	table.choose_riichi(true, -1)
-	check(g.view(0).item_options.size() == 5, "立直选牌期间规则 options 仍保留 5 件")
+	# ⑥ 立直宣言待机期间：规则上仍可和牌/解禁，但 table 侧按钮统一置灰，避免选中牌与道具冲突。
+	var hold: Array = g.hands[0].duplicate()
+	var hold_drawn: int = g.drawn
+	g.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+	g.drawn = 68
+	g.actor = 0
+	g.phase = Round.Phase.DISCARD
+	table.refresh()
+	table.arm_riichi()
+	check(table.riichi_armed, "进入立直宣言待机")
+	check(g.view(0).item_options.size() == 5, "宣言待机期间规则 options 仍保留 5 件")
 	for key in Items.KEYS:
-		check(item_button(key).disabled, "立直选牌期间按钮置灰：" + str(key))
-	table.choose_riichi(false, -1)
-	same(opts(g.view(0)), [Items.GLASSES, Items.BRONZE, Items.RADIO, Items.AMULET, Items.BANDAGE], "取消立直选牌后恢复可用")
+		check(item_button(key).disabled, "宣言待机期间按钮置灰：" + str(key))
+	table.cancel_riichi()
+	check(not table.riichi_armed, "取消宣言")
+	same(opts(g.view(0)), [Items.GLASSES, Items.BRONZE, Items.RADIO, Items.AMULET, Items.BANDAGE], "取消宣言后恢复可用")
 	for key in [Items.GLASSES, Items.BRONZE, Items.RADIO, Items.AMULET, Items.BANDAGE]:
-		check(not item_button(key).disabled, "取消选牌后可点：" + str(key))
+		check(not item_button(key).disabled, "取消宣言后可点：" + str(key))
+	g.hands[0] = hold
+	g.drawn = hold_drawn
+	table.refresh()
 	check(item_button(Items.MAGNET).disabled, "磁铁仍无目标")
 	# 还原并把对手手牌还原，避免影响后续场景（后续场景会重新 start）。
 	g.hands[1] = ai0.duplicate()

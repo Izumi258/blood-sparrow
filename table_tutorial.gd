@@ -10,11 +10,11 @@ const TITLE := "首局引导"
 var message := ""
 
 
-static func describe(v: Dictionary, choosing: bool, phase: int) -> String:
+static func describe(v: Dictionary, armed: bool, phase: int) -> String:
 	if v.can_select:
 		return "点选 4 张封存：封存牌本局不回牌墙、不入牌河、不计舍牌；选满后点右下「确认封存」。"
-	if choosing:
-		return "选择立直：点标记为可立直的牌，再点「确认立直」；「取消」不扣生命，「直接打出」为默听。"
+	if armed:
+		return "立直宣言：点棒已抛出，点任意发黄光的牌立即立直舍出；点其它可打牌或右键/Esc 取消，不扣生命。"
 	if v.offer.has("action"):
 		return "和牌机会出现：先点上方和牌按钮，和牌优先于道具；不想和牌按下方提示操作。"
 	if v.can_pass:
@@ -29,10 +29,10 @@ static func describe(v: Dictionary, choosing: bool, phase: int) -> String:
 		if v.drawn < 0:
 			return "吃碰后直接出牌：本次不能换牌或替代牌，也不能使用道具；点一张手牌舍出。"
 		if v.get("item_used", false):
-			return "本次已使用道具，本巡不能再换；点一张手牌舍出；立直在右下。"
+			return "本次已使用道具，本巡不能再换；点一张手牌舍出；听牌时可点下方点棒立直。"
 		if v.get("item_window", false):
 			return "出牌前可用一件道具。老花镜看手牌、铜镜看牌墙、收音机看向听、磁铁夺道具、护身符抵2伤、绷带回1命。"
-		return "轮到你了：点一张手牌舍出；绿色提示给出建议；出牌前可点道具（如有）；立直在右下。"
+		return "轮到你了：点一张手牌舍出；绿色提示给出建议；听牌时可点下方点棒，再点发黄光的牌立直。"
 	if v.actor == 1:
 		return "对手行动中，请稍候；轮到你时再按提示操作。"
 	return "按当前提示操作；可随时点右侧「跳过引导」。"

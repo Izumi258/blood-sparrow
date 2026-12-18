@@ -280,13 +280,14 @@ func scenario_riichi() -> void:
 	check(dong != null and not dong.disabled, "立直候选“东”可点")
 	if dong == null:
 		return
-	dong.pressed.emit()
-	await process_frame
-	var confirm := find_button("确认立直")
-	check(confirm != null and not confirm.disabled, "选东后“确认立直”可用")
-	if confirm == null:
+	table.riichi_ui.stick.pressed.emit()
+	check(table.riichi_armed, "点棒进入宣言待机")
+	# 点棒会重建手牌按钮，重新取一次“东”再点。
+	dong = find_button("东")
+	check(dong != null, "点棒后仍可点东")
+	if dong == null:
 		return
-	confirm.pressed.emit()
+	dong.pressed.emit()
 	# 真实流程：立直舍东 → AI 过 → AI 摸打五索 → 己方响应（可过）。
 	var ok := await wait_until(func(): return g.riichi[0] and g.actor == 0 and g.phase == Round.Phase.RESPONSE and g.rivers[0] == [80])
 	check(ok, "立直宣言后进入己方响应（AI 过、摸打五索）")
@@ -360,13 +361,14 @@ func scenario_called() -> void:
 	check(dong != null and not dong.disabled, "立直候选“东”可点")
 	if dong == null:
 		return
-	dong.pressed.emit()
-	await process_frame
-	var confirm := find_button("确认立直")
-	check(confirm != null and not confirm.disabled, "选东后“确认立直”可用")
-	if confirm == null:
+	table.riichi_ui.stick.pressed.emit()
+	check(table.riichi_armed, "点棒进入宣言待机")
+	# 点棒会重建手牌按钮，重新取一次“东”再点。
+	dong = find_button("东")
+	check(dong != null, "点棒后仍可点东")
+	if dong == null:
 		return
-	confirm.pressed.emit()
+	dong.pressed.emit()
 	# 真实流程：立直舍东 → AI 碰东（宣言牌被鸣）→ AI 摸打南 → 己方响应。
 	var ok := await wait_until(func(): return g.riichi[0] and g.melds[1].size() == 1 and g.actor == 0 and g.phase == Round.Phase.RESPONSE)
 	check(ok, "AI 碰宣言牌东后进入己方响应")

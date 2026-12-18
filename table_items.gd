@@ -244,8 +244,8 @@ static func bars(table, v: Dictionary) -> void:
 		var key: StringName = Items.KEYS[k]
 		var count: int = int(v.items[k]) if k < v.items.size() else 0
 		var active: bool = key == Items.AMULET and amulets[0] == true
-		# 立直选牌（choosing）期间也置灰，避免与选牌状态冲突。
-		var usable: bool = key in v.get("item_options", []) and not table.choosing
+		# 立直宣言待机期间也置灰，避免改变手牌或候选。
+		var usable: bool = key in v.get("item_options", []) and not table.riichi_armed
 		# 未持有的格位显示“—”，避免开局满屏 ×0；道具名与持有数在 tooltip 中说明。
 		var text := "护符生效中" if active else ("%s×%d" % [Items.short_name(key), count] if count > 0 else "—")
 		var callback: Callable = table.submit.bind(&"item", key) if usable else Callable()

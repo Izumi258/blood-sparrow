@@ -196,15 +196,21 @@ func draw_board(v: Dictionary) -> void:
 	for seat in 2:
 		draw_row(v.rivers[seat], v.sideways[seat], seat)
 		draw_groups(v.melds[seat], seat)
-	# 立直注落在场风盘上：近座由手套轻推、对座从对岸抛来，落定后平躺在盘心。
+	# 立直注落在场风盘上：近座由点棒按钮触发抛出、对座从对岸抛来，落定后平躺在盘心。
+	# 玩家已点棒抛出的那根不再重复生成：提交后它直接转为正式立直注。
 	var declared := -1
 	for seat in 2:
 		if v.riichi[seat] and not seen_riichi[seat]:
 			declared = seat
 		seen_riichi[seat] = v.riichi[seat]
+	if declared == 0 and desk.has_pending_stick():
+		desk.commit_pending_stick()
+		declared = -1
 	desk.sync_pool(maxi(v.pool, int(v.riichi[0]) + int(v.riichi[1])), declared)
 	if declared >= 0 and not desk.sticks.is_empty():
 		bind_piece("stick%d" % declared, desk.sticks.back())
+	elif v.riichi[0] and not desk.sticks.is_empty():
+		bind_piece("stick0", desk.sticks.back())
 	# 开局仪式期间由整圈牌墙承担牌山，真实墙与王牌在仪式结束后才画。
 	if not ceremony_active:
 		draw_walls(v)
@@ -308,14 +314,9 @@ func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candida
 	var node := bind_piece(id,body,callback)
 	desk.hand[node] = body
 	node.set_meta("hand_id",id)
+	node.set_meta("riichi_candidate",candidate)
 	var center := desk.project(body)
 	var tag := "封" if marked else ""
-	if candidate:
-		tag = "选中" if declaration == id else "可立直"
-	elif (id>>2) in v.blocked:
-		tag = "禁打"
-	elif id == v.drawn:
-		tag = "岭上" if v.rinshan else "摸"
 	if tag != "":
 		label(tag,int(center.x)-20,int(node.position.y)-20,40,12,GOLD,18).mouse_filter = Control.MOUSE_FILTER_IGNORE
 
@@ -338,6 +339,20 @@ func play_life_down(seat := -1) -> void:
 
 func spatial_audio() -> Node:
 	return space
+
+
+func uses_3d() -> bool:
+	return true
+
+
+# 点棒即抛：从近端桌沿抛向场风盘，先作为待定棒存在，提交后转为正式立直注。
+func riichi_aimed() -> void:
+	desk.aim_player_stick()
+
+
+# 取消宣言：把还没提交的点棒收回，规则状态不变。
+func riichi_aborted() -> void:
+	desk.drop_pending_stick()
 
 
 func draw_row(cards: Array, sideways: Array, seat: int) -> void:
