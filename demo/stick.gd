@@ -84,10 +84,10 @@ func rest_at(target: Vector3, angle := 0.0) -> void:
 # 出手点由桌面给出，先按无阻抛物线估一个初速度，再用与 _step 相同的积分迭代修正，
 # 所以整根棒在空中有完整的抛物线、翻滚和落桌，最后正好停在盘心附近的目标点上。
 # angle 由场风盘给出（0–2π 随机），不传则自己随机。
-func launch(target: Vector3, origin: Vector3, angle := INF) -> void:
+func launch(target: Vector3, origin: Vector3, angle := INF, start_roll := INF) -> void:
 	rest_y = target.y
 	yaw = randf_range(0.0, TAU) if is_inf(angle) else angle
-	_roll = randf_range(0.0, TAU)
+	_roll = randf_range(0.0, TAU) if is_inf(start_roll) else start_roll
 	_flat = 0.0
 	position = origin
 	# 0.3 秒太快，看不清从哪一侧出手；0.4 秒仍在“轻物被丢出去”的手感里。

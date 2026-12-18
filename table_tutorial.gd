@@ -14,7 +14,7 @@ static func describe(v: Dictionary, armed: bool, phase: int) -> String:
 	if v.can_select:
 		return "点选 4 张封存：封存牌本局不回牌墙、不入牌河、不计舍牌；选满后点右下「确认封存」。"
 	if armed:
-		return "立直宣言：点棒已抛出，点任意发黄光的牌立即立直舍出；点其它可打牌或右键/Esc 取消，不扣生命。"
+		return "立直宣言：立直棒已拿起，点任意发黄光的牌立即立直舍出并抛出点棒；点其它可打牌或右键/Esc 取消，不扣生命。"
 	if v.offer.has("action"):
 		return "和牌机会出现：先点上方和牌按钮，和牌优先于道具；不想和牌按下方提示操作。"
 	if v.can_pass:

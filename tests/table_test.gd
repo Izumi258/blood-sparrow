@@ -182,12 +182,16 @@ func check_immediate_riichi() -> void:
 	table.refresh()
 	stick_button().pressed.emit()
 	check(table.riichi_armed, "点棒进入宣言待机")
+	check(table.riichi_ui.phase == "armed", "点棒只蓄势，状态为 armed")
+	check(table.riichi_ui.fly_t < 0.0, "点棒时没有抛出")
 	check(game.hands[0].size() == 14 and game.rivers[0].is_empty(), "点棒本身不出牌")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://riichi_armed.png")
 	find_button("东").pressed.emit()
 	check(game.declaring == 0 and game.rivers[0] == [80], "点黄光牌立即立直舍出")
+	check(table.riichi_ui.phase in ["flying", "landed"], "点黄光牌同一拍开始抛棒")
+	check(table.riichi_ui.get_meta("riichi_offer_phase") == table.riichi_ui.phase, "阶段通过 meta 暴露")
 
 
 ## 点棒后的取消与边界：非黄光牌、右键/Esc、未听牌、双立直、同局重试与道具锁定。
@@ -236,6 +240,7 @@ func check_riichi_interaction() -> void:
 	plain.pressed.emit()
 	check(not table.riichi_armed and game.declaring == -1 and game.pool == 0, "非黄光牌取消宣言")
 	check(not game.rivers[0].is_empty(), "非黄光牌按普通舍牌打出")
+	check(table.riichi_ui.phase in ["off", "retracting"], "非黄光取消时棒缩回屏幕下方")
 	# 右键与 Esc 只取消，不出牌。
 	for kind in ["right", "escape"]:
 		table.start(2, false)
@@ -258,6 +263,7 @@ func check_riichi_interaction() -> void:
 			table._unhandled_input(key)
 		check(not table.riichi_armed and game.hands[0].size() == 14 and game.rivers[0].is_empty()
 			and game.pool == 0, "%s 只取消不出牌" % kind)
+		check(table.riichi_ui.phase == "offer" and stick_button().visible, "%s 后棒落回悬停可再点" % kind)
 	# 不可立直（生命不足）时没有点棒与黄光。
 	table.start(2, false)
 	game = table.game
@@ -291,6 +297,7 @@ func check_riichi_interaction() -> void:
 	stick_button().pressed.emit()
 	table.retry()
 	check(not table.riichi_armed, "同局重试清除宣言状态")
+	check(table.riichi_ui.phase == "off", "重试清理立直棒状态")
 	check(stick_button() != null and not stick_button().visible, "重试后点棒按新局资格收起")
 
 

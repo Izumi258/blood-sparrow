@@ -315,6 +315,8 @@ func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candida
 	desk.hand[node] = body
 	node.set_meta("hand_id",id)
 	node.set_meta("riichi_candidate",candidate)
+	if candidate:
+		desk.add_riichi_glow(body, riichi_armed)
 	var center := desk.project(body)
 	var tag := "封" if marked else ""
 	if tag != "":
@@ -345,9 +347,10 @@ func uses_3d() -> bool:
 	return true
 
 
-# 点棒即抛：从近端桌沿抛向场风盘，先作为待定棒存在，提交后转为正式立直注。
-func riichi_aimed() -> void:
-	desk.aim_player_stick()
+# 立直提交那一拍：真实点棒从底部悬停棒的屏幕位置起飞，与二维层同一根衔接。
+func riichi_thrown() -> void:
+	if riichi_ui != null:
+		desk.throw_from_screen(riichi_ui.stick.position + riichi_ui.stick.size * 0.5)
 
 
 # 取消宣言：把还没提交的点棒收回，规则状态不变。

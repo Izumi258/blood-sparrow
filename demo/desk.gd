@@ -25,6 +25,10 @@ var bindings := {}
 var hand := {}
 ## 玩家点棒后先抛出、尚未提交立直的那根棒；提交后直接转为正式立直注。
 var pending_stick = null
+## 候选牌的轮廓光材质，所有候选实例共享，不改牌面本身的贴图与材质。
+var glow_material: ShaderMaterial
+var glow_boost := false
+var glow_clock := 0.0
 
 
 # 透视下相邻包围框有交叠，取射线最先碰到的牌，包括不可出的牌。
@@ -179,19 +183,56 @@ func has_pending_stick() -> bool:
 	return pending_stick != null and is_instance_valid(pending_stick)
 
 
-## 玩家点棒：立刻从近端桌沿抛向场风盘，先不计入规则立直注，取消时可干净收回。
-func aim_player_stick() -> void:
+## 三维候选牌黄光：给候选牌体套一层略大的轮廓壳，只画背面的边缘光。
+## 壳作为牌体子节点，跟随倾斜与位置，牌体销毁时一起消失，不影响非候选牌。
+func add_riichi_glow(body: Node3D, boost: bool) -> void:
+	if glow_material == null:
+		glow_material = ShaderMaterial.new()
+		glow_material.shader = preload("res://demo/riichi_glow.gdshader")
+	glow_boost = boost
+	if body.has_node("RiichiGlow"):
+		return
+	var model: MeshInstance3D = null
+	for child in body.get_children():
+		if child is MeshInstance3D:
+			model = child
+			break
+	if model == null or model.mesh == null:
+		return
+	var shell := MeshInstance3D.new()
+	shell.name = "RiichiGlow"
+	shell.mesh = model.mesh
+	shell.material_override = glow_material
+	shell.position = model.position
+	body.add_child(shell)
+
+
+## 立直提交那一拍：从底部横置立直棒的屏幕位置起飞，交接给真实点棒的抛物线。
+## 交接帧的三维位置、水平姿态与投影长度都对齐二维悬停棒，不出现第二根棒或瞬移。
+func throw_from_screen(screen_pos: Vector2) -> void:
 	if has_pending_stick():
 		return
+	var origin: Vector3 = camera.project_ray_origin(screen_pos)
+	var dir: Vector3 = camera.project_ray_normal(screen_pos)
+	var start: Vector3 = origin + dir * ((0.055 - origin.y) / dir.y)
 	var slot := stick_slot()
 	var spot: Vector3 = slot[0]
-	var angle: float = slot[1]
+	# 长轴沿世界 x，屏幕上水平，与底部横置棒一致。
+	var angle := 0.0
 	var stick = Stick.new()
 	stick.name = "stick%d" % sticks.size()
 	stick.set_meta("spot", spot)
 	stick.set_meta("yaw", angle)
 	pool.add_child(stick)
-	stick.launch(spot, stick_throw(0), angle)
+	stick.position = start
+	var a: Vector2 = camera.unproject_position(start - Vector3(0.0345, 0, 0))
+	var b: Vector2 = camera.unproject_position(start + Vector3(0.0345, 0, 0))
+	var pixels: float = a.distance_to(b)
+	if pixels > 1.0:
+		stick.scale = Vector3.ONE * (118.0 / pixels)
+	stick.launch(spot, start, angle, 0.0)
+	# 落定前渐变回正常立直注尺寸，避免交接缩放留在盘上。
+	create_tween().tween_property(stick, "scale", Vector3.ONE, 0.4)
 	sticks.append(stick)
 	pending_stick = stick
 
@@ -293,6 +334,11 @@ func bind(control: Control, body: Node3D) -> void:
 
 
 func _process(_delta: float) -> void:
+	# 候选牌轮廓光的柔和呼吸，约 1.5 秒一周期；待宣言时略增强。
+	if glow_material != null:
+		glow_clock += _delta
+		var pulse := 0.72 + 0.28 * sin(glow_clock * TAU / 1.5)
+		glow_material.set_shader_parameter("strength", (1.35 if glow_boost else 1.0) * pulse)
 	# 二维手部轨迹抵达时才露出牌，避免动画途中重复显示。
 	for control in bindings:
 		bindings[control].visible = control.modulate.a > 0

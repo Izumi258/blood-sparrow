@@ -129,5 +129,66 @@ func run() -> void:
 	check(tossed.settled and table.desk.sticks[0].position.is_equal_approx(first_at), "后抛的棒落定，先落的棒不动")
 	table.queue_free()
 	await process_frame
+	# ——— 立直棒衔接：点棒不抛，点黄光牌才从底部悬停位置起飞 ———
+	var table2 = load("res://demo/table.tscn").instantiate()
+	table2.playtest = Playtest.new("")
+	table2.settings_path = ""
+	root.add_child(table2)
+	await process_frame
+	table2.start(2, false)
+	var g2 = table2.game
+	g2.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+	g2.actor = 0
+	g2.drawn = 68
+	g2.phase = preload("res://rules/round.gd").Phase.DISCARD
+	table2.refresh()
+	var glows := 0
+	for body in table2.desk.tiles.get_children():
+		if body.has_node("RiichiGlow"):
+			glows += 1
+	check(glows > 0, "候选牌带三维轮廓光")
+	table2.arm_riichi()
+	check(table2.riichi_armed, "点棒进入待宣言")
+	check(table2.desk.sticks.is_empty() and not table2.desk.has_pending_stick(), "待宣言时不生成点棒")
+	check(g2.pool == 0 and not g2.riichi[0], "待宣言不扣注不改规则")
+	check(table2.riichi_ui.phase == "armed", "待宣言阶段为 armed")
+	table2.submit(&"riichi", 80)
+	check(table2.desk.sticks.size() == 1, "提交立直只生成一根点棒")
+	var thrown = table2.desk.sticks[0]
+	check(not thrown.settled, "提交后点棒开始飞行")
+	# 交接帧：三维棒的屏幕投影必须与底部悬停棒同一位置。
+	var hand_pos: Vector2 = table2.desk.camera.unproject_position(thrown.position)
+	var expected: Vector2 = table2.riichi_ui.stick.position + table2.riichi_ui.stick.size * 0.5
+	check(hand_pos.distance_to(expected) < 10.0, "交接帧点棒投影与底部悬停棒一致 %.1f" % hand_pos.distance_to(expected))
+	check(thrown.yaw == 0.0, "交接时点棒保持水平姿态")
+	check(g2.declaring == 0, "立直宣言已提交")
+	# 宣言要等对手响应后才成立；驱动帧循环让 AI 响应，避免把待响应当成立。
+	var wait := 0
+	while not g2.riichi[0] and wait < 900:
+		await process_frame
+		wait += 1
+	check(g2.riichi[0] and g2.pool == 1, "立直成立并扣注")
+	check(not table2.desk.has_pending_stick(), "立直成立后待定棒转为正式立直注")
+	var clock2 := 0.0
+	while clock2 < 1.5 and not thrown.settled:
+		thrown.advance(1.0 / 120.0)
+		clock2 += 1.0 / 120.0
+	check(thrown.settled, "交接的点棒正常落定")
+	check(absf(thrown.position.y - Desk.POOL_Y - Stick.THICK * 0.5) < 1e-6, "落定贴盘")
+	table2.refresh()
+	check(table2.desk.sticks.size() == 1, "提交后刷新不重复出棒")
+	# 取消路径：只取消不生成点棒。
+	table2.start(2, false)
+	g2 = table2.game
+	g2.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+	g2.actor = 0
+	g2.drawn = 68
+	g2.phase = preload("res://rules/round.gd").Phase.DISCARD
+	table2.refresh()
+	table2.arm_riichi()
+	table2.cancel_riichi()
+	check(table2.desk.sticks.is_empty() and g2.pool == 0, "取消宣言不抛棒不扣注")
+	table2.queue_free()
+	await process_frame
 	print("Stick failures: ", failures)
 	quit(int(failures > 0))

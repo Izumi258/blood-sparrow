@@ -273,8 +273,13 @@ func uses_3d() -> bool:
 	return false
 
 
-# 点击点棒时的表现钩子：三维版在这里抛真实点棒。
+# 点击立直棒不再抛棒；该钩子保留为空，供旧调用点兼容。
 func riichi_aimed() -> void:
+	pass
+
+
+# 立直提交那一拍的表现钩子：三维版从底部悬停位置抛出真实点棒。
+func riichi_thrown() -> void:
 	pass
 
 
@@ -288,7 +293,7 @@ func open_round() -> void:
 	# 重试、下一局或重新开场时收回还没提交的点棒，避免跨局残留。
 	riichi_aborted()
 	if riichi_ui != null:
-		riichi_ui.clear_fly()
+		riichi_ui.reset_all()
 	notice_text = ""
 	notice_ms = 0
 	game = duel.current
@@ -324,6 +329,11 @@ func submit(action: StringName, id = -1) -> void:
 	if not game.act(0, action, id):
 		return
 	riichi_armed = false
+	if action == &"riichi":
+		# 立直成立的同一拍开始抛棒：二维由常驻层飞出，三维交接给真实点棒。
+		if riichi_ui != null:
+			riichi_ui.begin_throw()
+		riichi_thrown()
 	if action == &"confirm" and playtest != null:
 		playtest.note_selection(Time.get_ticks_msec() - selection_started_ms)
 	if action == &"item":
@@ -586,7 +596,7 @@ func show_options(options: Array) -> void:
 		button(title, rect, submit.bind(choice.action, i), JADE, GOLD, 15)
 
 
-## 点击点棒：进入宣言待机，点棒立刻抛出；此时只允许点黄光候选牌。
+## 点击立直棒：只进入待宣言，棒留在底部蓄势，不抛出、不改规则。
 ## 未点棒时点候选牌只是默听（普通舍牌），不会自动立直。
 func arm_riichi() -> void:
 	if riichi_armed:
@@ -599,29 +609,28 @@ func arm_riichi() -> void:
 	riichi_armed = true
 	if sfx != null:
 		sfx.play("tile_select", -2.0)
-	riichi_aimed()
 	if riichi_ui != null:
-		riichi_ui.throw_stick()
-		riichi_ui.sync(true, true)
+		riichi_ui.set_armed(true)
 	refresh()
 
 
-## 取消宣言：点棒收回、黄光保留，不出牌也不扣注。
+## 右键/Esc：只取消待宣言，棒从蓄势落回悬停位置，仍可再次点击。
 func cancel_riichi(quiet := false) -> void:
 	if not riichi_armed:
 		return
 	riichi_armed = false
-	riichi_aborted()
 	if riichi_ui != null:
-		riichi_ui.retract_stick()
-		riichi_ui.sync(true, false)
+		riichi_ui.set_armed(false)
 	if not quiet:
 		refresh()
 
 
-## 点棒后点非黄光牌：先撤掉宣言，再按普通舍牌打出。
+## 点棒后点非黄光牌：撤掉宣言、棒缩回屏幕下方，再按普通舍牌打出。
 func discard_canceling(id: int) -> void:
-	cancel_riichi(true)
+	riichi_armed = false
+	if riichi_ui != null:
+		riichi_ui.retract_down()
+	riichi_aborted()
 	submit(&"discard", id)
 
 
@@ -838,7 +847,8 @@ func draw_hand_tile(v: Dictionary, id: int, x: int, callback: Callable, candidat
 
 
 func bottom_hint(value: String, x: int, y: int, w: int, px: int, color: Color) -> void:
-	if bottom_hints:
+	# 立直棒悬停或蓄势时让出底部居中区域，不压棒也不重复引导。
+	if bottom_hints and not (riichi_ui != null and riichi_ui.phase in ["offer", "armed"]):
 		label(value, x, y, w, px, color)
 
 
