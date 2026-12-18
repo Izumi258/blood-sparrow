@@ -131,6 +131,8 @@ func sample(t: float) -> void:
 	shots.camera.transform = shots.home.interpolate_with(close,zoom)
 	# 牌面触桌时短促前冲，再回到原构图，不叠加上一帧偏移。
 	var hit := smoothstep(0.79,0.86,t)-smoothstep(0.86,1.13,t)
+	if shots.get_parent().reduced_effects:
+		hit = 0.0
 	shots.camera.fov = lerpf(shots.fov,36.0,zoom) - 1.65*hit
 	shots.camera.position.y -= 0.003*hit
 	title.scale = Vector2.ONE*(1.0+0.07*hit)

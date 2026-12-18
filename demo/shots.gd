@@ -102,6 +102,8 @@ func _process(delta: float) -> void:
 	var breath := sin(clock)
 	var sway := Vector3(sin(clock * 0.61), breath * 0.48, breath - pressure)
 	camera.position = home.origin + sway * drift * (1.0 + pressure)
+	if get_parent().reduced_effects:
+		camera.position = home.origin
 
 
 func sync(game, v: Dictionary, controls: Control) -> void:
@@ -231,7 +233,10 @@ func frame(t: float, jar, start: Transform3D, progress: float, risk: float, puls
 	var offset: Vector3 = jar.basis.z * (distance - push * (progress + risk)) + Vector3.UP * 0.036
 	var close := Transform3D(Basis.IDENTITY, aim + offset).looking_at(aim)
 	camera.transform = start.interpolate_with(close, u)
-	camera.position.y += shake * (0.4 + risk) * pulse
+	if not get_parent().reduced_effects:
+		camera.position.y += shake * (0.4 + risk) * pulse
+	else:
+		pulse = 0.0
 	camera.fov = lerpf(fov, close_fov, u)
 	# 房间是二维布景，水平跟随转头，避免对手始终贴在罐顶。
 	backdrop.offset.x = -signf(jar.position.x) * u * 216

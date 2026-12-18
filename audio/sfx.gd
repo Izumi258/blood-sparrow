@@ -90,6 +90,14 @@ func _ready() -> void:
 		voices.append(player)
 
 
+static func apply_mix(music: float, effects: float) -> void:
+	for bus in BUSES:
+		var index := AudioServer.get_bus_index(bus)
+		if index >= 0:
+			var level := music if bus == "Music" else effects
+			AudioServer.set_bus_volume_db(index,linear_to_db(clampf(level,0.0001,1.0)))
+
+
 func _setup_buses() -> void:
 	for bus_name in BUSES:
 		if AudioServer.get_bus_index(bus_name) >= 0:

@@ -21,6 +21,7 @@ func _ready() -> void:
 		if data is Dictionary:
 			AudioServer.set_bus_volume_db(0, linear_to_db(maxf(float(data.get("volume", 0.8)), 0.0001)))
 			sfx.set_muted(not bool(data.get("sound_on", true)))
+			Sfx.apply_mix(float(data.get("music_level",1.0)),float(data.get("effects_level",1.0)))
 	_title("死  和", 96, 170)
 	var sub := Label.new()
 	sub.text = "双 人 麻 将 · 生 命 对 决"

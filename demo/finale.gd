@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 			jars[i].led.modulate = normal[i][0].lerp(Color("fff5c4"),pulse)
 			jars[i].liquid.material_override.albedo_color = normal[i][1].lerp(Color("ff3021"),pulse)
 	if visible:
-		modulate.a = (0.54 + 0.39*pulse) * (1.12 - 0.17*life[0])
+		modulate.a = 0.0 if get_parent().get_parent().reduced_effects else (0.54 + 0.39*pulse) * (1.12 - 0.17*life[0])
 
 
 # 只在最后一个抽血镜头排入终幕，双方同时归零时不提前宣布胜负。

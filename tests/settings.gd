@@ -46,10 +46,16 @@ func run() -> void:
 	await process_frame
 	var dialog := settings_dialog()
 	check(dialog != null, "设置面板打开")
-	var slider: HSlider
+	check(paused and dialog.can_process() and not table.can_process(),"设置暂停牌局，面板仍可操作")
+	var slider := dialog.find_child("volume",true,false) as HSlider
 	var boxes: Array = []
-	for node in dialog.find_children("*", "HSlider", true, false):
-		slider = node
+	var music := dialog.find_child("music_level",true,false) as HSlider
+	var effects := dialog.find_child("effects_level",true,false) as HSlider
+	music.value = 27
+	effects.value = 63
+	for bus in ["Music","SFX","Ambient"]:
+		var db := AudioServer.get_bus_volume_db(AudioServer.get_bus_index(bus))
+		check(is_equal_approx(db,linear_to_db(0.27 if bus == "Music" else 0.63)),bus)
 	for node in dialog.find_children("*", "CheckBox", true, false):
 		boxes.append(node)
 	check(slider != null and boxes.size() == 3, "音量滑条与三个开关放在一起")
@@ -75,11 +81,72 @@ func run() -> void:
 	fresh.load_settings()
 	check(is_equal_approx(fresh.volume, 0.35) and not fresh.sound_on and not fresh.guide_enabled, "重开后恢复音量、声音、提示")
 	check(fresh.bottom_hints, "底部提示偏好持久化")
+	check(is_equal_approx(fresh.music_level,0.27) and is_equal_approx(fresh.effects_level,0.63),"分轨音量持久化")
 	fresh.free()
 	dialog.hide()
 	await process_frame
 	await process_frame
-	check(settings_dialog() == null, "关闭后面板释放")
+	check(not paused and settings_dialog() == null, "关闭后恢复对局")
+	var seed_value := 1
+	while preload("res://rules/round.gd").new(seed_value).wall.dealer != 1:
+		seed_value += 1
+	table.start(seed_value,false)
+	for id in table.game.view(0).hand.slice(0,4):
+		table.submit(&"toggle",id)
+	table.submit(&"confirm")
+	check(table.game.actor == 1,"等待对手")
+	var before := table.game.view(0)
+	table.settings_dialog()
+	# 等待时间超过四张封存动画和庄家摸牌的总时长。
+	await create_timer(1.8).timeout
+	check(table.game.view(0) == before,"等待 AI 时暂停，牌局不前进")
+	table.pause_dialog.hide()
+	await create_timer(1.8).timeout
+	check(table.game.view(0) != before,"恢复后对手继续打牌")
+	table.queue_free()
+	await process_frame
+	var scene = load("res://demo/table.tscn").instantiate()
+	scene.settings_path = PATH
+	scene.playtest = Playtest.new("")
+	root.add_child(scene)
+	var esc := InputEventKey.new()
+	esc.pressed = true
+	esc.keycode = KEY_ESCAPE
+	scene._unhandled_input(esc)
+	check(paused and scene.ceremony_active,"起牌中暂停")
+	var reduced = scene.pause_dialog.find_children("*","CheckBox",true,false).back()
+	reduced.button_pressed = true
+	Engine.time_scale = 12
+	await create_timer(6.0).timeout
+	check(scene.ceremony_active,"暂停不推进仪式")
+	if "--capture" in OS.get_cmdline_user_args():
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png("res://.work/pause.png")
+	scene.pause_dialog.push_input(esc)
+	await process_frame
+	check(not paused,"Esc 恢复")
+	if paused:
+		scene.pause_dialog.hide()
+	await create_timer(7.0).timeout
+	check(not scene.ceremony_active and not paused,"恢复发牌")
+	scene.game.life = [2,7]
+	scene.refresh()
+	await process_frame
+	await process_frame
+	check(scene.shots.finale.modulate.a == 0 and scene.shots.camera.position == scene.shots.home.origin,"减弱特效")
+	scene.game.tenpai = [false,true]
+	scene.game._finish()
+	scene.refresh()
+	await create_timer(1.5).timeout
+	scene.settings_dialog()
+	var pose: Transform3D = scene.shots.camera.transform
+	await create_timer(4.0).timeout
+	check(pose == scene.shots.camera.transform and scene.shots.active,"暂停冻结结算镜头")
+	scene.pause_dialog.hide()
+	await create_timer(10.0).timeout
+	check(not scene.shots.active and scene.layer.visible,"恢复后结算完成")
+	scene.queue_free()
+	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	print("Settings checks: %d, failures: %d" % [checks, failures])
 	quit(0 if failures == 0 else 1)

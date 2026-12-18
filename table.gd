@@ -59,6 +59,10 @@ var notice_ms := 0
 var sfx: Sfx
 var sound_on := true
 var volume := 0.8
+var music_level := 1.0
+var effects_level := 1.0
+var reduced_effects := false
+var pause_dialog: AcceptDialog
 var settings_path := "user://settings.json"
 var tutorial_active: bool:
 	get:
@@ -82,6 +86,7 @@ func toggle_sound() -> void:
 func apply_volume() -> void:
 	# Master 总线统一调节；0 用极低分贝代替负无穷。
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(volume, 0.0001)))
+	Sfx.apply_mix(music_level,effects_level)
 
 
 func set_volume(value: float) -> void:
@@ -95,7 +100,9 @@ func save_settings() -> void:
 		return
 	var file := FileAccess.open(settings_path, FileAccess.WRITE)
 	if file != null:
-		file.store_string(JSON.stringify({"volume": volume, "sound_on": sound_on, "guide": guide_enabled, "bottom_hints": bottom_hints}))
+		file.store_string(JSON.stringify({"volume": volume, "sound_on": sound_on, "guide": guide_enabled,
+			"bottom_hints": bottom_hints, "music_level": music_level, "effects_level": effects_level,
+			"reduced_effects": reduced_effects}))
 
 
 func load_settings() -> void:
@@ -107,59 +114,145 @@ func load_settings() -> void:
 		sound_on = bool(data.get("sound_on", sound_on))
 		guide_enabled = bool(data.get("guide", guide_enabled))
 		bottom_hints = bool(data.get("bottom_hints", false))
+		music_level = clampf(float(data.get("music_level",1.0)),0,1)
+		effects_level = clampf(float(data.get("effects_level",1.0)),0,1)
+		reduced_effects = bool(data.get("reduced_effects",false))
 
 
-## 设置面板：音量滑条、声音开关、提示开关放在一起，挂在自身节点上，不随 refresh 重建。
-func settings_dialog() -> void:
-	var dialog := AcceptDialog.new()
-	dialog.title = "设置"
-	dialog.ok_button_text = "关闭"
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(360, 0)
-	box.add_theme_constant_override("separation", 14)
+func volume_row(box: VBoxContainer, title: String, key: String) -> void:
 	var row := HBoxContainer.new()
 	var caption := Label.new()
-	caption.text = "音量"
+	caption.text = title
+	caption.custom_minimum_size.x = 72
 	row.add_child(caption)
 	var slider := HSlider.new()
+	slider.name = key
+	slider.add_theme_stylebox_override("grabber_area",style(GOLD,2))
+	slider.add_theme_stylebox_override("grabber_area_highlight",style(GOLD.lightened(0.2),2))
 	slider.min_value = 0
 	slider.max_value = 100
 	slider.step = 1
-	slider.value = roundi(volume*100)
+	slider.value = roundi(float(get(key))*100)
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var percent := Label.new()
-	percent.text = "%d%%" % roundi(volume*100)
+	percent.text = "%d%%" % slider.value
+	percent.add_theme_color_override("font_color",GOLD)
 	percent.custom_minimum_size = Vector2(48, 0)
 	slider.value_changed.connect(func(value: float):
 		percent.text = "%d%%" % roundi(value)
-		set_volume(value/100.0))
+		set(key,value/100.0)
+		apply_volume()
+		save_settings())
 	row.add_child(slider)
 	row.add_child(percent)
 	box.add_child(row)
+
+
+class PauseDialog extends AcceptDialog:
+	var sound: CheckBox
+
+	func _input(event: InputEvent) -> void:
+		if not event is InputEventKey or not event.pressed or event.echo:
+			return
+		if event.keycode == KEY_ESCAPE:
+			set_input_as_handled()
+			hide()
+		elif event.keycode == KEY_M:
+			set_input_as_handled()
+			sound.button_pressed = not sound.button_pressed
+
+
+func settings_dialog() -> void:
+	if pause_dialog != null or get_tree().paused:
+		return
+	var dialog := PauseDialog.new()
+	pause_dialog = dialog
+	dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	dialog.title = "设置"
+	dialog.get_ok_button().hide()
+	dialog.borderless = true
+	var paper := style(Color("101e1c"),4)
+	paper.set_border_width_all(2)
+	paper.border_color = Color("9f7948")
+	dialog.add_theme_stylebox_override("panel",paper)
+	var resume := Button.new()
+	resume.text = "继续对局    Esc"
+	resume.pressed.connect(dialog.hide)
+	resume.custom_minimum_size = Vector2(180,40)
+	resume.add_theme_stylebox_override("normal",style(JADE))
+	resume.add_theme_stylebox_override("hover",style(JADE.lightened(0.12)))
+	resume.add_theme_color_override("font_color",GOLD)
+	var box := VBoxContainer.new()
+	box.custom_minimum_size = Vector2(400, 0)
+	box.add_theme_constant_override("separation", 12)
+	var heading := Label.new()
+	heading.text = "对 局 暂 停"
+	heading.add_theme_color_override("font_color",GOLD)
+	heading.add_theme_font_size_override("font_size",24)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(heading)
+	volume_row(box,"总音量","volume")
+	volume_row(box,"音乐","music_level")
+	volume_row(box,"音效","effects_level")
 	var sound := CheckBox.new()
+	dialog.sound = sound
 	sound.text = "声音（M 键切换）"
 	sound.button_pressed = sound_on
-	sound.toggled.connect(func(_on: bool): toggle_sound())
+	sound.toggled.connect(func(on: bool):
+		sound_on = on
+		sfx.set_muted(not on)
+		save_settings())
 	box.add_child(sound)
 	var guide := CheckBox.new()
 	guide.text = "选牌与向听提示"
 	guide.button_pressed = guide_enabled
-	guide.toggled.connect(func(_on: bool): toggle_guide())
+	guide.toggled.connect(func(on: bool):
+		guide_enabled = on
+		save_settings())
 	box.add_child(guide)
 	var hints := CheckBox.new()
 	hints.text = "底部操作提示"
 	hints.button_pressed = bottom_hints
 	hints.toggled.connect(func(on: bool):
 		bottom_hints = on
-		save_settings()
-		refresh())
+		save_settings())
 	box.add_child(hints)
-	dialog.add_child(box)
+	if uses_3d():
+		var reduced := CheckBox.new()
+		reduced.text = "减弱镜头晃动与濒死红光"
+		reduced.button_pressed = reduced_effects
+		reduced.toggled.connect(func(on: bool):
+			reduced_effects = on
+			save_settings())
+		box.add_child(reduced)
+	box.add_child(resume)
+	var margin := MarginContainer.new()
+	for edge in ["left","right","top","bottom"]:
+		margin.add_theme_constant_override("margin_"+edge,16)
+	margin.add_child(box)
+	dialog.add_child(margin)
 	add_child(dialog)
+	var started := Time.get_ticks_msec()
+	var prior := [guide_enabled,bottom_hints,sound_on]
+	get_tree().paused = true
 	dialog.visibility_changed.connect(func():
-		if not dialog.visible:
-			dialog.queue_free())
+		if not dialog.visible and pause_dialog == dialog:
+			var duration := Time.get_ticks_msec()-started
+			selection_started_ms += duration
+			if notice_ms:
+				notice_ms += duration
+			get_tree().paused = false
+			pause_dialog = null
+			dialog.queue_free()
+			# 起牌时重绘会销毁正在移动的实体，仪式结束会自行刷新。
+			if prior != [guide_enabled,bottom_hints,sound_on] and (not uses_3d() or not get("ceremony_active")):
+				refresh())
 	dialog.popup_centered()
+
+
+func _exit_tree() -> void:
+	if pause_dialog != null:
+		get_tree().paused = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -174,7 +267,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_M:
+		if event.keycode == KEY_ESCAPE:
+			settings_dialog()
+			get_viewport().set_input_as_handled()
+		elif event.keycode == KEY_M:
 			toggle_sound()
 		elif event.keycode == KEY_V:
 			cycle_call_voice()
@@ -356,7 +452,7 @@ func submit(action: StringName, id = -1) -> void:
 		var forced := _forced_action(own) if auto_actions else &""
 		if forced != &"":
 			# 先让牌桌动画走完，玩家才看得见对手打了什么、自己摸了什么。
-			await get_tree().create_timer(AUTO_WAIT).timeout
+			await get_tree().create_timer(AUTO_WAIT,false).timeout
 			if current != game or current.phase == Round.Phase.END:
 				return
 			own = current.view(0)
@@ -371,7 +467,7 @@ func submit(action: StringName, id = -1) -> void:
 			play_cues(before, own)
 			delay = play_hands(old, pieces, before, own)
 		elif own.actor == 1 and own.phase != Round.Phase.END:
-			await get_tree().create_timer(maxf(delay, 0.35 if own.phase == Round.Phase.RESPONSE else 0.65)).timeout
+			await get_tree().create_timer(maxf(delay, 0.35 if own.phase == Round.Phase.RESPONSE else 0.65),false).timeout
 			if current != game:
 				return
 			old = pieces
