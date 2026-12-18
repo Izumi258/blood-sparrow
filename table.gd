@@ -278,7 +278,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## 吃碰杠语音按配音者分组，运行中轮流切换，底部提示条显示当前人选。
 func cycle_call_voice() -> void:
-	if sfx == null:
+	if sfx == null or not sfx.has_call_voice():
 		return
 	var voice: String = sfx.cycle_call_voice()
 	notice_text = "吃碰杠语音：" + voice

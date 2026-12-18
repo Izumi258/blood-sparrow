@@ -73,7 +73,14 @@ def export_windows(engine, revision, stage):
             shutil.copyfile(stage / file, release / (Path(file).parent.name + "-LICENSE.txt"))
         (release / "试玩说明.txt").write_text(
             "《死和》 Windows 64 位试玩版\n解压全部文件，双击 SiHe.exe 启动。无需安装 Godot。\n"
-            "起手选出 4 张不要的牌，点确认封存。双方各有 12 点生命，血罐装满即出局。\n"
+            "如不适应血液表现或心跳音效，可先按 Esc 调低音效并勾选减弱特效。\n\n"
+            "起手从 17 张中点选 4 张不要的牌，点确认封存。之后点击手牌出牌。\n"
+            "需要吃、碰、杠或和牌时按画面提示选择。没有可选动作时会自动过牌。\n"
+            "立直时先点下方点棒，再点发光的舍牌。右键或 Esc 取消待宣言。\n"
+            "宣言成立押 1 点生命，之后自动摸切。直接点发光的牌只会普通出牌。\n"
+            "双方各有 12 点生命，血罐记录已经抽走的血量，装满即出局。同时归零可重赛。\n"
+            "Esc 暂停或继续，M 静音。减弱特效会保留血罐与结算画面。\n\n"
+            "试玩反馈请记录第几局、刚才的操作、是否有看不懂的提示和一场所需时间。\n"
             "使用原创配乐与合成鸣牌音。仅供内部试玩。\n版本 " + revision[:8] + "\n", encoding="utf-8-sig")
         target = WORK / ("SiHe-Windows-" + revision[:8])
         # Keep only the portable files. Godot may also create a console wrapper.

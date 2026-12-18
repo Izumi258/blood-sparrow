@@ -203,6 +203,13 @@ func set_call_voice(pack_name: String) -> bool:
 	return true
 
 
+func has_call_voice() -> bool:
+	for pack in call_streams.values():
+		if not pack.is_empty():
+			return true
+	return false
+
+
 func cycle_call_voice() -> String:
 	var index := CALL_PACKS.find(call_voice)
 	for step in CALL_PACKS.size():

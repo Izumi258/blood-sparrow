@@ -175,7 +175,8 @@ func draw_board(v: Dictionary) -> void:
 	button("试玩记录", Rect2(412,8,86,30), report_dialog, WOOD, TEXT, 12)
 	button("设置", Rect2(506,8,74,30), settings_dialog, WOOD, TEXT, 12)
 	if v.phase != Round.Phase.END:
-		button(voice_label(), Rect2(588,8,104,30), cycle_call_voice, WOOD, TEXT, 12)
+		if sfx.has_call_voice():
+			button(voice_label(), Rect2(588,8,104,30), cycle_call_voice, WOOD, TEXT, 12)
 		button("同局重试", Rect2(1000,8,100,30), retry, WOOD, TEXT, 13)
 		button("重新开场", Rect2(1112,8,110,30), confirm_restart, WOOD, GOLD, 13)
 	for seat in 2:

@@ -44,5 +44,18 @@ func run() -> void:
 	check(sfx._bgm_stream("res://missing.mp3") is AudioStreamOggVorbis,"missing local music")
 	sfx.queue_free()
 	await process_frame
+	if "--original-audio" in OS.get_cmdline_user_args():
+		var scene = load("res://demo/table.tscn").instantiate()
+		scene.settings_path = ""
+		scene.playtest = preload("res://rules/playtest.gd").new("")
+		root.add_child(scene)
+		for node in scene.layer.get_children():
+			if node is Button:
+				check(not node.text.begins_with("语音 "),"试玩包不显示缺失语音包")
+		var prior: String = scene.notice_text
+		scene.cycle_call_voice()
+		check(scene.notice_text == prior,"无语音包时 V 不显示虚假切换提示")
+		scene.queue_free()
+		await process_frame
 	print("Score audio failures: ",failures)
 	quit(failures)
