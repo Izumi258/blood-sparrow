@@ -41,6 +41,8 @@ const TILE_DIR := "res://assets/audio/tile/"
 const TILE_TAKES := ["a", "b", "c", "d", "e", "f", "g", "h"]
 const TILE_KEYS := ["tile_select", "tile_draw", "tile_discard", "tile_sort",
 	"meld", "kan", "riichi", "wall"]
+## 牌声每次播放另加 ±1.5 dB 音量抖动；只围绕原 MIX 浮动，不改平均层次，也不抖动界面等非牌音。
+const TILE_VOLUME_JITTER_DB := 1.5
 
 ## 键名 → [基础分贝, 随机音高幅度]。牌声带一点随机音高，连续摸打不会机械重复。
 ## 按试玩反馈整体抬高约 3～4 dB；保留打牌响于摸牌、界面音最轻的层次。
@@ -197,6 +199,8 @@ func play(key: String, db_offset := 0.0, pitch := 1.0, seat := -1) -> void:
 	var jitter: float = mix[1]
 	last_key = key
 	last_db = float(mix[0]) + db_offset
+	if key in TILE_KEYS:
+		last_db += randf_range(-TILE_VOLUME_JITTER_DB, TILE_VOLUME_JITTER_DB)
 	last_pitch = clampf(pitch * (1.0 + randf_range(-jitter, jitter)), 0.5, 2.0)
 	var stream := _pick_tile_stream(key)
 	if seat >= 0:

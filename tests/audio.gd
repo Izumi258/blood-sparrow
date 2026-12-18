@@ -116,6 +116,44 @@ func _test_tile_takes(sfx) -> void:
 		previous = picked
 
 
+## 每类牌声的实际播放参数都要有 ±1.5 dB 音量抖动与既有音高抖动；界面等非牌音保持确定值。
+func _test_tile_randomization(sfx) -> void:
+	seed(20261218)
+	for key in Sfx.TILE_KEYS:
+		var base_db: float = float(Sfx.MIX[key][0])
+		var pitch_jitter: float = float(Sfx.MIX[key][1])
+		var min_offset := INF
+		var max_offset := -INF
+		var min_pitch := INF
+		var max_pitch := -INF
+		var distinct_offsets := {}
+		for i in 240:
+			sfx.play(key)
+			var offset: float = sfx.last_db - base_db
+			min_offset = minf(min_offset, offset)
+			max_offset = maxf(max_offset, offset)
+			min_pitch = minf(min_pitch, sfx.last_pitch)
+			max_pitch = maxf(max_pitch, sfx.last_pitch)
+			distinct_offsets[snappedf(offset, 0.0001)] = true
+			check(absf(offset) <= Sfx.TILE_VOLUME_JITTER_DB + 0.0001,
+				"%s 音量围绕基础值浮动且不超过 ±1.5 dB" % key)
+			check(absf(sfx.last_pitch - 1.0) <= pitch_jitter + 0.0001,
+				"%s 音高浮动不超过原幅度" % key)
+			var player: AudioStreamPlayer = sfx.voices[(sfx.next_voice + sfx.voices.size() - 1) % sfx.voices.size()]
+			check(is_equal_approx(player.volume_db, sfx.last_db)
+				and is_equal_approx(player.pitch_scale, sfx.last_pitch),
+				"%s 实际播放器使用抖动后的音量与音高" % key)
+		check(min_offset < -0.75 and max_offset > 0.75 and max_offset - min_offset > 1.0,
+			"%s 音量在基础值两侧都有足够随机范围" % key)
+		check(distinct_offsets.size() >= 20, "%s 连续播放的音量不恒定" % key)
+		check(max_pitch - min_pitch > pitch_jitter, "%s 连续播放的音高不恒定" % key)
+	for key in ["win", "exhaust", "ui_click"]:
+		sfx.play(key)
+		check(is_equal_approx(sfx.last_db, float(Sfx.MIX[key][0]))
+			and is_equal_approx(sfx.last_pitch, 1.0),
+			"%s 等非牌音不加入随机音量" % key)
+
+
 func _test_sfx() -> void:
 	var sfx = Sfx.new()
 	root.add_child(sfx)
@@ -134,6 +172,7 @@ func _test_sfx() -> void:
 	check(Sfx.MIX["tile_draw"][0] >= -8.0, "摸牌基础音量不低于 -8 dB")
 	check(Sfx.MIX["tile_discard"][0] > Sfx.MIX["tile_draw"][0], "打牌仍比摸牌响")
 	_test_tile_takes(sfx)
+	_test_tile_randomization(sfx)
 	for i in 40:
 		sfx.play("tile_discard")
 	check(sfx.voices.size() == Sfx.VOICES, "播放池循环复用")
