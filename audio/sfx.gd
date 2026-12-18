@@ -14,6 +14,8 @@ const BGM_PATH := "res://assets/audio/bgm/jakki_no_sukutsu.mp3"
 const BGM_DB := -9.0
 ## 立直后的背景音乐（玩家提供曲目，授权限制同 BGM，见 assets/audio/bgm/README.txt）。
 const RIICHI_BGM_PATH := "res://assets/audio/bgm/raise_or_fold.mp3"
+const SCORE := ["res://assets/audio/score/felt.ogg","res://assets/audio/score/stake.ogg"]
+var original_audio := not OS.has_feature("editor") or "--original-audio" in OS.get_cmdline_user_args()
 var riichi_active := false
 ## 吃碰杠语音包：每位配音者一个目录，按人分组，便于切换。来源与授权见 assets/audio/calls/README.txt。
 const CALL_DIR := "res://assets/audio/calls/"
@@ -78,7 +80,8 @@ var last_seat := -1
 func _ready() -> void:
 	_setup_buses()
 	_build()
-	_build_calls()
+	if not original_audio:
+		_build_calls()
 	for i in VOICES:
 		var player := AudioStreamPlayer.new()
 		player.bus = &"SFX"
@@ -223,14 +226,11 @@ func set_ducked(state: bool) -> void:
 
 ## 背景音乐整场循环，不随小局重开；音量与静音跟随 Music 总线。
 func music_on() -> void:
-	if music != null or not FileAccess.file_exists(BGM_PATH):
+	if music != null:
 		return
-	var bytes := FileAccess.get_file_as_bytes(BGM_PATH)
-	if bytes.is_empty():
+	var stream := _bgm_stream(BGM_PATH)
+	if stream == null:
 		return
-	var stream := AudioStreamMP3.new()
-	stream.data = bytes
-	stream.loop = true
 	music = AudioStreamPlayer.new()
 	music.name = "Music"
 	music.bus = &"Music"
@@ -240,15 +240,23 @@ func music_on() -> void:
 	music.play()
 
 
-func _bgm_stream(path: String) -> AudioStreamMP3:
-	if not FileAccess.file_exists(path):
-		return null
-	var bytes := FileAccess.get_file_as_bytes(path)
-	if bytes.is_empty():
-		return null
-	var stream := AudioStreamMP3.new()
-	stream.data = bytes
-	stream.loop = true
+func _bgm_stream(path: String) -> AudioStream:
+	if not original_audio and FileAccess.file_exists(path):
+		var bytes := FileAccess.get_file_as_bytes(path)
+		if not bytes.is_empty():
+			var local := AudioStreamMP3.new()
+			local.data = bytes
+			local.loop = true
+			return local
+	# 导出包内用已导入的资源，免导入试玩副本直接解码 Ogg。
+	var score_path: String = SCORE[int(path == RIICHI_BGM_PATH)]
+	var stream: AudioStreamOggVorbis
+	if ResourceLoader.exists(score_path):
+		stream = load(score_path) as AudioStreamOggVorbis
+	if stream == null and FileAccess.file_exists(score_path):
+		stream = AudioStreamOggVorbis.load_from_file(score_path)
+	if stream != null:
+		stream.loop = true
 	return stream
 
 
