@@ -12,6 +12,7 @@ func run():
 	assert(tile.mesh.get_aabb().size.is_equal_approx(Vector3(.021,.028,.0165)))
 	assert(tile.mesh.get_aabb().position.is_equal_approx(Vector3(-.0105,0,-.00825)))
 	assert(tile.mesh.get_surface_count() == 2)
+	var body := tile.get_active_material(1-Tile.front) as StandardMaterial3D
 	for s in 2:
 		var surface_material := tile.mesh.surface_get_material(s) as StandardMaterial3D
 		var tex = surface_material.albedo_texture
@@ -24,6 +25,10 @@ func run():
 		counts[k] = counts.get(k,0)+1
 		tile.set_tile(i)
 		var face_material := tile.get_active_material(Tile.front) as StandardMaterial3D
+		assert(face_material.albedo_color == body.albedo_color)
+		assert(face_material.roughness == body.roughness)
+		assert(face_material.metallic_specular == body.metallic_specular)
+		assert(not face_material.emission_enabled)
 		var off = face_material.uv1_offset
 		assert(off == Vector3(k%8/8.0,(k>>3)/4.0,0))
 		assert(face_material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST)

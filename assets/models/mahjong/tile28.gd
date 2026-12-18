@@ -1,6 +1,7 @@
 extends MeshInstance3D
 ## One shared mesh. A hidden tile always uses a blank face, even when flipped.
 const MODEL = "res://assets/models/mahjong/tile28.glb"
+const TINT := Color("d9bc8d")
 static var shared: Mesh
 static var faces := {}
 static var front := -1
@@ -22,6 +23,10 @@ func _init(id: int = -1) -> void:
 		scene.free()
 		for s in shared.get_surface_count():
 			var material := shared.surface_get_material(s) as StandardMaterial3D
+			# 牌面和倒角共用象牙底色；朝向产生的明暗交给桌灯。
+			material.albedo_color = TINT
+			material.roughness = 0.88
+			material.metallic_specular = 0.10
 			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			if material.resource_name == "Face":
 				front = s

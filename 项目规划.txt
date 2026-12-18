@@ -230,6 +230,7 @@ M5　扩展。规划速攻赌徒、擅长默听的老妇人、高番无面人与
 - BGM 两首（雀鬼の巣窟、Raise or Fold）均为玩家提供 NCM 离线解密，仅本地试玩，发布前必须替换授权曲目（assets/audio/bgm/README.txt）。
 
 【下一步（按优先级）】
+2026-12-18　修复牌面比模型偏亮。tile28.gd 初始化共享材质时沿用牌身底色 d9bc8d、粗糙度 0.88 和镜面 0.10，desk.place 不再对正面单独增亮。图集、牌字、模型和灯光不变。art/source/tiles28/check.gd 覆盖全部牌的材质一致性；同机位校样见 .work/tile-tone-before.png 与 tile-tone-after.png。
 2026-12-18　按用户要求保留原人物语音。配乐选择和角色语音已分开，普通入口及原创配乐试玩均读取本地三组 18 条语音，默认 hisa，V 切换。python tools/pack_windows.py --exe --local-voices 生成 SiHe-LocalVoice 本地原声版，勿分发。默认 --exe 仍排除原语音。打包检查语音文件清单及实际解码数量。
 2026-12-18　内部试玩包内附起手、立直、暂停、减弱特效、血罐说明和反馈要点。无可用语音包时隐藏语音按钮，V 不再提示切换。tests/score_audio.gd -- --original-audio 验证试玩模式。
 2026-12-18　将工作区已有的对手表演接线纳入三维试玩版，tests/opponent.gd 缺少接线时会报错。增加思考视线和镜片反光、连续呼吸、排风扇惯性停转、全景熄灯，减弱特效时取消对手震颤和背光脉动。
