@@ -1,0 +1,173 @@
+extends Control
+
+const FLIP := 0.78
+const FIRST := 1.62
+const Tiles = preload("res://rules/tiles.gd")
+const Yaku = preload("res://rules/yaku.gd")
+const HALF := PI / 2
+var shots
+var result: Dictionary
+var settlement: Dictionary
+var indicators: Array
+var row := []
+var pairs := []
+var from_river: Transform3D
+var elapsed := 0.0
+var count_at := 0.0
+var flipped := 0
+var sounded := false
+var title := Label.new()
+var detail := Label.new()
+var score := Label.new()
+var summary := ""
+var award := ""
+var increments := []
+
+
+func begin(host, view: Dictionary, timeline: Tween) -> void:
+	shots = host
+	result = view.result
+	settlement = view.settlement
+	indicators = view.indicators
+	var tiles: Array = result.hand.duplicate()
+	if result.action != &"tsumo":
+		tiles.append(result.tile)
+	for meld in view.melds[result.winner]:
+		tiles.append_array(meld.tiles)
+	var total := 0
+	for id in result.ura_indicators:
+		var add := 0 if result.yakuman else Yaku._bonus(tiles,[id])
+		total += add
+		increments.append("%s → %s    +%d 番     /     累计 +%d 番" % [Tiles.face(id),Tiles.dora(id),add,total])
+	theme = host.get_parent().theme
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var seat := "我方" if result.winner == 0 else "对手"
+	title.text = seat + "  /  " + str(host.get_parent().WINS[result.action]) + "   " + host.get_parent().faces([result.tile])
+	var names := PackedStringArray()
+	for key in result.yaku:
+		names.append(str(key) if result.yakuman else "%s %d" % [key,result.yaku[key]])
+	summary = "   ".join(names)
+	if not result.yakuman:
+		summary += "     宝牌 %d   赤五 %d" % [result.dora,result.red]
+		if not result.ura_indicators.is_empty():
+			summary += "   里宝牌 %d" % result.ura
+	var loser: int = 1-result.winner
+	award = "役满" if result.yakuman else "%d 番%s" % [result.han,rank_name(result.han)]
+	award += "    %s −%d" % ["对手" if loser else "我方", settlement.before[loser]-settlement.after[loser]]
+	if settlement.guard:
+		award += "   护符抵消 %d" % mini(settlement.raw_damage,settlement.guard)
+	if settlement.paid:
+		award += "   回收立直注 %d" % settlement.paid
+	var band := ColorRect.new()
+	band.color = Color("0c1314ed")
+	band.size = Vector2(1280,112)
+	add_child(band)
+	var line := ColorRect.new()
+	line.color = Color("be9158")
+	line.position = Vector2(44,110)
+	line.size = Vector2(1192,2)
+	add_child(line)
+	caption(title,Rect2(48,10,430,52),32,"f3cf8e")
+	caption(detail,Rect2(48,59,1190,42),19,"e6e1cd")
+	caption(score,Rect2(480,10,750,52),27,"ffae82")
+	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	count_at = FIRST + FLIP*result.ura_indicators.size()
+	var length := count_at + 2.2
+	timeline.tween_method(sample,0.0,length,length)
+
+
+func rank_name(han: int) -> String:
+	for threshold in [13,11,8,6,5]:
+		if han >= threshold:
+			return "  " + str({13:"累计役满",11:"三倍满",8:"倍满",6:"跳满",5:"满贯"}[threshold])
+	return ""
+
+
+func caption(label: Label, rect: Rect2, px: int, tint: String) -> void:
+	label.position = rect.position
+	label.size = rect.size
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size",px)
+	label.add_theme_color_override("font_color", Color(tint))
+	add_child(label)
+
+
+# Rebind after any UI redraw without restarting the shot or replaying audio.
+func attach(table, ids: Array) -> void:
+	row.clear()
+	pairs.clear()
+	for id in ids:
+		var body: Node3D = table.desk.bindings[table.pieces[id]]
+		row.append([body,body.transform])
+	from_river = table.pieces.get("ron_origin",row.back()[1])
+	for i in result.ura_indicators.size():
+		var id: int = result.ura_indicators[i]
+		if not table.pieces.has(id) or not table.pieces.has(indicators[i]):
+			continue
+		var top: Node3D = table.desk.bindings[table.pieces[indicators[i]]]
+		var under: Node3D = table.desk.bindings[table.pieces[id]]
+		pairs.append([top,under,top.transform,under.transform])
+	sample(elapsed)
+
+
+func tap(pitch: float) -> void:
+	var sound = shots.get_parent().sfx
+	if sound:
+		sound.play("tile_discard",-3.0,pitch)
+
+
+func sample(t: float) -> void:
+	elapsed = t
+	var side := 1.0 if result.winner == 0 else -1.0
+	var zoom := smoothstep(0,0.77,t)-smoothstep(count_at+1.63,count_at+2.2,t)
+	var target := Vector3(0,0,0.232*side)
+	var cut := 0.0
+	if not pairs.is_empty():
+		cut = smoothstep(FIRST-0.68,FIRST+0.15,t)-smoothstep(count_at+0.1,count_at+0.92,t)
+		target = target.lerp(Vector3(0.025,0,0.183),cut)
+	var offset := Vector3(0,0.37,0.236).lerp(Vector3(0,0.215,0.11),cut)
+	var close := Transform3D(Basis.IDENTITY,target+offset).looking_at(target)
+	shots.camera.transform = shots.home.interpolate_with(close,zoom)
+	shots.camera.fov = lerpf(shots.fov,36.0,zoom)
+	modulate.a = smoothstep(0,0.18,t)-smoothstep(count_at+1.7,count_at+2.16,t)
+	for i in row.size():
+		var node: Node3D = row[i][0]
+		var end: Transform3D = row[i][1]
+		if i == row.size()-1 and result.action == &"ron":
+			var travel := smoothstep(0.05,0.54,t)
+			node.transform = from_river.interpolate_with(end,travel)
+			node.position.y += 0.064*sin(PI*travel)
+			continue
+		var u := smoothstep(0.32,0.83,t-i*0.004)
+		var angle := u*HALF
+		node.transform = end
+		node.basis = end.basis*Basis(Vector3.RIGHT,HALF-angle)
+		node.position.y = 0.014*cos(angle)+0.00825*sin(angle)
+		node.position.z += (1-u)*(0.048 if side<0 else -0.004)*side
+	if not sounded and t >= 0.82:
+		tap(0.82)
+		sounded = true
+	for i in pairs.size():
+		var phase := clampf((t-FIRST-i*FLIP)/FLIP,0,1)
+		var top: Node3D = pairs[i][0]
+		var under: Node3D = pairs[i][1]
+		var slide := smoothstep(0.03,0.35,phase)
+		var spin := smoothstep(0.32,0.71,phase)
+		top.transform = pairs[i][2]
+		top.position.y += 0.0165*(1-smoothstep(0.5,0.8,phase))+0.015*sin(PI*phase)
+		under.transform = pairs[i][3]
+		under.position.z += 0.032*(1-slide)
+		under.position.y += 0.024*sin(PI*spin)
+		under.basis = Basis(Vector3.RIGHT, HALF-PI*spin)
+		if phase >= 0.69 and flipped <= i:
+			tap(1.0+i*0.055)
+			flipped = i+1
+	var counting := t >= count_at
+	detail.text = summary if counting else ""
+	if not counting and not pairs.is_empty() and t>=FIRST-0.2:
+		detail.text = "里指示   %d / %d" % [flipped,pairs.size()]
+		if flipped:
+			detail.text += "      " + str(increments[flipped-1])
+	score.text = award if counting else ""
+	score.modulate.a = smoothstep(count_at,count_at+0.19,t)

@@ -179,7 +179,8 @@ func draw_board(v: Dictionary) -> void:
 	label("封存 %d" % v.other_sealed, 966, 105, 100, 14, MUTED)
 	var known: Array = v.glimpse.get("hand", []) if v.glimpse.get("seat") == 1 else []
 	if v.result.is_empty() or v.result.winner == 0:
-		for i in v.other_count:
+		var robbed: bool = v.result.get("action") == &"chankan"
+		for i in v.other_count - int(robbed):
 			var key = "back%d" % i if known.is_empty() else known[i]
 			var id: int = -1 if known.is_empty() else known[i]
 			bind_piece(key, desk.upright(id, (i-(v.other_count-1)*0.5)*desk.PITCH, -0.280))
@@ -286,6 +287,8 @@ func bind_piece(key, body: Node3D, action := Callable()) -> Button:
 
 
 func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candidate: bool) -> void:
+	if v.result.get("action") == &"chankan" and v.result.tile == id:
+		return
 	var gap := 0.012 if v.drawn>=0 else 0.0
 	var x: float = (v.hand.find(id)-(v.hand.size()-1)*0.5)*desk.PITCH
 	x += gap*0.5 if v.drawn==id else -gap*0.5
@@ -335,6 +338,10 @@ func draw_row(cards: Array, sideways: Array, seat: int) -> void:
 		var x := (cursor+width/2)*sign_z
 		var z := (0.092+(i/6)*0.030)*sign_z
 		var yaw := (PI if seat else 0.0) + (PI/2 if id in sideways else 0.0)
+		if not game.result.is_empty() and game.result.action == &"ron" and id == game.result.tile:
+			pieces["ron_origin"] = Transform3D(Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,-PI/2),
+				Vector3(x,0.00825,z))
+			continue
 		var body := desk.flat(id,x,z,yaw)
 		bind_piece(id,body)
 		if id == latest:
@@ -401,6 +408,8 @@ func show_win(r: Dictionary) -> void:
 	for i in ids.size():
 		var x := (i-(ids.size()-1)*0.5)*desk.PITCH*side
 		bind_piece(ids[i],desk.flat(ids[i],x,0.232*side,0.0 if r.winner == 0 else PI))
+	if shots.reveal != null:
+		shots.reveal.attach(self, ids)
 	var names := []
 	for key in r.yaku:
 		names.append(str(key) if r.yakuman else "%s %d" % [key,r.yaku[key]])

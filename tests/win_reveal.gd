@@ -1,0 +1,96 @@
+extends SceneTree
+
+const Round = preload("res://rules/round.gd")
+var failures := 0
+
+
+func _init() -> void:
+	run.call_deferred()
+
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(message)
+
+
+func run() -> void:
+	var table = load("res://demo/table.tscn").instantiate()
+	table.playtest = preload("res://rules/playtest.gd").new("")
+	table.settings_path = ""
+	root.add_child(table)
+	Engine.time_scale = 6
+	while table.ceremony_active:
+		await process_frame
+	var film := "--film" in OS.get_cmdline_user_args()
+	Engine.time_scale = 1 if film else 3
+	for n in 4:
+		var seat := n % 2
+		var g := Round.new(19)
+		table.game = g
+		g.actor = seat
+		g.riichi[seat] = n != 2
+		g.pool = int(g.riichi[seat])
+		g.life[seat] -= g.pool
+		g.wall.dead = [16,17,18,19,80,44,65,92,100,71,83,85,86,87]
+		g.wall.kans = 2
+		g.wall.live.resize(29)
+		g.hands[seat] = [48,52,56,68,72,76,96,97]
+		g.hands[1-seat] = [0,1,2,3,4,5,6,7,20,21,22,23,24]
+		g.melds[seat] = [{"action":&"ankan","tiles":[8,9,10,11],"claimed":-1},
+			{"action":&"ankan","tiles":[12,13,14,15],"claimed":-1}]
+		if seat == 0:
+			g.phase = Round.Phase.DISCARD
+			g.drawn = 97
+		else:
+			g.phase = Round.Phase.RESPONSE
+			g.last_discard = g.hands[seat].pop_back()
+			g.rivers[0] = [97]
+		table.refresh()
+		await create_timer(0.42).timeout
+		if seat == 0:
+			table.submit(&"tsumo")
+		else:
+			check(g.act(1,&"ron"),"ron")
+			table.refresh()
+		var shots = table.shots
+		var fx = shots.reveal
+		if fx == null:
+			push_error("missing reveal")
+			quit(1)
+			return
+		check(fx.pairs.size() == (0 if n==2 else 3),"riichi only")
+		if n != 2:
+			check(fx.increments.back().ends_with("+%d 番" % g.result.ura), "ura total")
+		check(fx.row[0][0].basis.z.y < 0.01,"upright")
+		if seat:
+			check(fx.row.back()[0].position.z > 0,"ron from river")
+		if n==3:
+			table.start(10,false)
+			check(shots.reveal==null and not shots.active,"cancel")
+			break
+		var seen := 0
+		var scored := false
+		while shots.reveal != null:
+			check(not table.layer.visible and not shots.pump.playing,"early settlement")
+			if fx.flipped > seen:
+				seen += 1
+				check(fx.flipped == seen,"order")
+				if seen < fx.pairs.size():
+					check(fx.pairs[seen][1].basis.z.y < -0.99,"early indicator")
+				if seen == 1 and not film:
+					table.refresh()
+			if fx.elapsed > fx.count_at + 0.25:
+				scored = not fx.score.text.is_empty()
+				check(fx.row[0][0].basis.z.y > 0.99, "row flat")
+			await process_frame
+		check(scored and seen == g.result.ura_indicators.size(),"complete")
+		while shots.active:
+			await process_frame
+		check(table.layer.visible and not shots.focus.visible,"return")
+		print("Reveal ",n," indicators ",seen," han ",g.result.han)
+		if film:
+			await create_timer(1.2).timeout
+			break
+	print("Reveal failures: ",failures)
+	quit(failures)

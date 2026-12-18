@@ -30,6 +30,7 @@ var settled := false
 var tension := 0.0
 var pressure := 0.0
 var clock := 0.0
+var reveal: Control
 
 
 func mount(desk, background: CanvasLayer) -> void:
@@ -90,19 +91,33 @@ func sync(game, v: Dictionary, controls: Control) -> void:
 			jars[i].sync(s.before[i], true)
 		else:
 			jars[i].sync(s.after[i])
-	if seats.is_empty():
+	if seats.is_empty() and v.result.is_empty():
 		restore()
 		return
 	active = true
 	hud.hide()
 	timeline = create_tween()
-	timeline.tween_interval(pause)
+	if v.result.is_empty():
+		timeline.tween_interval(pause)
+	else:
+		reveal = preload("res://demo/win_reveal.gd").new()
+		add_child(reveal)
+		reveal.begin(self, v, timeline)
+		timeline.tween_callback(clear_reveal)
 	for seat in seats:
 		queue_shot(jars[seat], s.before[seat], s.after[seat], camera.transform if seat == seats.front() else home)
 	timeline.tween_callback(restore)
 
 
+func clear_reveal() -> void:
+	if reveal != null:
+		reveal.hide()
+		reveal.queue_free()
+		reveal = null
+
+
 func restore() -> void:
+	clear_reveal()
 	camera.transform = home
 	backdrop.offset = Vector2.ZERO
 	camera.fov = fov
