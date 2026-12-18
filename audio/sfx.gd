@@ -41,6 +41,11 @@ const TILE_DIR := "res://assets/audio/tile/"
 const TILE_TAKES := ["a", "b", "c", "d", "e", "f", "g", "h"]
 const TILE_KEYS := ["tile_select", "tile_draw", "tile_discard", "tile_sort",
 	"meld", "kan", "riichi", "wall"]
+## 玩家提供的实录牌声：出牌落桌、摸牌靠手各一条，优先于合成 take。
+const TILE_RECORDED := {
+	"tile_draw": TILE_DIR + "tile_draw_rec.wav",
+	"tile_discard": TILE_DIR + "tile_discard_rec.wav",
+}
 ## 牌声每次播放另加 ±1.5 dB 音量抖动；只围绕原 MIX 浮动，不改平均层次，也不抖动界面等非牌音。
 const TILE_VOLUME_JITTER_DB := 1.5
 
@@ -142,14 +147,21 @@ func _build() -> void:
 		streams["item"] = Synth.ui_click(1200.0, 103)
 
 
-## 优先按路径加载预生成的树脂牌 take；某个键全部不可用时保留 Synth.library() 的合成音。
+## 优先按路径加载预生成的树脂牌 take；实录牌声优先于合成 take；
+## 某个键全部不可用时保留 Synth.library() 的合成音。
 func _load_tile_takes() -> void:
 	for key in TILE_KEYS:
 		var takes: Array = []
-		for suffix in TILE_TAKES:
-			var stream: AudioStreamWAV = Synth.load_wav(TILE_DIR + key + "_" + suffix + ".wav")
-			if stream != null and not stream.data.is_empty():
-				takes.append(stream)
+		var recorded: String = TILE_RECORDED.get(key, "")
+		if recorded != "":
+			var take: AudioStreamWAV = Synth.load_wav(recorded)
+			if take != null and not take.data.is_empty():
+				takes.append(take)
+		if takes.is_empty():
+			for suffix in TILE_TAKES:
+				var stream: AudioStreamWAV = Synth.load_wav(TILE_DIR + key + "_" + suffix + ".wav")
+				if stream != null and not stream.data.is_empty():
+					takes.append(stream)
 		if not takes.is_empty():
 			tile_takes[key] = takes
 			streams[key] = takes[0]

@@ -74,18 +74,20 @@ func _test_synth() -> void:
 	check(again["ambient"].data == lib["ambient"].data, "环境音可复现")
 
 
-## 预生成的树脂牌 WAV 优先于合成回退加载；同键 8 条 take 满足格式和时长规范。
+## 预生成的树脂牌 WAV 优先于合成回退加载；实录牌声单条生效，其余键 8 条 take 满足格式和时长规范。
 func _test_tile_takes(sfx) -> void:
 	check(sfx.tile_takes.size() == Sfx.TILE_KEYS.size(), "八个牌声键均加载了预生成 take")
 	var length_limits := {
-		"tile_draw": [0.10, 0.50],
-		"tile_discard": [0.25, 0.45],
+		"tile_draw": [0.08, 0.30],
+		"tile_discard": [0.06, 0.20],
 		"tile_sort": [0.8, 1.2],
 		"wall": [1.5, 2.0],
 	}
 	for key in Sfx.TILE_KEYS:
 		var takes: Array = sfx.tile_takes.get(key, [])
-		check(takes.size() == Sfx.TILE_TAKES.size(), "%s 有 8 条 take" % key)
+		var recorded: String = Sfx.TILE_RECORDED.get(key, "")
+		check(takes.size() == (1 if recorded != "" else Sfx.TILE_TAKES.size()),
+			"%s 有 %d 条 take" % [key, 1 if recorded != "" else Sfx.TILE_TAKES.size()])
 		if not takes.is_empty():
 			check(sfx.streams.get(key) == takes[0], "%s 优先加载预生成素材" % key)
 		for take in takes:
@@ -104,16 +106,20 @@ func _test_tile_takes(sfx) -> void:
 	if Sfx.MIX.has("tile_sort"):
 		check(Sfx.MIX["tile_sort"][0] > Sfx.MIX["tile_draw"][0] and Sfx.MIX["tile_sort"][0] < Sfx.MIX["tile_discard"][0],
 			"理牌音量介于摸牌与打牌之间")
-	# 同键多条 take 随机取用；连续两次不会抽到同一条。
-	sfx.play("tile_draw")
-	var previous := int(sfx.last_take.get("tile_draw", -1))
-	check(previous >= 0 and previous < Sfx.TILE_TAKES.size(), "摸牌从 take 池取用")
+	# 多条 take 的键随机取用，连续两次不会抽到同一条；实录牌声只有一条，固定复用。
+	var pool := "tile_sort"
+	sfx.play(pool)
+	var previous := int(sfx.last_take.get(pool, -1))
+	check(previous >= 0 and previous < Sfx.TILE_TAKES.size(), "多条 take 的键从 take 池取用")
 	for i in 48:
-		sfx.play("tile_draw")
-		var picked := int(sfx.last_take.get("tile_draw", -1))
-		check(picked >= 0 and picked < Sfx.TILE_TAKES.size(), "摸牌 take 下标有效")
+		sfx.play(pool)
+		var picked := int(sfx.last_take.get(pool, -1))
+		check(picked >= 0 and picked < Sfx.TILE_TAKES.size(), "take 下标有效")
 		check(picked != previous, "同一键不连续使用同一 take")
 		previous = picked
+	sfx.play("tile_draw")
+	check(sfx.tile_takes["tile_draw"].size() == 1 and int(sfx.last_take.get("tile_draw", -1)) == 0,
+		"实录摸牌单条复用")
 
 
 ## 每类牌声的实际播放参数都要有 ±1.5 dB 音量抖动与既有音高抖动；界面等非牌音保持确定值。

@@ -117,11 +117,16 @@ func run() -> void:
 	space.stop_all()
 	table.play_cues(fake(), fake({"result": {"winner": 1, "action": &"ron"}, "phase": Round.Phase.END}))
 	check(space.last_seat == 1 and space.last_player.playing, "荣和语音定位到和牌方座位")
-	# 舍牌音由三维轨迹延迟触发，等动画时刻后再检查。
+	# 舍牌音由三维轨迹延迟触发，等它真正开始后再检查座位。
 	space.stop_all()
 	table.play_cues(fake(), fake({"rivers": [[3], []], "last_discard": 3}))
-	await create_timer(0.6).timeout
-	check(space.last_seat == 0 and space.last_player.playing, "舍牌音延迟后从自己座位发声")
+	var started := false
+	for i in 40:
+		await create_timer(0.02).timeout
+		if space.last_player.playing:
+			started = true
+			break
+	check(started and space.last_seat == 0, "舍牌音延迟后从自己座位发声")
 	space.stop_all()
 	silence(sfx)
 	table.queue_free()
