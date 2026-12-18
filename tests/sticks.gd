@@ -22,20 +22,27 @@ func settle(seat: int) -> Dictionary:
 	var stick = Stick.new()
 	root.add_child(stick)
 	var slot := Vector3(0, Desk.POOL_Y + Stick.THICK * 0.5, 0)
-	stick.launch(slot, seat)
+	var origin: Vector3 = Desk.stick_throw(seat)
+	stick.launch(slot, origin)
 	check(stick.visible and not stick.settled, "点棒从出手起可见")
+	check(absf(stick.position.z - origin.z) < 1e-6, "点棒从宣告者一侧的桌沿出手")
 	var clock := 0.0
 	var peak := 0.0
+	var apex := 0.0
 	var landed := false
+	var landed_at := -1.0
 	while clock < 2.0 and not stick.settled:
 		stick.advance(1.0 / 120.0)
 		clock += 1.0 / 120.0
+		apex = maxf(apex, stick.position.y - slot.y)
 		if stick.position.y <= slot.y + 1e-6:
+			if not landed:
+				landed_at = clock
 			landed = true
 		elif landed:
 			peak = maxf(peak, stick.position.y - slot.y)
-	var plan := {"settled": stick.settled, "clock": clock, "peak": peak,
-		"drift": Vector2(stick.position.x, stick.position.z - slot.z).length(),
+	var plan := {"settled": stick.settled, "clock": clock, "peak": peak, "apex": apex, "landed_at": landed_at,
+		"origin": origin, "drift": Vector2(stick.position.x, stick.position.z - slot.z).length(),
 		"y": stick.position.y, "slot": slot.y}
 	stick.queue_free()
 	return plan
@@ -47,6 +54,7 @@ func run() -> void:
 	await process_frame
 	desk.sync_pool(2)
 	check(desk.sticks.size() == 2, "两根立直注同在场风盘")
+	check(desk.sticks[0].settled and desk.sticks[1].settled, "带入的立直注直接摆在盘上，不重新抛")
 	var first: Vector3 = desk.sticks[0].position
 	var second: Vector3 = desk.sticks[1].position
 	check(absf(first.y - Desk.POOL_Y - Stick.THICK * 0.5) < 1e-6, "贴盘高度 %.4f" % first.y)
@@ -79,9 +87,13 @@ func run() -> void:
 	var place := settle(0)
 	var toss := settle(1)
 	check(place.settled and toss.settled, "两种投放都能落定")
-	check(place.clock < 0.9 and toss.clock < 1.2, "落定时间 推放 %.2f / 抛掷 %.2f" % [place.clock, toss.clock])
-	check(place.peak < 0.003 and toss.peak < 0.006, "回弹 推放 %.4f / 抛掷 %.4f" % [place.peak, toss.peak])
-	check(place.drift < 0.02 and toss.drift < 0.03, "落点滑移 推放 %.3f / 抛掷 %.3f" % [place.drift, toss.drift])
+	check(place.origin.z > 0.35 and toss.origin.z < -0.35, "近座从屏幕下方、对座从对岸桌沿出手")
+	check(place.apex > 0.03 and toss.apex > 0.03, "点棒沿抛物线飞向盘心 弧高 %.3f / %.3f" % [place.apex, toss.apex])
+	check(place.landed_at >= 0.3 and place.landed_at <= 0.8, "近座飞行 0.3–0.8 秒（%.2f）" % place.landed_at)
+	check(toss.landed_at >= 0.3 and toss.landed_at <= 0.8, "对座飞行 0.3–0.8 秒（%.2f）" % toss.landed_at)
+	check(place.clock < 0.9 and toss.clock < 1.2, "落定时间 近座 %.2f / 对座 %.2f" % [place.clock, toss.clock])
+	check(place.peak < 0.003 and toss.peak < 0.006, "回弹 近座 %.4f / 对座 %.4f" % [place.peak, toss.peak])
+	check(place.drift < 0.02 and toss.drift < 0.03, "落点滑移 近座 %.3f / 对座 %.3f" % [place.drift, toss.drift])
 	check(absf(place.y - place.slot) < 1e-6 and absf(toss.y - toss.slot) < 1e-6, "停稳后贴合盘面")
 	var table = load("res://demo/table.tscn").instantiate()
 	table.playtest = Playtest.new("")
@@ -91,8 +103,9 @@ func run() -> void:
 	table.game.pool = 1
 	table.game.riichi[0] = true
 	table.refresh()
-	check(table.desk.sticks.size() == 1 and table.pieces.has("stick0"), "立直后盘心出现点棒并接入手套交接")
+	check(table.desk.sticks.size() == 1 and table.pieces.has("stick0"), "立直后盘心出现点棒")
 	var stick = table.desk.sticks[0]
+	check(not stick.settled and stick.position.z > 0.35, "玩家立直点棒从屏幕下方抛向盘心")
 	var clock := 0.0
 	while clock < 1.2 and not stick.settled:
 		stick.advance(1.0 / 120.0)
@@ -101,6 +114,19 @@ func run() -> void:
 	check(absf(stick.position.y - Desk.POOL_Y - Stick.THICK * 0.5) < 1e-6, "实桌贴盘高度")
 	table.refresh()
 	check(table.desk.sticks.size() == 1, "重复绘制不叠出多余的点棒")
+	# 双方先后立直：第二根也从对手一侧抛出，先落的棒留在原处不动。
+	table.game.riichi[1] = true
+	table.game.pool = 2
+	table.refresh()
+	check(table.desk.sticks.size() == 2, "两人先后立直各抛各的")
+	var first_at: Vector3 = table.desk.sticks[0].position
+	var tossed = table.desk.sticks[1]
+	check(not tossed.settled and tossed.position.z < -0.35, "对手立直点棒从对面桌沿出手")
+	var span := 0.0
+	while span < 1.2 and not tossed.settled:
+		tossed.advance(1.0 / 120.0)
+		span += 1.0 / 120.0
+	check(tossed.settled and table.desk.sticks[0].position.is_equal_approx(first_at), "后抛的棒落定，先落的棒不动")
 	table.queue_free()
 	await process_frame
 	print("Stick failures: ", failures)

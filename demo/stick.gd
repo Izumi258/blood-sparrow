@@ -80,28 +80,29 @@ func rest_at(target: Vector3, angle := 0.0) -> void:
 	_paint()
 
 
-# 新投入的棒：每根的出手高度、方向、翻滚和落姿都随机，但轨迹用同一套积分倒推，
-# 所以松手后是一条自然的抛物线，最后正好停在盘心附近的目标点上。近座轻推，对座抛来。
-# angle 由场风盘给出（0–2π 随机），不传则自己随机；出手方向仍按座位从近端/远端来。
-func launch(target: Vector3, seat := 0, angle := INF) -> void:
+# 新投入的棒：从宣告立直那一侧的桌沿抛向盘心，近座从屏幕下方进入，对座从对岸桌沿越过牌河抛来。
+# 出手点由桌面给出，先按无阻抛物线估一个初速度，再用与 _step 相同的积分迭代修正，
+# 所以整根棒在空中有完整的抛物线、翻滚和落桌，最后正好停在盘心附近的目标点上。
+# angle 由场风盘给出（0–2π 随机），不传则自己随机。
+func launch(target: Vector3, origin: Vector3, angle := INF) -> void:
 	rest_y = target.y
 	yaw = randf_range(0.0, TAU) if is_inf(angle) else angle
 	_roll = randf_range(0.0, TAU)
 	_flat = 0.0
+	position = origin
+	# 0.3 秒太快，看不清从哪一侧出手；0.4 秒仍在“轻物被丢出去”的手感里。
+	var flight := 0.40
+	var velocity := Vector3(
+		(target.x - origin.x) / flight,
+		(target.y - origin.y + 0.5 * GRAVITY * flight * flight) / flight,
+		(target.z - origin.z) / flight)
+	for i in 3:
+		var drift := _rest_offset(origin, velocity)
+		velocity.x += (target.x - origin.x - drift.x) / (flight + 0.12)
+		velocity.z += (target.z - origin.z - drift.y) / (flight + 0.12)
+	_velocity = velocity
 	var side := -1.0 if randf() < 0.5 else 1.0
-	if seat == 0:
-		position = Vector3(target.x, target.y + randf_range(0.012, 0.026), target.z)
-		_velocity = Vector3(side * randf_range(0.02, 0.08), randf_range(-0.04, 0.015),
-			-randf_range(0.20, 0.38))
-		_spin = side * randf_range(0.4, 2.4)
-	else:
-		position = Vector3(target.x, target.y + randf_range(0.055, 0.095), target.z)
-		_velocity = Vector3(side * randf_range(0.02, 0.09), randf_range(-0.08, -0.02),
-			randf_range(0.30, 0.52))
-		_spin = side * randf_range(5.0, 11.0)
-	var offset := _predict()
-	position.x = target.x - offset.x
-	position.z = target.z - offset.y
+	_spin = side * randf_range(3.0, 6.0)
 	_bounced = false
 	rebound = 0.0
 	_running = true
@@ -110,34 +111,28 @@ func launch(target: Vector3, seat := 0, angle := INF) -> void:
 	_paint()
 
 
-# 用与 _step 相同的积分先跑一遍，返回出手后到停稳的水平位移，用来倒推出手点。
-func _predict() -> Vector2:
+# 用与 _step 相同的积分预演一次，返回出手后到停稳的水平位移，用来倒推出手速度。
+func _rest_offset(origin: Vector3, velocity: Vector3) -> Vector2:
 	var dt := 0.004
-	var height := position.y - rest_y
-	var vx := _velocity.x
-	var vz := _velocity.z
-	var vy := _velocity.y
+	var pos := origin
+	var vel := velocity
 	var moved := Vector2.ZERO
 	var bounced := false
-	for i in 750:
-		vy -= GRAVITY * dt
-		var damp := 1.0 - DRAG * dt
-		vx *= damp
-		vz *= damp
-		vy *= damp
-		moved += Vector2(vx, vz) * dt
-		height += vy * dt
-		if height <= 0.0:
-			height = 0.0
-			if vy < 0.0:
-				vy = -vy * BOUNCE
-				vx *= 0.38
-				vz *= 0.38
+	for i in 1000:
+		vel.y -= GRAVITY * dt
+		vel *= 1.0 - DRAG * dt
+		pos += vel * dt
+		moved += Vector2(vel.x, vel.z) * dt
+		if pos.y <= rest_y:
+			pos.y = rest_y
+			if vel.y < 0.0:
+				vel.y = -vel.y * BOUNCE
+				vel.x *= 0.38
+				vel.z *= 0.38
 				bounced = true
-			var step := FRICTION * dt
-			vx = move_toward(vx, 0.0, step)
-			vz = move_toward(vz, 0.0, step)
-		if bounced and absf(vy) < 0.08 and Vector2(vx, vz).length() < 0.04:
+			vel.x = move_toward(vel.x, 0.0, FRICTION * dt)
+			vel.z = move_toward(vel.z, 0.0, FRICTION * dt)
+		if bounced and absf(vel.y) < 0.08 and Vector2(vel.x, vel.z).length() < 0.045:
 			break
 	return moved
 

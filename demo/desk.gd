@@ -161,7 +161,18 @@ static func _edge(p: Vector2, a: Vector2, b: Vector2) -> float:
 	return p.distance_to(a + ab * t)
 
 
-# declared 为刚宣告立直的座位：只有它那根播放下落，其余直接摆好；count 变小则收回。
+# declared 为刚宣告立直的座位：只有它那根从宣告者一侧抛向盘心，其余直接摆好；count 变小则收回。
+# 近座从屏幕下方的桌沿出手，对座从自己那侧（对岸）的桌沿越过牌河抛来。
+const THROW_Z := 0.400
+const THROW_SPREAD := 0.012
+
+
+static func stick_throw(seat: int) -> Vector3:
+	var side := 1.0 if seat == 0 else -1.0
+	return Vector3(0.055 * side + randf_range(-THROW_SPREAD, THROW_SPREAD),
+		0.035 if seat == 0 else 0.045, THROW_Z * side)
+
+
 func sync_pool(count: int, declared := -1) -> void:
 	while sticks.size() > count:
 		var gone: Node3D = sticks.pop_back()
@@ -178,7 +189,7 @@ func sync_pool(count: int, declared := -1) -> void:
 		stick.set_meta("yaw", angle)
 		pool.add_child(stick)
 		if index == count - 1 and declared >= 0:
-			stick.launch(spot, declared, angle)
+			stick.launch(spot, stick_throw(declared), angle)
 		else:
 			stick.rest_at(spot, angle)
 		sticks.append(stick)
