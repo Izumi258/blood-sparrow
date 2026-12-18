@@ -21,8 +21,10 @@ func run():
 		assert(ref.names[k] == ("赤" if Rules.red(i) else "") + Rules.face(i))
 		counts[k] = counts.get(k,0)+1
 		tile.set_tile(i)
-		var off = tile.get_active_material(Tile.front).uv1_offset
+		var face_material := tile.get_active_material(Tile.front) as StandardMaterial3D
+		var off = face_material.uv1_offset
 		assert(off == Vector3(k%8/8.0,(k>>3)/4.0,0))
+		assert(face_material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST)
 	assert(counts.size()==29 and Tile.slot(-1)==24)
 	for k in counts:
 		assert(counts[k] == (1 if k>=27 else (3 if k in [6,15] else 4)))

@@ -37,6 +37,6 @@ func set_tile(id: int) -> void:
 	if not faces.has(index):
 		var mat := shared.surface_get_material(front).duplicate() as StandardMaterial3D
 		mat.uv1_offset = Vector3((index % 8) / 8.0, (index >> 3) / 4.0, 0)
-		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 		faces[index] = mat
 	set_surface_override_material(front, faces[index])

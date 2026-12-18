@@ -211,7 +211,10 @@ func place(id: int, center: Vector3, pose: Basis) -> Node3D:
 	root.transform = Transform3D(pose, center)
 	var model := Tile.new(id)
 	for i in model.mesh.get_surface_count():
-		model.get_active_material(i).albedo_color = Color("d7c19d")
+		var surface := model.get_active_material(i) as StandardMaterial3D
+		surface.albedo_color = Color("ecdcbd") if i == Tile.front else Color("d9bc8d")
+		surface.roughness = 0.88
+		surface.metallic_specular = 0.10
 	root.add_child(model)
 	model.position.y = -0.014
 	return root
