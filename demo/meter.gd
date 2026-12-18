@@ -15,9 +15,30 @@ const RAIL_CENTER := 0.370
 var displays := []
 var face := Node3D.new()
 var enamel := ShaderMaterial.new()
+var materials := {}
+var desk: Node3D
 
 
-func mount(desk) -> void:
+## PS1 风格零件：沿用桌子的单位方块，材质改成硬边分段、去高光、粗糙，颜色保持少量色阶。
+func part(parent: Node3D, at: Vector3, dimensions: Vector3, tint: Color) -> MeshInstance3D:
+	if not materials.has(tint):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = tint
+		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		mat.roughness = 0.93
+		materials[tint] = mat
+	var node := MeshInstance3D.new()
+	node.mesh = desk.cube
+	node.material_override = materials[tint]
+	node.position = at
+	node.scale = dimensions
+	parent.add_child(node)
+	return node
+
+
+func mount(host) -> void:
+	desk = host
 	name = "BloodMeter"
 	desk.add_child(self)
 	# 局部 +Z 是表盘正面，转向桌面左侧；局部 +X 指向玩家。
@@ -26,22 +47,22 @@ func mount(desk) -> void:
 	scale = Vector3.ONE*SIZE
 	rotation.y = -PI/2
 	enamel.shader = preload("res://demo/enamel.gdshader")
-	desk.box(self,Vector3(0,-0.0049,BASE_FRONT-BASE_DEPTH/2),Vector3(0.322,0.0163,BASE_DEPTH),SEAL)
+	part(self,Vector3(0,-0.0049,BASE_FRONT-BASE_DEPTH/2),Vector3(0.322,0.0163,BASE_DEPTH),SEAL)
 	# 两道黄铜压条沿底座长边压住木框，让计数器看起来是嵌进边框而不是摆上去。
 	for side in [-1,1]:
-		desk.box(self,Vector3(0,0.0038,BASE_FRONT-BASE_DEPTH/2+side*(BASE_DEPTH/2-0.002)),Vector3(0.318,0.0014,0.0034),BRASS)
-	desk.box(self,Vector3(0,0.011,-0.033),Vector3(0.312,0.018,0.155),IRON)
-	desk.box(self,Vector3(0,0.063,-0.025),Vector3(0.302,0.096,0.048),IRON)
+		part(self,Vector3(0,0.0038,BASE_FRONT-BASE_DEPTH/2+side*(BASE_DEPTH/2-0.002)),Vector3(0.318,0.0014,0.0034),BRASS)
+	part(self,Vector3(0,0.011,-0.033),Vector3(0.312,0.018,0.155),IRON)
+	part(self,Vector3(0,0.063,-0.025),Vector3(0.302,0.096,0.048),IRON)
 	add_child(face)
 	face.position = Vector3(0,0.080,0.025)
 	face.rotation.x = deg_to_rad(-27)
-	desk.box(face,Vector3(0,0,-0.014),Vector3(0.312,0.136,0.036),IRON).material_override = enamel
+	part(face,Vector3(0,0,-0.014),Vector3(0.312,0.136,0.036),IRON).material_override = enamel
 	for side in [-1,1]:
-		desk.box(face,Vector3(0,side*0.064,0.005),Vector3(0.311,0.003,0.003),BRASS)
+		part(face,Vector3(0,side*0.064,0.005),Vector3(0.311,0.003,0.003),BRASS)
 		for y in [-0.056,0.056]:
 			var bolt := drum(face,Vector3(side*0.147,y,0.005),0.004,0.004,BRASS)
 			bolt.rotation.x = PI/2
-			desk.box(face,Vector3(side*0.147,y,0.0071),Vector3(0.006,0.001,0.0005),SEAL).rotation.z = side*0.55
+			part(face,Vector3(side*0.147,y,0.0071),Vector3(0.006,0.001,0.0005),SEAL).rotation.z = side*0.55
 	for seat in 2:
 		build_side(desk,seat)
 
@@ -49,9 +70,9 @@ func mount(desk) -> void:
 func build_side(desk, seat: int) -> void:
 	var side := 1 if seat == 0 else -1
 	var x := side*0.070
-	desk.box(face,Vector3(x,0.005,0.005),Vector3(0.136,0.097,0.006),Color("755337"))
-	desk.box(face,Vector3(x,0.005,0.008),Vector3(0.132,0.093,0.004),SEAL)
-	var glass: MeshInstance3D = desk.box(face,Vector3(x,0.005,0.010),Vector3(0.125,0.086,0.002),Color("1a0c05"))
+	part(face,Vector3(x,0.005,0.005),Vector3(0.136,0.097,0.006),Color("755337"))
+	part(face,Vector3(x,0.005,0.008),Vector3(0.132,0.093,0.004),SEAL)
+	var glass: MeshInstance3D = part(face,Vector3(x,0.005,0.010),Vector3(0.125,0.086,0.002),Color("1a0c05"))
 	glass.material_override = glass.material_override.duplicate()
 	glass.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	var display := Display.new()
@@ -60,9 +81,9 @@ func build_side(desk, seat: int) -> void:
 	display.setup(seat)
 	displays.append(display)
 	for i in 12:
-		desk.box(face,Vector3(x-0.037+i*0.007,-0.052,0.005),Vector3(0.003,0.010,0.002),SEAL)
-	desk.box(face,Vector3(x-0.054,-0.052,0.005),Vector3(0.017,0.011,0.003),Color("452418"))
-	display.lamp = desk.box(face,Vector3(x-0.054,-0.052,0.007),Vector3(0.014,0.008,0.002),BRASS)
+		part(face,Vector3(x-0.037+i*0.007,-0.052,0.005),Vector3(0.003,0.010,0.002),SEAL)
+	part(face,Vector3(x-0.054,-0.052,0.005),Vector3(0.017,0.011,0.003),Color("452418"))
+	display.lamp = part(face,Vector3(x-0.054,-0.052,0.007),Vector3(0.014,0.008,0.002),BRASS)
 	display.lamp.material_override = display.light
 	display.lamp.hide()
 	var pump := Node3D.new()
@@ -102,14 +123,18 @@ func build_side(desk, seat: int) -> void:
 func drum(parent: Node3D, at: Vector3, radius: float, height: float, tint: Color) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
-	mesh.radial_segments = 12
+	# 六棱柱代替圆柱，轮廓和明暗面都变成硬折线。
+	mesh.radial_segments = 6
+	mesh.rings = 1
 	mesh.top_radius = radius
 	mesh.bottom_radius = radius
 	mesh.height = height
 	node.mesh = mesh
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
-	mat.roughness = 0.68
+	mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	mat.roughness = 0.93
 	node.material_override = mat
 	parent.add_child(node)
 	node.position = at
@@ -117,6 +142,8 @@ func drum(parent: Node3D, at: Vector3, radius: float, height: float, tint: Color
 
 
 func tube(path: Array, port: int) -> MeshInstance3D:
+	# 软管截面由十边改成六边，配合硬折光形成低多边形管路。
+	var sides := 6
 	var mesh := SurfaceTool.new()
 	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var points := PackedVector3Array()
@@ -131,15 +158,15 @@ func tube(path: Array, port: int) -> MeshInstance3D:
 		up = up.slide(tangent).normalized()
 		if i:
 			length += points[i].distance_to(points[i-1])
-		for j in 10:
-			var normal := up.rotated(tangent,j*TAU/10.0)
+		for j in sides:
+			var normal := up.rotated(tangent,j*TAU/sides)
 			mesh.set_normal(normal)
 			mesh.set_uv(Vector2(length,port))
 			mesh.add_vertex(points[i]+normal*0.0065)
 			if i:
-				var k := i*10+j
-				var next := i*10+(j+1)%10
-				for id in [k-10,k,next,next,next-10,k-10]:
+				var k := i*sides+j
+				var next := i*sides+(j+1)%sides
+				for id in [k-sides,k,next,next,next-sides,k-sides]:
 					mesh.add_index(id)
 	var node := MeshInstance3D.new()
 	node.mesh = mesh.commit()
