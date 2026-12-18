@@ -391,3 +391,15 @@ func check_walls(desk) -> void:
 					if body.basis.z.y > 0:
 						exposed += 1
 			check(live==count and dead==14 and exposed==kans+1, "牌山余量与杠指示数量")
+			for i in indicators.size():
+				var tile: Node3D = desk.bindings[table.pieces[indicators[i]]]
+				check(is_equal_approx(tile.position.x,desk.ring_stack(39-i).pos.x) and tile.position.y>0.0165, "表指示从牌尾第三墩上层向左翻")
+			if kans < 4:
+				var pos: Vector3 = desk.ring_stack(41-kans/2).pos
+				check(table.pieces.replacement_origin.is_equal_approx(desk.camera.unproject_position(pos+Vector3.UP*0.02)), "岭上从牌尾两墩补摸")
+	desk.clear_tiles()
+	table.call("draw_walls", {"remaining":0, "indicators":[0,1,2,3,4], "result":{"ura_indicators":[5,6,7,8,9]}})
+	for i in 5:
+		var front: Node3D = desk.bindings[table.pieces[i]]
+		var back: Node3D = desk.bindings[table.pieces[i+5]]
+		check(back.position.is_equal_approx(front.position+Vector3.FORWARD*0.032), "里指示与表指示逐墩对齐")

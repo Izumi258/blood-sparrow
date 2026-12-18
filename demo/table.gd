@@ -227,13 +227,13 @@ func draw_walls(v: Dictionary) -> void:
 			if index == 17+used/2 and used < 36:
 				pieces["draw_origin"] = desk.camera.unproject_position(pos+Vector3.UP*0.02)
 		else:
-			# 王牌七墩恒为 14 张；第三墩起翻表指示，亮里指示时该墩两层向桌心并排，牌面朝向玩家。
-			var stack := index-35
-			var di := stack-2
+			# 牌尾为近边最右的第 41 号墩。倒数两墩留作岭上，第三墩起向左翻。
+			var from_tail := 41-index
+			var di := from_tail-2
 			var reveal := di>=0 and di<ura.size()
 			var top_id: int = v.indicators[di] if di>=0 and di<v.indicators.size() else -1
 			var bottom_id: int = ura[di] if reveal else -1
-			var offset: Vector3 = -pos.normalized()*0.032 if reveal else Vector3.ZERO
+			var offset := Vector3.FORWARD*0.032 if reveal else Vector3.ZERO
 			var bottom := desk.flat(bottom_id,pos.x+offset.x,pos.z+offset.z)
 			var top := desk.flat(top_id,pos.x,pos.z,0.0,0.0 if reveal else 0.0165)
 			for part in [top,bottom]:
@@ -242,7 +242,7 @@ func draw_walls(v: Dictionary) -> void:
 				bind_piece(top_id,top)
 			if bottom_id>=0:
 				bind_piece(bottom_id,bottom)
-			if stack == kans/2:
+			if kans < 4 and from_tail == kans/2:
 				pieces["replacement_origin"] = desk.camera.unproject_position(pos+Vector3.UP*0.02)
 
 
