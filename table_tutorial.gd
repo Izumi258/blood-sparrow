@@ -31,8 +31,8 @@ static func describe(v: Dictionary, choosing: bool, phase: int) -> String:
 		if v.get("item_used", false):
 			return "本次已使用道具，本巡不能再换；点一张手牌舍出；立直在右下。"
 		if v.get("item_window", false):
-			return "轮到你了：点手牌舍出；出牌前可用左侧一件道具：老花镜看手牌、铜镜看牌墙、收音机看向听、磁铁夺道具、护身符抵2伤、绷带回1命；立直在右下。"
-		return "轮到你了：点一张手牌舍出；绿色提示给出建议；出牌前可点左侧道具（如有）；立直在右下。"
+			return "出牌前可用一件道具。老花镜看手牌、铜镜看牌墙、收音机看向听、磁铁夺道具、护身符抵2伤、绷带回1命。"
+		return "轮到你了：点一张手牌舍出；绿色提示给出建议；出牌前可点道具（如有）；立直在右下。"
 	if v.actor == 1:
 		return "对手行动中，请稍候；轮到你时再按提示操作。"
 	return "按当前提示操作；可随时点右侧「跳过引导」。"

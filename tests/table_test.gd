@@ -325,7 +325,7 @@ func check_projection(seed_value: int) -> void:
 	var desk = table.get_node("Desk")
 	var near = desk.jars[0]
 	var far = desk.jars[1]
-	check(near.position.x < -0.325 and near.position.z > far.position.z and far.position.x > 0.325, "左近右远双血罐")
+	check(near.position.x > 0.25 and far.position.x-near.position.x > 0.08 and is_equal_approx(near.position.z,far.position.z), "右侧血罐并排，左我右敌")
 	for life in [12,6,1,0]:
 		near.sync(life,true)
 		var drawn: int = 12 - life
@@ -337,7 +337,9 @@ func check_projection(seed_value: int) -> void:
 	for child in table.layer.get_children():
 		if child.has_meta("item_key"):
 			slots += 1
-			check(child.position.x > 1040 and child.get_rect().end.x < 1280, "道具放在右侧托盘")
+			var rect: Rect2 = child.get_rect()
+			check(Rect2(0,540,1280,84).encloses(rect), "道具在手牌行且避开操作按钮")
+			check(rect.end.x < 300 if slots <= 3 else rect.position.x > 980, "左右各三个道具")
 			check(not previous.intersects(child.get_rect()), "相邻道具点击范围不交叠")
 			previous = child.get_rect()
 	check(slots == 6, "六个道具槽")

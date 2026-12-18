@@ -37,8 +37,8 @@ func cylinder(radius: float, height: float, y: float, tint: Color) -> MeshInstan
 func mount(desk, seat: int) -> void:
 	name = "BloodJar%d" % seat
 	desk.add_child(self)
-	# 远端底座旋转后向近侧延伸约 33 mm，避开首格托盘远边 z=-54 mm。
-	position = Vector3(-0.366,0.012,0.066) if seat==0 else Vector3(0.366,0.012,-0.091)
+	# 右侧共用底座，左罐我方、右罐对手。
+	position = Vector3(0.298+seat*0.09,0.016,-0.044)
 	rotation.y = atan2(-position.x,desk.camera.position.z-position.z)
 	var metal := Color("815434")
 	desk.box(self,Vector3(0,0.014,0),Vector3(0.060,0.028,0.043),metal)

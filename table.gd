@@ -39,6 +39,7 @@ const WINS = {&"tsumo": "自摸", &"ron": "荣和", &"chankan": "抢杠"}
 var choosing := false
 var declaration := -1
 var guide_enabled := true
+var bottom_hints := false
 # 试玩记录：界面只负责在建立对局/小局、确认封存和小局结束时上报；测试需替换为空路径实例或 null。
 var playtest: Playtest
 var selection_started_ms := 0
@@ -89,7 +90,7 @@ func save_settings() -> void:
 		return
 	var file := FileAccess.open(settings_path, FileAccess.WRITE)
 	if file != null:
-		file.store_string(JSON.stringify({"volume": volume, "sound_on": sound_on, "guide": guide_enabled}))
+		file.store_string(JSON.stringify({"volume": volume, "sound_on": sound_on, "guide": guide_enabled, "bottom_hints": bottom_hints}))
 
 
 func load_settings() -> void:
@@ -100,6 +101,7 @@ func load_settings() -> void:
 		volume = clampf(float(data.get("volume", volume)), 0.0, 1.0)
 		sound_on = bool(data.get("sound_on", sound_on))
 		guide_enabled = bool(data.get("guide", guide_enabled))
+		bottom_hints = bool(data.get("bottom_hints", false))
 
 
 ## 设置面板：音量滑条、声音开关、提示开关放在一起，挂在自身节点上，不随 refresh 重建。
@@ -139,6 +141,14 @@ func settings_dialog() -> void:
 	guide.button_pressed = guide_enabled
 	guide.toggled.connect(func(_on: bool): toggle_guide())
 	box.add_child(guide)
+	var hints := CheckBox.new()
+	hints.text = "底部操作提示"
+	hints.button_pressed = bottom_hints
+	hints.toggled.connect(func(on: bool):
+		bottom_hints = on
+		save_settings()
+		refresh())
+	box.add_child(hints)
 	dialog.add_child(box)
 	add_child(dialog)
 	dialog.visibility_changed.connect(func():
@@ -715,6 +725,11 @@ func draw_hand_tile(v: Dictionary, id: int, x: int, callback: Callable, candidat
 		label("禁打", x, 560, 60, 12, GOLD, 17)
 
 
+func bottom_hint(value: String, x: int, y: int, w: int, px: int, color: Color) -> void:
+	if bottom_hints:
+		label(value, x, y, w, px, color)
+
+
 func refresh() -> void:
 	pieces = {}
 	if layer:
@@ -783,7 +798,8 @@ func refresh() -> void:
 	if choosing:
 		var kind := "双立直 2 番" if v.first_uninterrupted else "立直 1 番"
 		var prompt := "点击标记为可立直的牌" if declaration < 0 else "打出 %s  ·  %s  ·  押 1 点生命" % [faces([declaration]), kind]
-		label(prompt, 40, 632, 552, 21, GOLD)
+		if bottom_hints or declaration >= 0:
+			label(prompt, 40, 632, 552, 21, GOLD)
 		button("取消", Rect2(610, 624, 120, 56), choose_riichi.bind(false), JADE, TEXT)
 		if declaration >= 0:
 			button("直接打出", Rect2(746, 624, 177, 56), submit.bind(&"discard", declaration), JADE, TEXT)
@@ -802,33 +818,33 @@ func refresh() -> void:
 	if not candidates.is_empty():
 		button("立直", Rect2(1040, 626, 170, 56), choose_riichi.bind(true), GOLD, INK, 20)
 	if v.can_select:
-		label("从 17 张中封存 4 张", 50, 626, 316, 24, GOLD)
-		label("点击标记，再点取消。确认后本局无法取回。", 354, 631, 500, 17, MUTED)
+		bottom_hint("从 17 张中封存 4 张", 50, 626, 316, 24, GOLD)
+		bottom_hint("点击标记，再点取消。确认后本局无法取回。", 354, 631, 500, 17, MUTED)
 		var confirm := submit.bind(&"confirm", -1) if v.can_confirm else Callable()
 		button("确认封存", Rect2(972, 624, 226, 56), confirm,
 			GOLD if v.can_confirm else JADE, INK if v.can_confirm else MUTED, 20)
 	elif v.can_pass:
 		if v.phase == Round.Phase.KAN_RESPONSE:
-			label("对手准备加杠  ·  " + faces([v.pending_tile]), 48, 633, 406, 21, GOLD)
-			label("过牌后对手完成加杠并补摸", 440, 636, 540, 17, MUTED)
+			bottom_hint("对手准备加杠  ·  " + faces([v.pending_tile]), 48, 633, 406, 21, GOLD)
+			bottom_hint("过牌后对手完成加杠并补摸", 440, 636, 540, 17, MUTED)
 			button("过 · 允许加杠", Rect2(1030, 630, 208, 56), submit.bind(&"pass", -1), GOLD, INK)
 		else:
-			label("对手打出  ·  " + faces([v.last_discard]), 24, 636, 260, 20, GOLD)
+			bottom_hint("对手打出  ·  " + faces([v.last_discard]), 24, 636, 260, 20, GOLD)
 			if v.options.is_empty():
-				label("末巡，过牌后流局" if v.remaining == 0 else "过牌后自动摸牌",
+				bottom_hint("末巡，过牌后流局" if v.remaining == 0 else "过牌后自动摸牌",
 					370, 638, 540, 17, MUTED)
 			show_options(v.options)
 			button("过 · 流局" if v.remaining == 0 else "过 · 摸牌",
 				Rect2(1030, 630, 208, 56), submit.bind(&"pass", -1), GOLD, INK, 20)
 	elif v.can_discard:
 		if not v.options.is_empty():
-			label("可开杠，或点击手牌舍出", 24, 640, 260, 18, GOLD)
+			bottom_hint("可开杠，或点击手牌舍出", 24, 640, 260, 18, GOLD)
 			show_options(v.options)
 		elif v.drawn < 0:
-			label("吃碰后直接出牌，本巡不能换打同牌或替代牌", 100, 631, 1080, 21, GOLD)
+			bottom_hint("吃碰后直接出牌，本巡不能换打同牌或替代牌", 100, 631, 1080, 21, GOLD)
 		else:
-			label("立直中，点击新摸的牌摸切" if v.riichi[0] else ("最后一摸，点击手牌舍出" if v.remaining == 0 else "轮到你了，点击一张手牌舍出"),
+			bottom_hint("立直中，点击新摸的牌摸切" if v.riichi[0] else ("最后一摸，点击手牌舍出" if v.remaining == 0 else "轮到你了，点击一张手牌舍出"),
 				100, 631, 1080, 22, GOLD)
 	else:
-		label("等待对手响应…" if v.phase != Round.Phase.DISCARD else "对手正在选择舍牌…",
+		bottom_hint("等待对手响应…" if v.phase != Round.Phase.DISCARD else "对手正在选择舍牌…",
 			100, 631, 1080, 22, GOLD)

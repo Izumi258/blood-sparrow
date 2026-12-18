@@ -362,7 +362,7 @@ func scenario_bandage() -> void:
 	var tut := table.layer.get_node_or_null("Tutorial")
 	if tut != null:
 		tut_text = (tut.get_node("TutorialText") as Label).text
-	check(tut_text.contains("出牌前可用左侧一件道具"), "出牌窗口引导提示左侧道具")
+	check(tut_text.contains("出牌前可用一件道具"), "出牌窗口引导提示一件道具")
 	check(playable().size() == 14, "使用道具前 14 张手牌可出")
 	await shot("items_play")
 

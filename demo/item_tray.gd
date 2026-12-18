@@ -92,7 +92,7 @@ func mount(desk) -> void:
 		var model := Node3D.new()
 		add_child(model)
 		model.name = Items.KEYS[i]
-		model.position = desk.sockets[i] + Vector3(-0.012,0,0)
+		model.position = desk.sockets[i] + Vector3(0,0,-0.006)
 		build(model,Items.KEYS[i])
 		models.append(model)
 
@@ -115,7 +115,8 @@ func decorate(node: Button, i: int, view: Dictionary) -> void:
 	node.add_theme_color_override("font_hover_color",Color.WHITE)
 	for state in ["normal","hover","pressed","disabled"]:
 		var style := StyleBoxFlat.new()
-		style.content_margin_right = 3
+		style.content_margin_right = 4
+		style.content_margin_top = 24
 		style.bg_color = Color("edbb6026") if state in ["hover","pressed"] else Color.TRANSPARENT
 		style.border_color = BRASS
 		style.border_width_bottom = 0 if state=="disabled" else 2

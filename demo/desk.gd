@@ -97,13 +97,16 @@ func _ready() -> void:
 		box(edge, Vector3(0,0,0.210), Vector3(0.415,0.0004,0.001), Color("100d09"))
 	compass.position.y = PLATE_Y
 	add_child(compass)
+	box(self,Vector3(0.343,0.008,-0.044),Vector3(0.170,0.016,0.084),Color("35241b"))
 	for seat in 2:
 		var jar := preload("res://demo/reservoir.gd").new()
 		jar.mount(self,seat)
 		jars.append(jar)
 	for i in 6:
-		var pos := Vector3(0.364,0.013,-0.039+i*0.036)
-		box(self,pos,Vector3(0.075,0.003,0.030),Color("16100e"))
+		# 两组各三格，避开中间 17 张起手牌和前方副露。
+		var x := (-0.301 if i < 3 else 0.209) + (i%3)*0.046
+		var pos := Vector3(x,0.0015,0.222)
+		box(self,pos,Vector3(0.044,0.003,0.042),Color("211711"))
 		sockets.append(pos+Vector3.UP*0.002)
 	add_child(pool)
 	add_child(tiles)

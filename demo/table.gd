@@ -160,7 +160,8 @@ func draw_board(v: Dictionary) -> void:
 	desk.compass.set_dealer(v.dealer)
 	# 沉浸感：顶栏收拢为一条半透明细栏，底部操作条半透明，信息不压牌桌。
 	panel(Rect2(0,0,1280,46), Color(0.05,0.06,0.05,0.66), 0)
-	panel(Rect2(0,624,1280,96), Color(0.07,0.075,0.066,0.88), 0)
+	if bottom_hints or v.phase == Round.Phase.END:
+		panel(Rect2(0,624,1280,96), Color(0.07,0.075,0.066,0.88), 0)
 	label("死  和", 12, 8, 86, 18, GOLD)
 	label("东场   第 %d 局   ·   立直注 %d" % [duel.number, v.pool], 96, 12, 220, 13, TEXT)
 	button("役种表", Rect2(330,8,74,30), rules_dialog, WOOD, GOLD, 12)
@@ -175,7 +176,8 @@ func draw_board(v: Dictionary) -> void:
 		if v.double_riichi[seat]:
 			state = "双立直"
 		var title := ("我方" if seat == 0 else "对手") + (" · 东 " if v.dealer == seat else " · 南 ") + state
-		label(title, 5 if seat == 0 else 1090, 223 if seat == 0 else 108, 130, 13, GOLD)
+		var base: Vector2 = desk.camera.unproject_position(desk.jars[seat].position)
+		label(title, roundi(base.x)-55, roundi(base.y)+17, 110, 13, GOLD)
 	label("封存 %d" % v.other_sealed, 966, 105, 100, 14, MUTED)
 	var known: Array = v.glimpse.get("hand", []) if v.glimpse.get("seat") == 1 else []
 	if v.result.is_empty() or v.result.winner == 0:
@@ -372,14 +374,12 @@ func refresh() -> void:
 	var slot := 0
 	for node in layer.get_children():
 		if node.has_meta("item_key"):
-			node.size = Vector2(80,20)
+			node.size = Vector2(80,48)
 			node.position = desk.camera.unproject_position(desk.sockets[slot])-node.size*0.5
 			node.visible = game.phase != Round.Phase.END
 			tray.decorate(node, slot, view)
 			slot += 1
 	if slot:
-		if game.phase != Round.Phase.END:
-			label("我的道具", 1154,333,95,15,GOLD)
 		layer.get_node("OpponentItems").position = Vector2(995,68)
 	if layer.has_node("Guide"):
 		var guide := layer.get_node("Guide") as Label
@@ -388,7 +388,12 @@ func refresh() -> void:
 		guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		guide.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if layer.has_node("Tutorial"):
-		layer.get_node("Tutorial").position.y = 190
+		# 给右侧双罐及上方管线留空。
+		var tutorial := layer.get_node("Tutorial") as Panel
+		tutorial.position = Vector2(15,190)
+		tutorial.size.x = 958
+		tutorial.get_node("TutorialText").size.x = 765
+		tutorial.get_node("TutorialSkip").position.x = 840
 	if not game.result.is_empty():
 		return
 	for child in layer.get_children():

@@ -23,8 +23,8 @@ const T_RIICHI := "立直中：只能摸切新摸的牌或和牌，不能再使�
 const T_RINSHAN := "杠后补摸：本次不能换牌、不能使用道具；点这张岭上牌舍出。"
 const T_AFTER_CALL := "吃碰后直接出牌：本次不能换牌或替代牌，也不能使用道具；点一张手牌舍出。"
 const T_USED := "本次已使用道具，本巡不能再换；点一张手牌舍出；立直在右下。"
-const T_ITEM_WINDOW := "轮到你了：点手牌舍出；出牌前可用左侧一件道具：老花镜看手牌、铜镜看牌墙、收音机看向听、磁铁夺道具、护身符抵2伤、绷带回1命；立直在右下。"
-const T_DEFAULT := "轮到你了：点一张手牌舍出；绿色提示给出建议；出牌前可点左侧道具（如有）；立直在右下。"
+const T_ITEM_WINDOW := "出牌前可用一件道具。老花镜看手牌、铜镜看牌墙、收音机看向听、磁铁夺道具、护身符抵2伤、绷带回1命。"
+const T_DEFAULT := "轮到你了：点一张手牌舍出；绿色提示给出建议；出牌前可点道具（如有）；立直在右下。"
 const T_OPPONENT := "对手行动中，请稍候；轮到你时再按提示操作。"
 const T_FALLBACK := "按当前提示操作；可随时点右侧「跳过引导」。"
 
@@ -41,6 +41,7 @@ func run() -> void:
 	table = Table.new()
 	# 必须在 add_child 之前替换：_ready() 只在 playtest == null 时新建默认真实日志记录器。
 	table.playtest = Playtest.new("")
+	table.settings_path = ""
 	root.add_child(table)
 	await process_frame
 	Engine.time_scale = 4.0
@@ -82,6 +83,7 @@ func fresh_table() -> void:
 		await process_frame
 	table = Table.new()
 	table.playtest = Playtest.new("")
+	table.settings_path = ""
 	root.add_child(table)
 	await process_frame
 
@@ -247,7 +249,7 @@ func scenario_select_restart_end() -> void:
 	await override_hands(STD_PLAYER, 105, STD_AI, 107)
 	var g: Round = table.game
 	check(g.phase == Round.Phase.DISCARD and g.view(0).actor == 0, "进入己方出牌窗口")
-	same(table.tutorial_text, T_ITEM_WINDOW, "出牌窗口文案（含左侧道具说明）")
+	same(table.tutorial_text, T_ITEM_WINDOW, "出牌窗口文案（含道具说明）")
 	same(tut_text(), T_ITEM_WINDOW, "出牌窗口界面文案")
 	check(table.tutorial_active == true, "出牌窗口引导仍生效")
 	check(playable().size() == 14, "引导条存在时 14 张手牌可出")

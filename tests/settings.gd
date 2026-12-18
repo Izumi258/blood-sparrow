@@ -52,8 +52,8 @@ func run() -> void:
 		slider = node
 	for node in dialog.find_children("*", "CheckBox", true, false):
 		boxes.append(node)
-	check(slider != null and boxes.size() == 2, "音量滑条与两个开关放在一起")
-	if slider == null or boxes.size() != 2:
+	check(slider != null and boxes.size() == 3, "音量滑条与三个开关放在一起")
+	if slider == null or boxes.size() != 3:
 		quit(1)
 		return
 	slider.value = 35
@@ -66,10 +66,15 @@ func run() -> void:
 	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("SFX")), "声音总线静音")
 	boxes[1].button_pressed = false
 	check(table.guide_enabled == false, "面板关闭提示")
+	check(not table.bottom_hints and not boxes[2].button_pressed, "底部操作提示默认关闭")
+	check(find_button("确认封存") != null, "提示隐藏时仍可操作")
+	boxes[2].button_pressed = true
+	check(table.bottom_hints and not table.guide_enabled, "底部提示独立开关")
 	var fresh := Table.new()
 	fresh.settings_path = PATH
 	fresh.load_settings()
 	check(is_equal_approx(fresh.volume, 0.35) and not fresh.sound_on and not fresh.guide_enabled, "重开后恢复音量、声音、提示")
+	check(fresh.bottom_hints, "底部提示偏好持久化")
 	fresh.free()
 	dialog.hide()
 	await process_frame

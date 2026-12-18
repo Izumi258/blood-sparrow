@@ -15,9 +15,19 @@ func _init() -> void:
 	run.call_deferred()
 
 
+func has_hint(table) -> bool:
+	for node in table.layer.get_children():
+		if node is Label and node.text.begins_with("轮到你了"):
+			return true
+		if node is Panel and node.position.y == 624:
+			return true
+	return false
+
+
 func run() -> void:
 	var table = load("res://demo/table.tscn").instantiate()
 	table.playtest = Playtest.new("")
+	table.settings_path = ""
 	root.add_child(table)
 	Engine.time_scale = 6
 	await create_timer(5.6).timeout
@@ -37,6 +47,12 @@ func run() -> void:
 	var jar: Node3D = table.desk.jars[1]
 	var corner := jar.transform * Vector3(0.030,0,0.0215)
 	check(corner.z < table.desk.sockets[0].z-0.015, "血罐底座与首格不相交")
+	check(not has_hint(table), "默认隐藏底部提示及背景")
+	table.bottom_hints = true
+	table.refresh()
+	check(has_hint(table), "开启后显示底部提示")
+	table.bottom_hints = false
+	table.refresh()
 	var previous := Rect2()
 	for i in 6:
 		var key := Items.KEYS[i]
