@@ -37,9 +37,14 @@ func run() -> void:
 			check(not fx.visible and not fx.is_processing(),"recovery")
 		g.life = [[2,7],[7,1],[1,1],[1,5]][n]
 		table.refresh()
-		await create_timer(2.4 if film else 0.24).timeout
+		# 双心音之间有静默，不能只在计时结束的单帧判断播放状态。
+		var heard := false
+		var window := create_timer(2.4 if film else 0.24)
+		while window.time_left > 0:
+			await process_frame
+			heard = heard or fx.sound.playing
 		check(fx.visible == (n != 1) and fx.is_processing(),"critical warning")
-		check(fx.sound.playing == (n != 1),"own pulse only")
+		check(heard == (n != 1),"own pulse only")
 		g.tenpai = [[false,true],[true,false],[false,false],[false,true]][n]
 		g._finish()
 		table.refresh()
