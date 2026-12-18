@@ -11,7 +11,7 @@ const PLATE_Y := 0.0005
 const PLATE_THICK := HALF
 const POOL_Y := PLATE_Y + PLATE_THICK
 var compass := preload("res://demo/compass.gd").new()
-var jars := []
+var meter := preload("res://demo/meter.gd").new()
 var sockets := []
 var pool := Node3D.new()
 var sticks := []
@@ -103,11 +103,7 @@ func _ready() -> void:
 		box(edge, Vector3(0,0,0.210), Vector3(0.415,0.0004,0.001), Color("100d09"))
 	compass.position.y = PLATE_Y
 	add_child(compass)
-	box(self,Vector3(0.343,0.008,-0.044),Vector3(0.170,0.016,0.084),Color("35241b"))
-	for seat in 2:
-		var jar := preload("res://demo/reservoir.gd").new()
-		jar.mount(self,seat)
-		jars.append(jar)
+	meter.mount(self)
 	for i in 6:
 		# 两组各三格，避开中间 17 张起手牌和前方副露。
 		var x := (-0.301 if i < 3 else 0.209) + (i%3)*0.046

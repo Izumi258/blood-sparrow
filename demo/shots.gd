@@ -7,7 +7,7 @@ extends CanvasLayer
 @export var hold := 0.58
 @export var drain_base := 1.24
 @export var per_unit := 0.21
-@export var distance := 0.277
+@export var distance := 0.38
 @export var push := 0.016
 @export var drift := 0.00052
 @export var shake := 0.00028
@@ -18,7 +18,8 @@ var camera: Camera3D
 var backdrop: CanvasLayer
 var home: Transform3D
 var fov: float
-var jars: Array
+var displays: Array
+var meter
 var hud: Control
 var focus := ColorRect.new()
 var fx := ShaderMaterial.new()
@@ -45,9 +46,8 @@ func mount(desk, background: CanvasLayer) -> void:
 	camera = desk.camera
 	home = camera.transform
 	fov = camera.fov
-	jars = desk.jars
-	for jar in jars:
-		jar.fit_pipe(desk)
+	meter = desk.meter
+	displays = meter.displays
 	fx.shader = preload("res://demo/focus.gdshader")
 	focus.material = fx
 	focus.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -62,7 +62,7 @@ func mount(desk, background: CanvasLayer) -> void:
 	impact.stream = preload("res://demo/pump.gd").thud()
 	add_child(impact)
 	add_child(finale)
-	finale.mount(jars)
+	finale.mount(displays)
 	for caption in [stamp, vital]:
 		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -75,7 +75,7 @@ func mount(desk, background: CanvasLayer) -> void:
 		caption.hide()
 		add_child(caption)
 	stamp.modulate = Color("ffd494")
-	vital.position = Vector2(220,305)
+	vital.position = Vector2(490,550)
 
 
 func announce(seat: int, double: bool) -> void:
@@ -125,22 +125,22 @@ func sync(game, v: Dictionary, controls: Control) -> void:
 	var s: Dictionary = v.settlement
 	if s.is_empty():
 		finale.watch(v.life)
-		for i in jars.size():
+		for i in displays.size():
 			if v.riichi[i] and not declared[i]:
 				announce(i, v.double_riichi[i])
 				declared[i] = true
-			jars[i].sync(v.life[i], v.can_select)
+			displays[i].sync(v.life[i], v.can_select)
 		return
 	clear_stamp()
 	finale.reset()
 	settled = true
 	var seats := []
-	for i in jars.size():
+	for i in displays.size():
 		if s.before[i] > s.after[i]:
 			seats.append(i)
-			jars[i].sync(s.before[i], true)
+			displays[i].sync(s.before[i], true)
 		else:
-			jars[i].sync(s.after[i])
+			displays[i].sync(s.after[i])
 	if seats.is_empty() and v.result.is_empty():
 		restore()
 		return
@@ -156,7 +156,7 @@ func sync(game, v: Dictionary, controls: Control) -> void:
 		timeline.tween_callback(clear_reveal)
 	for seat in seats:
 		var start := camera.transform if seat == seats.front() else home
-		queue_shot(jars[seat],s.before[seat],s.after[seat],start,s if seat == seats.back() else {})
+		queue_shot(displays[seat],s.before[seat],s.after[seat],start,s if seat == seats.back() else {})
 	timeline.tween_callback(restore)
 
 
@@ -184,53 +184,52 @@ func restore() -> void:
 	pump.stop()
 	impact.stop()
 	vital.hide()
-	for jar in jars:
-		jar.flow(0.0)
+	for display in displays:
+		display.flow(0.0)
 	active = false
 	hud.show()
 
 
-func queue_shot(jar, before: int, after: int, start: Transform3D, last: Dictionary) -> void:
+func queue_shot(display, before: int, after: int, start: Transform3D, last: Dictionary) -> void:
 	var risk := 0.65 * (1.0 - after / 12.0) + 0.35 * minf((before - after) / 6.0, 1.0)
 	var duration := drain_base + per_unit * (before - after)
 	var period := lerpf(0.84, 0.48, risk)
 	var audio := preload("res://demo/pump.gd").sound(duration, period)
-	timeline.tween_method(frame.bind(jar, start, 0.0, risk), 0.0, 1.0, approach - 0.28 * risk)
+	timeline.tween_method(frame.bind(start, 0.0, risk), 0.0, 1.0, approach - 0.28 * risk)
 	timeline.tween_callback(func():
 		vital.theme = get_parent().theme
 		vital.show()
 		pump.stream = audio
 		pump.play()
 	)
-	timeline.tween_method(draw_blood.bind(jar, before, after, duration, period, risk), 0.0, 1.0, duration)
-	timeline.tween_callback(jar.sync.bind(after, true))
+	timeline.tween_method(draw_blood.bind(display, before, after, duration, period, risk), 0.0, 1.0, duration)
+	timeline.tween_callback(display.sync.bind(after, true))
 	timeline.tween_interval(hold + 0.40 * risk)
 	timeline.tween_callback(vital.hide)
 	if not last.is_empty() and last.outcome != &"continue":
 		finale.enqueue(timeline,last,get_parent().duel.number,get_parent().theme)
-	timeline.tween_method(frame.bind(jar, home, 1.0, risk), 1.0, 0.0, return_time)
+	timeline.tween_method(frame.bind(home, 1.0, risk), 1.0, 0.0, return_time)
 
 
-func draw_blood(t: float, jar, before: int, after: int, duration: float, period: float, risk: float) -> void:
+func draw_blood(t: float, display, before: int, after: int, duration: float, period: float, risk: float) -> void:
 	var beat := fmod(t * duration, period)
 	var pulse := preload("res://demo/pump.gd").heartbeat(beat)
 	var ramp := smoothstep(0.0, 0.11, t) * smoothstep(0.0, 0.09, 1.0 - t)
 	var level := lerpf(12 - before, 12 - after, smoothstep(0.06, 1.0, t))
-	jar.fill(level)
-	jar.led.text = "%02d" % floori(level)
-	jar.flow(ramp * (0.76 + pulse * 0.55), t)
+	display.fill(level)
+	display.flow(ramp * (0.76 + pulse * 0.55), t)
 	var life := maxi(after,12-floori(level))
-	vital.text = "%s   ·   生命  −%d\n%02d   /   12" % ["我方" if jar == jars[0] else "对手", before-after, life]
+	vital.text = "%s   +%d cc\n剩余生命   %02d   /   12" % [display.name,(before-after)*display.CC,life]
 	vital.modulate = Color("ff674f") if life <= 3 else Color("ffdbab")
 	vital.modulate.a = smoothstep(0,0.09,t)
 	vital.scale = Vector2.ONE * (1.0 + 0.045*pulse*ramp)
-	frame(1.0, jar, home, smoothstep(0.0, 1.0, t), risk, pulse * ramp)
+	frame(1.0, home, smoothstep(0.0, 1.0, t), risk, pulse * ramp)
 
 
-func frame(t: float, jar, start: Transform3D, progress: float, risk: float, pulse := 0.0) -> void:
+func frame(t: float, start: Transform3D, progress: float, risk: float, pulse := 0.0) -> void:
 	var u := smoothstep(0.0, 1.0, t)
-	var aim: Vector3 = jar.position + Vector3.UP * 0.076
-	var offset: Vector3 = jar.basis.z * (distance - push * (progress + risk)) + Vector3.UP * 0.036
+	var aim: Vector3 = meter.face.global_position
+	var offset: Vector3 = meter.face.global_basis.z * (distance - push * (progress + risk)) + Vector3.UP * 0.036 * meter.SIZE
 	var close := Transform3D(Basis.IDENTITY, aim + offset).looking_at(aim)
 	camera.transform = start.interpolate_with(close, u)
 	if not get_parent().reduced_effects:
@@ -238,14 +237,14 @@ func frame(t: float, jar, start: Transform3D, progress: float, risk: float, puls
 	else:
 		pulse = 0.0
 	camera.fov = lerpf(fov, close_fov, u)
-	# 房间是二维布景，水平跟随转头，避免对手始终贴在罐顶。
-	backdrop.offset.x = -signf(jar.position.x) * u * 216
+	# 房间是二维布景，水平跟随转头，避免对手始终贴在表盘上方。
+	backdrop.offset.x = -signf(meter.position.x) * u * 216
 	focus.visible = t > 0
 	var viewport := camera.get_viewport().get_visible_rect().size
 	var center := camera.unproject_position(aim)
-	var height := camera.unproject_position(aim - Vector3.UP * 0.084).y - center.y
+	var height := camera.unproject_position(aim - Vector3.UP * 0.084 * meter.SIZE).y - center.y
 	fx.set_shader_parameter("center", center / viewport)
-	fx.set_shader_parameter("radius", Vector2(0.48, 1.06) * height / viewport)
+	fx.set_shader_parameter("radius", Vector2(2.6, 1.4) * height / viewport)
 	fx.set_shader_parameter("amount", u)
 	fx.set_shader_parameter("danger", u*risk*(0.22+0.36*pulse))
 	fx.set_shader_parameter("blur", blur * (0.84 + 0.16 * progress + 0.08 * pulse))

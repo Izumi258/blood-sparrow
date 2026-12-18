@@ -60,10 +60,10 @@ func run() -> void:
 			check(previous.distance_to(cam.position) < 0.18, "camera jump")
 			previous = cam.position
 			for i in 2:
-				var jar = shots.jars[i]
-				if not jar.stream.visible or i in seen:
+				var display = shots.displays[i]
+				if not display.running or i in seen:
 					continue
-				var center := cam.unproject_position(jar.position + Vector3.UP*0.076)
+				var center := cam.unproject_position(shots.meter.face.global_position)
 				check(center.distance_to(root.get_visible_rect().size/2) < 3, "off center")
 				check(shots.pump.playing, "audio sync")
 				seen.append(i)
@@ -77,7 +77,7 @@ func run() -> void:
 		check(cam.transform == shots.home and cam.fov == shots.fov and not shots.focus.visible, "restore")
 		check(table.layer.visible, "controls")
 		for i in 2:
-			check(shots.jars[i].level == 12-g.life[i], "wrong level")
+			check(shots.displays[i].level == 12-g.life[i], "wrong level")
 		print("Round ", n+1, " seats ", seen, " life ", g.life)
 		if n == 3:
 			table.start(2, false)

@@ -83,8 +83,8 @@ def export_windows(engine, revision, stage, voice_count):
             "需要吃、碰、杠或和牌时按画面提示选择。没有可选动作时会自动过牌。\n"
             "立直时先点下方点棒，再点发光的舍牌。右键或 Esc 取消待宣言。\n"
             "宣言成立押 1 点生命，之后自动摸切。直接点发光的牌只会普通出牌。\n"
-            "双方各有 12 点生命，血罐记录已经抽走的血量，装满即出局。同时归零可重赛。\n"
-            "Esc 暂停或继续，M 静音。减弱特效会保留血罐与结算画面。\n\n"
+            "计数器左屏 KURO 为对手，右屏 REI 为玩家。双方各 12 点生命，每点 100 cc，抽到 1200 cc 出局。同时归零可重赛。\n"
+            "Esc 暂停或继续，M 静音。减弱特效会保留计数器与结算画面。\n\n"
             "试玩反馈请记录第几局、刚才的操作、是否有看不懂的提示和一场所需时间。\n"
             + audio_note + "\n版本 " + revision[:8] + "\n", encoding="utf-8-sig")
         target = WORK / (("SiHe-LocalVoice-" if voice_count else "SiHe-Windows-") + revision[:8])

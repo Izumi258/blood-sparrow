@@ -183,9 +183,8 @@ func draw_board(v: Dictionary) -> void:
 		var state := "宣告中" if v.declaring == seat else ("立直" if v.riichi[seat] else "")
 		if v.double_riichi[seat]:
 			state = "双立直"
-		var title := ("我方" if seat == 0 else "对手") + (" · 东 " if v.dealer == seat else " · 南 ") + state
-		var base: Vector2 = desk.camera.unproject_position(desk.jars[seat].position)
-		label(title, roundi(base.x)-55, roundi(base.y)+17, 110, 13, GOLD)
+		var title := ("我方 REI" if seat == 0 else "对手 KURO") + (" · 东 " if v.dealer == seat else " · 南 ") + state
+		label(title, 786, 105 + seat*24, 170, 13, GOLD)
 	label("封存 %d" % v.other_sealed, 966, 105, 100, 14, MUTED)
 	var known: Array = v.glimpse.get("hand", []) if v.glimpse.get("seat") == 1 else []
 	if v.result.is_empty() or v.result.winner == 0:
@@ -451,12 +450,12 @@ func refresh() -> void:
 		guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		guide.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if layer.has_node("Tutorial"):
-		# 给右侧双罐及上方管线留空。
+		# 给右侧计数器及上方管线留空。
 		var tutorial := layer.get_node("Tutorial") as Panel
 		tutorial.position = Vector2(15,190)
-		tutorial.size.x = 958
-		tutorial.get_node("TutorialText").size.x = 765
-		tutorial.get_node("TutorialSkip").position.x = 840
+		tutorial.size.x = 878
+		tutorial.get_node("TutorialText").size.x = 735
+		tutorial.get_node("TutorialSkip").position.x = 760
 	if not game.result.is_empty():
 		return
 	for child in layer.get_children():

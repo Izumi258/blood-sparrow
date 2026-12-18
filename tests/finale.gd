@@ -57,7 +57,7 @@ func run() -> void:
 			shown = true
 			check(fx.outcome == expected and not table.layer.visible,"verdict")
 			for seat in 2:
-				check(shots.jars[seat].level == 12-g.life[seat],"all drains complete")
+				check(shots.displays[seat].level == 12-g.life[seat],"all drains complete")
 			table.refresh()
 			check(fx.outcome == expected,"redraw")
 			if n == 3:

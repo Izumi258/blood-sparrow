@@ -1,7 +1,7 @@
 shader_type canvas_item;
 render_mode unshaded;
 
-// Compatibility 下用血罐投影控制清晰区域，保留透明玻璃及液柱。
+// Compatibility 下用表盘投影控制清晰区域，保留两侧读数。
 uniform sampler2D scene : hint_screen_texture, filter_linear_mipmap, repeat_disable;
 uniform vec2 center;
 uniform vec2 radius;

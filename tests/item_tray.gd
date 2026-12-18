@@ -44,9 +44,8 @@ func run() -> void:
 	await process_frame
 	var view: Dictionary = game.view(0)
 	check(view.item_window, "正常摸牌后可用道具")
-	var jar: Node3D = table.desk.jars[1]
-	var corner := jar.transform * Vector3(0.030,0,0.0215)
-	check(corner.z < table.desk.sockets[0].z-0.015, "血罐底座与首格不相交")
+	var meter = table.desk.meter
+	check(meter.position.z + meter.HALF_WIDTH < table.desk.sockets[3].z-0.021, "计数器与道具槽不相交")
 	check(not has_hint(table), "默认隐藏底部提示及背景")
 	table.bottom_hints = true
 	table.refresh()

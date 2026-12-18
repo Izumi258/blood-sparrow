@@ -4,8 +4,7 @@ const Pump = preload("res://demo/pump.gd")
 const DURATION := 3.1
 const TITLES := {&"win":"胜  利", &"loss":"败  北", &"tie":"平  局"}
 const INKS := {&"win":"ffda91", &"loss":"ff7059", &"tie":"bcced0"}
-var jars: Array
-var normal := []
+var displays: Array
 var life := [12,12]
 var beat := 0.0
 var sound := AudioStreamPlayer.new()
@@ -16,10 +15,8 @@ var elapsed := 0.0
 var record := ""
 
 
-func mount(reservoirs: Array) -> void:
-	jars = reservoirs
-	for jar in jars:
-		normal.append([jar.led.modulate,jar.liquid.material_override.albedo_color])
+func mount(channels: Array) -> void:
+	displays = channels
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vignette.fill = GradientTexture2D.FILL_RADIAL
@@ -41,9 +38,8 @@ func reset() -> void:
 	life = [12,12]
 	outcome = &""
 	beat = 0
-	for i in jars.size():
-		jars[i].led.modulate = normal[i][0]
-		jars[i].liquid.material_override.albedo_color = normal[i][1]
+	for display in displays:
+		display.pulse(0.0)
 
 
 func watch(values: Array) -> void:
@@ -66,10 +62,9 @@ func _process(delta: float) -> void:
 			sound.volume_db = -10 - 2*life[0]
 			sound.play()
 	var pulse := Pump.heartbeat(beat)
-	for i in jars.size():
+	for i in displays.size():
 		if life[i] <= 3:
-			jars[i].led.modulate = normal[i][0].lerp(Color("fff5c4"),pulse)
-			jars[i].liquid.material_override.albedo_color = normal[i][1].lerp(Color("ff3021"),pulse)
+			displays[i].pulse(pulse)
 	if visible:
 		modulate.a = 0.0 if get_parent().get_parent().reduced_effects else (0.54 + 0.39*pulse) * (1.12 - 0.17*life[0])
 

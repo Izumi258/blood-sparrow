@@ -495,14 +495,17 @@ func check_projection(seed_value: int) -> void:
 	g.last_discard = available[19]
 	table.refresh()
 	var desk = table.get_node("Desk")
-	var near = desk.jars[0]
-	var far = desk.jars[1]
-	check(near.position.x > 0.25 and far.position.x-near.position.x > 0.08 and is_equal_approx(near.position.z,far.position.z), "右侧血罐并排，左我右敌")
+	var meter = desk.meter
+	var near = meter.displays[0]
+	var far = meter.displays[1]
+	check(meter.position.x > 0.25 and meter.face.global_basis.z.normalized().x < -0.8, "计数器在右侧，屏幕朝左")
+	check(near.global_position.z > far.global_position.z and near.name == "REI" and far.name == "KURO", "表盘左敌右我")
+	for channel in meter.displays:
+		check(channel.hoses.size() == 2 and channel.compressor.global_position.x > channel.global_position.x, "双管与后置泵")
 	for life in [12,6,1,0]:
 		near.sync(life,true)
 		var drawn: int = 12 - life
-		check(near.liquid.visible == (drawn>0) and near.led.text=="%02d"%drawn, "血罐装已抽走的血")
-		check(is_equal_approx(near.liquid.position.y,near.BOTTOM+drawn*0.0035),"七毫米一格")
+		check(near.amount == drawn*100, "每点生命对应 100 cc")
 	near.sync(view.life[0],true)
 	var slots := 0
 	var previous := Rect2()
