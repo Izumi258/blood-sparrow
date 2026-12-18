@@ -8,6 +8,7 @@ var seen_riichi := [false, false]
 var ui := CanvasLayer.new()
 var ceremony_active := false
 var blocker: Control
+var current_ceremony: Node3D
 var shots := preload("res://demo/shots.gd").new()
 
 
@@ -23,7 +24,7 @@ func ui_root() -> Node:
 
 
 # 三维试玩不再绘制二维牌面与手套动画。开局先码整圈牌墙、掷骰（仅表现既定庄家），再分批起牌；
-# 其余动作直接到位，正式手部动作由三维手模接替。
+# 其余动作直接到位。
 # 开局音效不再立即播放，由起牌批次在动作时刻发声。
 func opening_audio() -> void:
 	pass
@@ -33,13 +34,19 @@ func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary
 	if not a.is_empty():
 		return 0.0
 	# 仪式期间用整圈牌墙替代对局墙，并拦截输入，避免刷新打断动画。
+	if is_instance_valid(current_ceremony):
+		current_ceremony.queue_free()
+	if is_instance_valid(blocker):
+		blocker.queue_free()
 	ceremony_active = true
+	trace_round("deal.begin")
 	blocker = Control.new()
 	blocker.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.add_child(blocker)
 	refresh()
 	var now: Dictionary = pieces
 	var ceremony := preload("res://demo/ceremony.gd").new()
+	current_ceremony = ceremony
 	desk.add_child(ceremony)
 	var base: float = ceremony.play(desk, b.dealer, sfx)
 	var duration := base
@@ -92,17 +99,36 @@ func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary
 				tween.tween_property(body,"position",target,0.34).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 				tween.tween_property(body,"rotation",Vector3(0,PI,0),0.34).set_delay(delay)
 				duration = maxf(duration, delay+0.34)
-	ceremony.finish(duration+0.4)
-	get_tree().create_timer(duration+0.4).timeout.connect(_end_ceremony)
+	# 计时器随本次仪式释放，重试不会留下跨局回调。
+	var timer := Timer.new()
+	timer.one_shot = true
+	ceremony.add_child(timer)
+	timer.timeout.connect(_end_ceremony.bind(ceremony))
+	timer.start(duration+0.4)
 	return duration
 
 
-func _end_ceremony() -> void:
+func _end_ceremony(owner_node: Node3D) -> void:
+	if owner_node != current_ceremony:
+		return
+	current_ceremony.queue_free()
+	current_ceremony = null
 	ceremony_active = false
 	if blocker != null:
 		blocker.queue_free()
 		blocker = null
 	refresh()
+	trace_round("deal.ready")
+
+
+func trace_round(stage: String) -> void:
+	print("[round] ms=%d n=%d seed=%d stage=%s life=%s" % [
+		Time.get_ticks_msec(), duel.number, duel.round_seed, stage, game.life])
+
+
+func advance() -> void:
+	trace_round("next.click")
+	super()
 
 
 func _ready() -> void:
@@ -123,6 +149,8 @@ func _ready() -> void:
 
 
 func draw_board(v: Dictionary) -> void:
+	if not v.settlement.is_empty() and (shots.current != game or not shots.settled):
+		trace_round("settlement." + str(v.settlement.outcome))
 	shots.sync(game, v, layer)
 	desk.clear_tiles()
 	latest = v.last_discard
