@@ -20,7 +20,12 @@ func run() -> void:
 		check(sfx.original_audio,"preview switch")
 	sfx.original_audio = true
 	root.add_child(sfx)
-	check(sfx.call_streams.is_empty(),"no local voices")
+	for voice in Sfx.CALL_PACKS:
+		check(sfx.set_call_voice(voice),"voice "+voice)
+		for action in Sfx.CALL_ACTIONS:
+			sfx.play_call(action)
+			check(sfx.last_call == action and sfx.call_streams[voice][action].get_length() > 0,voice+" "+action)
+	sfx.call_streams.clear()
 	sfx.play_call("ron")
 	check(sfx.last_key == "win","synthesized win")
 	sfx.music_on()
@@ -49,6 +54,12 @@ func run() -> void:
 		scene.settings_path = ""
 		scene.playtest = preload("res://rules/playtest.gd").new("")
 		root.add_child(scene)
+		check(scene.sfx.call_voice == "hisa" and scene.sfx.has_call_voice(),"default voice")
+		for voice in ["kai","sakurai","hisa"]:
+			scene.cycle_call_voice()
+			check(scene.sfx.call_voice == voice,"V "+voice)
+		scene.sfx.call_streams.clear()
+		scene.refresh()
 		for node in scene.layer.get_children():
 			if node is Button:
 				check(not node.text.begins_with("语音 "),"试玩包不显示缺失语音包")

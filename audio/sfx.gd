@@ -80,8 +80,8 @@ var last_seat := -1
 func _ready() -> void:
 	_setup_buses()
 	_build()
-	if not original_audio:
-		_build_calls()
+	# 配乐与角色语音独立；是否提供配音由实际存在的文件决定。
+	_build_calls()
 	for i in VOICES:
 		var player := AudioStreamPlayer.new()
 		player.bus = &"SFX"
@@ -130,6 +130,7 @@ func _build() -> void:
 
 ## 按配音者分组载入吃碰杠语音；缺文件时该人该动作回落到合成牌声。
 func _build_calls() -> void:
+	var loaded := 0
 	for pack_name in CALL_PACKS:
 		var pack := {}
 		for action in CALL_ACTIONS:
@@ -141,8 +142,15 @@ func _build_calls() -> void:
 				continue
 			var stream := AudioStreamMP3.new()
 			stream.data = bytes
+			if stream.get_length() <= 0:
+				continue
 			pack[action] = stream
-		call_streams[pack_name] = pack
+			loaded += 1
+		if not pack.is_empty():
+			call_streams[pack_name] = pack
+	if not call_streams.is_empty() and not call_streams.has(call_voice):
+		call_voice = call_streams.keys().front()
+	print("[audio] calls=",loaded)
 
 
 func play(key: String, db_offset := 0.0, pitch := 1.0, seat := -1) -> void:

@@ -32,7 +32,7 @@ binary_format/architecture="x86_64"
 """
 
 
-def verify(pack):
+def verify(pack, voices):
     with zipfile.ZipFile(pack) as z:
         names = set(z.namelist())
         required = {"assets/models/tenbou/" + v + ".obj" for v in ("100", "1k", "5k", "10k")}
@@ -41,32 +41,37 @@ def verify(pack):
                          "assets/models/mahjong/tile28.glb.import"])
         for song in ("felt", "stake"):
             required.add("assets/audio/score/" + song + ".ogg.import")
-        forbidden = [p for p in names if p.startswith(("assets/audio/bgm/", "assets/audio/calls/", "tests/"))
-                     or ".mp3" in p.lower()]
+        required.update(voices)
+        forbidden = [p for p in names if p not in voices and
+                     (p.startswith(("assets/audio/bgm/", "assets/audio/calls/", "tests/")) or ".mp3" in p.lower())]
         empty = [p for p in required & names if not z.getinfo(p).file_size]
         crc_error = z.testzip()
         if required - names or forbidden or empty or crc_error:
             raise RuntimeError(f"Missing {required - names}, forbidden {forbidden}, empty {empty}, CRC {crc_error}")
 
 
-def smoke(command, name):
+def smoke(command, name, voice_count):
     log = WORK / (name + ".log")
     subprocess.run([*command, "--headless", "--log-file", str(log), "--fixed-fps", "60",
                     "--quit-after", "540", "res://demo/table.tscn", "--", "--original-audio"],
                    cwd=WORK, check=True, timeout=60)
     startup, ready, _ = log.read_text(encoding="utf8").partition("stage=deal.ready")
-    if not ready or "ERROR:" in startup:
+    if not ready or "ERROR:" in startup or f"[audio] calls={voice_count}" not in startup.splitlines():
         raise RuntimeError(f"Table startup failed, see {log}")
 
 
-def export_windows(engine, revision, stage):
+def export_windows(engine, revision, stage, voice_count):
     with tempfile.TemporaryDirectory(dir=WORK) as folder:
         release = Path(folder)
         exe = release / "SiHe.exe"
         subprocess.run([*engine, "--export-release", "Windows", str(exe)], check=True)
         if exe.stat().st_size <= TEMPLATE.stat().st_size:
             raise RuntimeError("Missing embedded pack")
-        smoke([str(exe)], "exe-table")
+        smoke([str(exe)], "exe-table", voice_count)
+        audio_note = "使用原创配乐与合成鸣牌音。仅供内部试玩。"
+        if voice_count:
+            audio_note = "原创配乐与原人物语音。按 V 切换 hisa、kai、sakurai。仅限本地试玩，请勿分发。"
+            shutil.copyfile(stage / "assets/audio/calls/README.txt", release / "语音来源.txt")
         for name in ["godot-LICENSE.txt", "godot-COPYRIGHT.txt"]:
             shutil.copyfile(ROOT / ".tools" / name, release / name)
         for file in ("assets/audio/ui/LICENSE.txt", "art/source/tiles28/vendor/LICENSE.txt"):
@@ -81,8 +86,8 @@ def export_windows(engine, revision, stage):
             "双方各有 12 点生命，血罐记录已经抽走的血量，装满即出局。同时归零可重赛。\n"
             "Esc 暂停或继续，M 静音。减弱特效会保留血罐与结算画面。\n\n"
             "试玩反馈请记录第几局、刚才的操作、是否有看不懂的提示和一场所需时间。\n"
-            "使用原创配乐与合成鸣牌音。仅供内部试玩。\n版本 " + revision[:8] + "\n", encoding="utf-8-sig")
-        target = WORK / ("SiHe-Windows-" + revision[:8])
+            + audio_note + "\n版本 " + revision[:8] + "\n", encoding="utf-8-sig")
+        target = WORK / (("SiHe-LocalVoice-" if voice_count else "SiHe-Windows-") + revision[:8])
         # Keep only the portable files. Godot may also create a console wrapper.
         target.mkdir(exist_ok=True)
         with zipfile.ZipFile(target.with_suffix(".zip"), "w", zipfile.ZIP_DEFLATED) as z:
@@ -95,10 +100,12 @@ def export_windows(engine, revision, stage):
 def build():
     parser = argparse.ArgumentParser()
     parser.add_argument("--exe", action="store_true")
+    parser.add_argument("--local-voices", action="store_true", help="Local play only, include the three original voice packs")
     options = parser.parse_args()
     WORK.mkdir(exist_ok=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    archive = subprocess.check_output(["git", "archive", "--format=zip", revision, "--", *SOURCES], cwd=ROOT)
+    sources = SOURCES + (["assets/audio/calls"] if options.local_voices else [])
+    archive = subprocess.check_output(["git", "archive", "--format=zip", revision, "--", *sources], cwd=ROOT)
     with tempfile.TemporaryDirectory(dir=WORK) as folder:
         stage = Path(folder)
         with zipfile.ZipFile(io.BytesIO(archive)) as z:
@@ -107,6 +114,16 @@ def build():
         for obj in (stage / "assets/models/tenbou").glob("*.obj"):
             obj.with_suffix(".obj.import").write_text('[remap]\nimporter="keep"\n', encoding="utf8")
         preset = PRESET
+        voices = set()
+        if options.local_voices:
+            voices = {f"assets/audio/calls/{v}/{v}_{a}.mp3" for v in ("hisa", "kai", "sakurai")
+                      for a in ("chi", "pon", "kan", "rich", "ron", "tumo")}
+            for name in voices:
+                if not (stage / name).is_file():
+                    raise FileNotFoundError(name)
+                (stage / (name + ".import")).write_text('[remap]\nimporter="keep"\n', encoding="utf8")
+            preset = preset.replace("assets/audio/calls/*,", "").replace(
+                'include_filter="', 'include_filter="assets/audio/calls/*/*.mp3,')
         if options.exe:
             if hashlib.sha256(TEMPLATE.read_bytes()).hexdigest() != TEMPLATE_SHA256:
                 raise RuntimeError("Expected Godot 4.5.1 stable Windows x86_64 release template")
@@ -117,14 +134,14 @@ def build():
         subprocess.run([*engine, "--import"], check=True)
         pack = stage / "sihe.zip"
         subprocess.run([*engine, "--export-pack", "Windows", str(pack)], check=True)
-        verify(pack)
+        verify(pack, voices)
         # Boot outside the source tree. Reject startup errors even if Godot exits with zero.
-        smoke([str(ENGINE), "--main-pack", str(pack)], "pack-table")
-        target = WORK / ("sihe-" + revision[:8] + ".zip")
+        smoke([str(ENGINE), "--main-pack", str(pack)], "pack-table", len(voices))
+        target = WORK / (("sihe-localvoice-pack-" if voices else "sihe-") + revision[:8] + ".zip")
         pack.replace(target)
         print("Verified", target)
         if options.exe:
-            export_windows(engine, revision, stage)
+            export_windows(engine, revision, stage, len(voices))
 
 
 if __name__ == "__main__":
