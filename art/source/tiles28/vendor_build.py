@@ -37,6 +37,52 @@ def face(index: int) -> Image.Image:
 	return im
 
 
+def random_wear(im: Image.Image, seed: int) -> Image.Image:
+	"""每种牌面独立但可复现的边角掉漆与短磨痕，不用同一张磨损模板。"""
+	rng = np.random.default_rng(seed)
+	draw = ImageDraw.Draw(im)
+
+	def on_edge(u: int, v: int, side: int) -> tuple[int, int]:
+		# 局部坐标 u 沿边、v 指向牌面内部，再映射到上下左右四边。
+		if side == 0:
+			return u, v
+		if side == 1:
+			return u, LOW_H - 1 - v
+		if side == 2:
+			return v, u
+		return LOW_W - 1 - v, u
+
+	chip_colors = [(128, 113, 88), (139, 122, 93), (133, 116, 87), (155, 137, 105)]
+	for _ in range(int(rng.integers(4, 8))):
+		side = int(rng.integers(0, 4))
+		span = LOW_W if side < 2 else LOW_H
+		length = int(rng.integers(2, 7))
+		depth = int(rng.integers(1, 4))
+		u = int(rng.integers(length + 1, span - length - 1))
+		points = [
+			(u - length // 2, 0),
+			(u + (length + 1) // 2, 0),
+			(u + length // 3, 1),
+			(u + int(rng.integers(-1, 2)), depth),
+			(u - length // 3, max(1, depth - 1)),
+		]
+		draw.polygon([on_edge(px, py, side) for px, py in points], fill=chip_colors[int(rng.integers(0, len(chip_colors)))])
+		draw.point(on_edge(u + 1, depth + 1, side), fill=(237, 224, 192))
+
+	scratch_colors = [(164, 145, 111), (174, 153, 116), (167, 146, 109), (183, 163, 125)]
+	for _ in range(int(rng.integers(2, 5))):
+		side = int(rng.integers(0, 4))
+		span = LOW_W if side < 2 else LOW_H
+		length = int(rng.integers(3, 10))
+		u = int(rng.integers(4, span - length - 4))
+		v = int(rng.integers(3, 10))
+		drift = int(rng.integers(-1, 2))
+		points = [(u, v), (u + length // 2, v + drift), (u + length, v)]
+		draw.line([on_edge(px, py, side) for px, py in points], fill=scratch_colors[int(rng.integers(0, len(scratch_colors)))], width=1)
+		draw.point(on_edge(u + 1, v - 1, side), fill=(239, 226, 194))
+	return im
+
+
 def stylize(im: Image.Image, index: int) -> Image.Image:
 	"""已确认的五筒试点参数：80×108、每面最多 24 色、轻度 PS1 颗粒与可见边角磨耗。"""
 	low = im.resize((LOW_W, LOW_H), Image.Resampling.LANCZOS)
@@ -72,27 +118,8 @@ def stylize(im: Image.Image, index: int) -> Image.Image:
 	a[dust] = a[dust] * 0.55 + np.array([139, 123, 94], dtype=np.float32) * 0.45
 	low = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB")
 
-	# 边角掉漆和短磨痕；不做大裂纹、血迹或厚污渍。
-	draw = ImageDraw.Draw(low)
-	chips = [
-		([(0, 0), (5, 0), (4, 1), (2, 1), (2, 3), (1, 3), (1, 5), (0, 5)], (128, 113, 88)),
-		([(79, 7), (79, 12), (77, 11), (77, 9), (78, 8)], (139, 122, 93)),
-		([(0, 102), (2, 102), (2, 104), (4, 105), (3, 107), (0, 107)], (133, 116, 87)),
-		([(74, 107), (79, 107), (79, 103), (77, 103), (77, 105), (75, 105)], (126, 109, 82)),
-		([(0, 54), (1, 53), (2, 54), (1, 57), (0, 58)], (155, 137, 105)),
-		([(78, 35), (79, 34), (79, 38), (78, 37)], (149, 131, 99)),
-	]
-	for polygon, color in chips:
-		draw.polygon(polygon, fill=color)
-	draw.point([(5, 1), (3, 4), (76, 8), (4, 102), (73, 106), (2, 53), (77, 34)], fill=(237, 224, 192))
-	for points, color in [
-		([(5, 90), (5, 95), (7, 99)], (164, 145, 111)),
-		([(68, 102), (72, 101), (74, 102)], (174, 153, 116)),
-		([(74, 62), (73, 66), (74, 70)], (167, 146, 109)),
-		([(31, 104), (36, 103), (40, 104)], (183, 163, 125)),
-	]:
-		draw.line(points, fill=color, width=1)
-	draw.point([(6, 90), (8, 98), (69, 101), (75, 63), (32, 103)], fill=(239, 226, 194))
+	# 磨损使用独立种子：每面布局不同，重复构建仍逐像素一致。
+	low = random_wear(low, 19001 + index * 131)
 
 	# 20 色给底、蓝黑/绿油墨与磨损，另固定 4 色保护红色点和赤五。
 	quantized = low.quantize(colors=COLORS - 4, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
