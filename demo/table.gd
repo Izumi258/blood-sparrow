@@ -24,7 +24,7 @@ func ui_root() -> Node:
 
 
 # 三维试玩不再绘制二维牌面与手套动画。开局先码整圈牌墙、掷骰（仅表现既定庄家），再分批起牌；
-# 其余动作直接到位。
+# 后续移动按双方可见信息匹配实体牌。
 # 开局音效不再立即播放，由起牌批次在动作时刻发声。
 func opening_audio() -> void:
 	pass
@@ -32,7 +32,9 @@ func opening_audio() -> void:
 
 func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary, _tap := -1) -> float:
 	if not a.is_empty():
-		return 0.0
+		if ceremony_active or not a.has("rivers") or not b.settlement.is_empty():
+			return 0.0
+		return preload("res://demo/tile_motion.gd").new().play(desk, layer, _old, _now, a, b, sfx)
 	# 仪式期间用整圈牌墙替代对局墙，并拦截输入，避免刷新打断动画。
 	if is_instance_valid(current_ceremony):
 		current_ceremony.queue_free()
@@ -213,17 +215,24 @@ func draw_walls(v: Dictionary) -> void:
 	# 前 17 墩为起牌（已拿走），接着 18 墩常规墙、7 墩王牌；不使用牌不摆。
 	# 常规消耗从牌首逐张发生，王牌区恒为 14 张（杠补后由常规墙尾补入），牌山始终成圈。
 	var kans := maxi(0,v.indicators.size()-1)
-	var used: int = 36-v.remaining
+	# 杠只从常规墙尾补入王牌，不能同时跳过下一张常规摸牌。
+	var used: int = 36-v.remaining-kans
+	var limit := 36-kans
 	var ura: Array = v.result.get("ura_indicators",[])
 	for index in range(17,42):
 		var ring: Dictionary = desk.ring_stack(index)
 		var pos: Vector3 = ring.pos
 		if index < 35:
 			# 常规墙：从牌首侧逐张消耗，单张剩余的墩只画底层贴桌。
-			var left := clampi(2-(used-(index-17)*2),0,2)
+			var slot := (index-17)*2
+			var left := maxi(0, mini(slot+2,limit)-maxi(slot,used))
 			for level in left:
 				var wall := desk.flat(-1,pos.x,pos.z,ring.yaw,level*0.0165)
 				wall.set_meta("pile","live")
+				if level == left-1 and index == 17+used/2:
+					pieces["live_pose"] = wall.transform
+				if level == left-1 and index == 17+(limit-1)/2:
+					pieces["tail_pose"] = wall.transform
 			if index == 17+used/2 and used < 36:
 				pieces["draw_origin"] = desk.camera.unproject_position(pos+Vector3.UP*0.02)
 		else:
@@ -243,7 +252,10 @@ func draw_walls(v: Dictionary) -> void:
 			if bottom_id>=0:
 				bind_piece(bottom_id,bottom)
 			if kans < 4 and from_tail == kans/2:
+				pieces["dead_pose"] = top.transform
 				pieces["replacement_origin"] = desk.camera.unproject_position(pos+Vector3.UP*0.02)
+			if kans > 0 and from_tail == (kans-1)/2:
+				pieces["refill"] = top
 
 
 func bind_piece(key, body: Node3D, action := Callable()) -> Button:
@@ -268,6 +280,7 @@ func bind_piece(key, body: Node3D, action := Callable()) -> Button:
 	for state in ["normal","hover","pressed","disabled"]:
 		node.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	desk.bind(node, body)
+	node.set_meta("rest_pose", body.transform)
 	pieces[key] = node
 	return node
 
@@ -293,6 +306,17 @@ func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candida
 		tag = "岭上" if v.rinshan else "摸"
 	if tag != "":
 		label(tag,int(center.x)-20,int(node.position.y)-20,40,12,GOLD,18).mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func play_tile_sound(key: String, offset: float, pitch: float) -> void:
+	if not ceremony_active:
+		if key == "tile_discard":
+			layer.create_tween().tween_callback(sfx.play.bind(key, offset, pitch)).set_delay(
+				preload("res://demo/tile_motion.gd").DISCARD - 0.02)
+			return
+		if key == "tile_draw" and game.rinshan:
+			return # 补摸音由副露与翻牌动画结束时触发。
+	super(key, offset, pitch)
 
 
 func play_life_down() -> void:

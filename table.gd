@@ -331,7 +331,11 @@ func play_cues(before: Dictionary, after: Dictionary) -> void:
 		if key == "tile_draw" and int(after.get("remaining", 36)) <= 4:
 			offset = 4.0
 			pitch = 1.06
-		sfx.play(key, offset, pitch)
+		play_tile_sound(key, offset, pitch)
+
+
+func play_tile_sound(key: String, offset: float, pitch: float) -> void:
+	sfx.play(key, offset, pitch)
 
 
 func play_life_down() -> void:
