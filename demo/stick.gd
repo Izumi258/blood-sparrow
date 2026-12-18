@@ -106,7 +106,7 @@ func launch(target: Vector3, seat := 0, angle := INF) -> void:
 	rebound = 0.0
 	_running = true
 	settled = false
-	visible = false
+	visible = true
 	_paint()
 
 

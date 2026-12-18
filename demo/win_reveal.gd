@@ -129,7 +129,11 @@ func sample(t: float) -> void:
 	var offset := Vector3(0,0.37,0.236).lerp(Vector3(0,0.215,0.11),cut)
 	var close := Transform3D(Basis.IDENTITY,target+offset).looking_at(target)
 	shots.camera.transform = shots.home.interpolate_with(close,zoom)
-	shots.camera.fov = lerpf(shots.fov,36.0,zoom)
+	# 牌面触桌时短促前冲，再回到原构图，不叠加上一帧偏移。
+	var hit := smoothstep(0.79,0.86,t)-smoothstep(0.86,1.13,t)
+	shots.camera.fov = lerpf(shots.fov,36.0,zoom) - 1.65*hit
+	shots.camera.position.y -= 0.003*hit
+	title.scale = Vector2.ONE*(1.0+0.07*hit)
 	modulate.a = smoothstep(0,0.18,t)-smoothstep(count_at+1.7,count_at+2.16,t)
 	for i in row.size():
 		var node: Node3D = row[i][0]
@@ -146,6 +150,7 @@ func sample(t: float) -> void:
 		node.position.y = 0.014*cos(angle)+0.00825*sin(angle)
 		node.position.z += (1-u)*(0.048 if side<0 else -0.004)*side
 	if not sounded and t >= 0.82:
+		shots.impact.play()
 		tap(0.82)
 		sounded = true
 	for i in pairs.size():

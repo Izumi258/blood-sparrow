@@ -7,10 +7,12 @@ uniform vec2 center;
 uniform vec2 radius;
 uniform float amount;
 uniform float blur;
+uniform float danger;
 
 void fragment() {
 	vec2 d = abs(SCREEN_UV - center) / radius;
 	float edge = smoothstep(0.83, 2.25, length(d * d)) * amount;
 	vec3 c = textureLod(scene, SCREEN_UV, edge * blur).rgb;
-	COLOR = vec4(c * (1.0 - edge * vec3(0.42, 0.45, 0.46)), 1.0);
+	c *= 1.0 - edge * vec3(0.42, 0.45, 0.46);
+	COLOR = vec4(mix(c, vec3(0.26, 0.015, 0.02), edge * danger), 1.0);
 }

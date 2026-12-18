@@ -46,14 +46,24 @@ func run() -> void:
 			g.phase = Round.Phase.RESPONSE
 			g.last_discard = g.hands[seat].pop_back()
 			g.rivers[0] = [97]
+		var shots = table.shots
+		if film:
+			var before := g.view(0)
+			before.riichi = [false,false]
+			before.life = [12,12]
+			table.play_cues(before,g.view(0))
 		table.refresh()
-		await create_timer(0.42).timeout
+		check(shots.stamp.visible == (n != 2),"accepted riichi")
+		var strike = shots.strike
+		table.refresh()
+		check(shots.strike == strike,"no repeated stamp")
+		await create_timer(1.6 if film else 0.42).timeout
 		if seat == 0:
 			table.submit(&"tsumo")
 		else:
 			check(g.act(1,&"ron"),"ron")
 			table.refresh()
-		var shots = table.shots
+		check(not shots.stamp.visible,"clear declaration on win")
 		var fx = shots.reveal
 		if fx == null:
 			push_error("missing reveal")
@@ -71,7 +81,10 @@ func run() -> void:
 			break
 		var seen := 0
 		var scored := false
+		var impact := false
 		while shots.reveal != null:
+			if fx.elapsed >= 0.82 and fx.elapsed < 1.05:
+				impact = fx.sounded and shots.camera.fov < 36.0
 			check(not table.layer.visible and not shots.pump.playing,"early settlement")
 			if fx.flipped > seen:
 				seen += 1
@@ -84,9 +97,13 @@ func run() -> void:
 				scored = not fx.score.text.is_empty()
 				check(fx.row[0][0].basis.z.y > 0.99, "row flat")
 			await process_frame
-		check(scored and seen == g.result.ura_indicators.size(),"complete")
+		check(impact and scored and seen == g.result.ura_indicators.size(),"complete")
+		var loss := false
 		while shots.active:
+			if shots.vital.visible:
+				loss = shots.vital.text.contains("%02d   /   12" % g.life[1-seat])
 			await process_frame
+		check(loss and not shots.vital.visible,"remaining life and reset")
 		check(table.layer.visible and not shots.focus.visible,"return")
 		print("Reveal ",n," indicators ",seen," han ",g.result.han)
 		if film:

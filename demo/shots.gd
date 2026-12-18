@@ -31,6 +31,11 @@ var tension := 0.0
 var pressure := 0.0
 var clock := 0.0
 var reveal: Control
+var declared := [false, false]
+var stamp := Label.new()
+var strike: Tween
+var vital := Label.new()
+var impact := AudioStreamPlayer.new()
 
 
 func mount(desk, background: CanvasLayer) -> void:
@@ -51,6 +56,39 @@ func mount(desk, background: CanvasLayer) -> void:
 	pump.bus = &"SFX"
 	pump.volume_db = -9
 	add_child(pump)
+	impact.bus = &"SFX"
+	impact.volume_db = -8
+	impact.stream = preload("res://demo/pump.gd").thud()
+	add_child(impact)
+	for caption in [stamp, vital]:
+		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		caption.size = Vector2(300,110)
+		caption.pivot_offset = caption.size/2
+		caption.add_theme_font_size_override("font_size", 28)
+		caption.add_theme_color_override("font_outline_color", Color("180e0b"))
+		caption.add_theme_constant_override("outline_size", 7)
+		caption.hide()
+		add_child(caption)
+	stamp.modulate = Color("ffd494")
+	vital.position = Vector2(220,305)
+
+
+func announce(seat: int, double: bool) -> void:
+	if strike:
+		strike.kill()
+	stamp.theme = get_parent().theme
+	stamp.text = "%s   ·   %s\n押注  1  生命" % ["我方" if seat == 0 else "对手", "双立直" if double else "立直"]
+	stamp.position = Vector2(312,336 if seat == 0 else 214)
+	stamp.modulate.a = 1
+	stamp.scale = Vector2.ONE * 1.35
+	stamp.show()
+	strike = create_tween()
+	strike.tween_property(stamp,"scale",Vector2.ONE,0.15).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	strike.tween_interval(0.78)
+	strike.tween_property(stamp,"modulate:a",0.0,0.28)
+	strike.tween_callback(stamp.hide)
 
 
 func _process(delta: float) -> void:
@@ -69,6 +107,7 @@ func sync(game, v: Dictionary, controls: Control) -> void:
 		if timeline:
 			timeline.kill()
 		current = game
+		declared.fill(false)
 		settled = false
 		clock = 0.0
 		pressure = 0.0
@@ -81,8 +120,12 @@ func sync(game, v: Dictionary, controls: Control) -> void:
 	var s: Dictionary = v.settlement
 	if s.is_empty():
 		for i in jars.size():
+			if v.riichi[i] and not declared[i]:
+				announce(i, v.double_riichi[i])
+				declared[i] = true
 			jars[i].sync(v.life[i], v.can_select)
 		return
+	clear_stamp()
 	settled = true
 	var seats := []
 	for i in jars.size():
@@ -116,13 +159,22 @@ func clear_reveal() -> void:
 		reveal = null
 
 
+func clear_stamp() -> void:
+	if strike:
+		strike.kill()
+	stamp.hide()
+
+
 func restore() -> void:
+	clear_stamp()
 	clear_reveal()
 	camera.transform = home
 	backdrop.offset = Vector2.ZERO
 	camera.fov = fov
 	focus.hide()
 	pump.stop()
+	impact.stop()
+	vital.hide()
 	for jar in jars:
 		jar.flow(0.0)
 	active = false
@@ -136,23 +188,31 @@ func queue_shot(jar, before: int, after: int, start: Transform3D) -> void:
 	var audio := preload("res://demo/pump.gd").sound(duration, period)
 	timeline.tween_method(frame.bind(jar, start, 0.0, risk), 0.0, 1.0, approach - 0.28 * risk)
 	timeline.tween_callback(func():
+		vital.theme = get_parent().theme
+		vital.show()
 		pump.stream = audio
 		pump.play()
 	)
 	timeline.tween_method(draw_blood.bind(jar, before, after, duration, period, risk), 0.0, 1.0, duration)
 	timeline.tween_callback(jar.sync.bind(after, true))
 	timeline.tween_interval(hold + 0.40 * risk)
+	timeline.tween_callback(vital.hide)
 	timeline.tween_method(frame.bind(jar, home, 1.0, risk), 1.0, 0.0, return_time)
 
 
 func draw_blood(t: float, jar, before: int, after: int, duration: float, period: float, risk: float) -> void:
 	var beat := fmod(t * duration, period)
-	var pulse := exp(-beat * 14.0) * sin(beat * 46.0)
+	var pulse := preload("res://demo/pump.gd").heartbeat(beat)
 	var ramp := smoothstep(0.0, 0.11, t) * smoothstep(0.0, 0.09, 1.0 - t)
 	var level := lerpf(12 - before, 12 - after, smoothstep(0.06, 1.0, t))
 	jar.fill(level)
 	jar.led.text = "%02d" % floori(level)
-	jar.flow(ramp * (0.84 + pulse * 0.25), t)
+	jar.flow(ramp * (0.76 + pulse * 0.55), t)
+	var life := maxi(after,12-floori(level))
+	vital.text = "%s   ·   生命  −%d\n%02d   /   12" % ["我方" if jar == jars[0] else "对手", before-after, life]
+	vital.modulate = Color("ff674f") if life <= 3 else Color("ffdbab")
+	vital.modulate.a = smoothstep(0,0.09,t)
+	vital.scale = Vector2.ONE * (1.0 + 0.045*pulse*ramp)
 	frame(1.0, jar, home, smoothstep(0.0, 1.0, t), risk, pulse * ramp)
 
 
@@ -173,4 +233,5 @@ func frame(t: float, jar, start: Transform3D, progress: float, risk: float, puls
 	fx.set_shader_parameter("center", center / viewport)
 	fx.set_shader_parameter("radius", Vector2(0.48, 1.06) * height / viewport)
 	fx.set_shader_parameter("amount", u)
+	fx.set_shader_parameter("danger", u*risk*(0.22+0.36*pulse))
 	fx.set_shader_parameter("blur", blur * (0.84 + 0.16 * progress + 0.08 * pulse))

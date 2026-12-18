@@ -23,6 +23,7 @@ func settle(seat: int) -> Dictionary:
 	root.add_child(stick)
 	var slot := Vector3(0, Desk.POOL_Y + Stick.THICK * 0.5, 0)
 	stick.launch(slot, seat)
+	check(stick.visible and not stick.settled, "点棒从出手起可见")
 	var clock := 0.0
 	var peak := 0.0
 	var landed := false
