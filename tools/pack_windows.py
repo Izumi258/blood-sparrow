@@ -1,6 +1,9 @@
-"""Build a Godot Windows resource pack from a committed revision in isolation."""
+"""Build a verified game pack. Pass --exe for a portable Windows x64 build."""
+import argparse
+import hashlib
 import io
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 import zipfile
@@ -8,6 +11,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".work"
 ENGINE = ROOT / ".tools/Godot_v4.5.1-stable_win64_console.exe"
+TEMPLATE = ROOT / ".tools/4.5.1-windows_release_x86_64.exe"
+TEMPLATE_SHA256 = "78ccc576e8f8bffd7ef6ad6f36ebd72a41e609a1052225a55b3407c96ea84065"
 SOURCES = [
     "project.godot", ":(glob)*.gd", ":(glob)*.tscn", "demo", "ui", "rules", "audio",
     "assets/models", "assets/audio/score", "assets/audio/ui",
@@ -44,7 +49,46 @@ def verify(pack):
             raise RuntimeError(f"Missing {required - names}, forbidden {forbidden}, empty {empty}, CRC {crc_error}")
 
 
+def smoke(command, name):
+    log = WORK / (name + ".log")
+    subprocess.run([*command, "--headless", "--log-file", str(log), "--fixed-fps", "60",
+                    "--quit-after", "540", "res://demo/table.tscn", "--", "--original-audio"],
+                   cwd=WORK, check=True, timeout=60)
+    startup, ready, _ = log.read_text(encoding="utf8").partition("stage=deal.ready")
+    if not ready or "ERROR:" in startup:
+        raise RuntimeError(f"Table startup failed, see {log}")
+
+
+def export_windows(engine, revision, stage):
+    with tempfile.TemporaryDirectory(dir=WORK) as folder:
+        release = Path(folder)
+        exe = release / "SiHe.exe"
+        subprocess.run([*engine, "--export-release", "Windows", str(exe)], check=True)
+        if exe.stat().st_size <= TEMPLATE.stat().st_size:
+            raise RuntimeError("Missing embedded pack")
+        smoke([str(exe)], "exe-table")
+        for name in ["godot-LICENSE.txt", "godot-COPYRIGHT.txt"]:
+            shutil.copyfile(ROOT / ".tools" / name, release / name)
+        for file in ("assets/audio/ui/LICENSE.txt", "art/source/tiles28/vendor/LICENSE.txt"):
+            shutil.copyfile(stage / file, release / (Path(file).parent.name + "-LICENSE.txt"))
+        (release / "试玩说明.txt").write_text(
+            "《死和》 Windows 64 位试玩版\n解压全部文件，双击 SiHe.exe 启动。无需安装 Godot。\n"
+            "起手选出 4 张不要的牌，点确认封存。双方各有 12 点生命，血罐装满即出局。\n"
+            "使用原创配乐与合成鸣牌音。仅供内部试玩。\n版本 " + revision[:8] + "\n", encoding="utf-8-sig")
+        target = WORK / ("SiHe-Windows-" + revision[:8])
+        # Keep only the portable files. Godot may also create a console wrapper.
+        target.mkdir(exist_ok=True)
+        with zipfile.ZipFile(target.with_suffix(".zip"), "w", zipfile.ZIP_DEFLATED) as z:
+            for src in [exe, *release.glob("*.txt")]:
+                shutil.copyfile(src, target / src.name)
+                z.write(src, src.name)
+        print("Windows", target)
+
+
 def build():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--exe", action="store_true")
+    options = parser.parse_args()
     WORK.mkdir(exist_ok=True)
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     archive = subprocess.check_output(["git", "archive", "--format=zip", revision, "--", *SOURCES], cwd=ROOT)
@@ -55,23 +99,25 @@ def build():
         # The stick renderer parses OBJ groups itself and needs the original bytes.
         for obj in (stage / "assets/models/tenbou").glob("*.obj"):
             obj.with_suffix(".obj.import").write_text('[remap]\nimporter="keep"\n', encoding="utf8")
-        (stage / "export_presets.cfg").write_text(PRESET, encoding="utf8")
+        preset = PRESET
+        if options.exe:
+            if hashlib.sha256(TEMPLATE.read_bytes()).hexdigest() != TEMPLATE_SHA256:
+                raise RuntimeError("Expected Godot 4.5.1 stable Windows x86_64 release template")
+            preset += f'custom_template/release="{TEMPLATE.as_posix()}"\n'
+            preset += "binary_format/embed_pck=true\napplication/modify_resources=false\n"
+        (stage / "export_presets.cfg").write_text(preset, encoding="utf8")
         engine = [str(ENGINE), "--headless", "--path", str(stage), "--log-file", str(WORK / "pack.log")]
         subprocess.run([*engine, "--import"], check=True)
         pack = stage / "sihe.zip"
         subprocess.run([*engine, "--export-pack", "Windows", str(pack)], check=True)
         verify(pack)
         # Boot outside the source tree. Reject startup errors even if Godot exits with zero.
-        log = WORK / "pack-table.log"
-        subprocess.run([str(ENGINE), "--headless", "--main-pack", str(pack), "--log-file", str(log),
-                        "--fixed-fps", "60", "--quit-after", "540", "res://demo/table.tscn",
-                        "--", "--original-audio"], cwd=WORK, check=True, timeout=60)
-        startup, ready, _ = log.read_text(encoding="utf8").partition("stage=deal.ready")
-        if not ready or "ERROR:" in startup:
-            raise RuntimeError(f"Table startup failed, see {log}")
+        smoke([str(ENGINE), "--main-pack", str(pack)], "pack-table")
         target = WORK / ("sihe-" + revision[:8] + ".zip")
         pack.replace(target)
         print("Verified", target)
+        if options.exe:
+            export_windows(engine, revision, stage)
 
 
 if __name__ == "__main__":
