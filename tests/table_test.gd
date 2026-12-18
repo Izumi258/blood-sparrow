@@ -445,6 +445,11 @@ func check_walls(desk) -> void:
 			if kans < 4:
 				var pos: Vector3 = desk.ring_stack(41-kans/2).pos
 				check(table.pieces.replacement_origin.is_equal_approx(desk.camera.unproject_position(pos+Vector3.UP*0.02)), "岭上从牌尾两墩补摸")
+			if kans > 0:
+				var fill: Node3D = table.pieces.refill
+				check(fill.position.is_equal_approx(table.pieces.dead_pose.origin), "补牌补回摸空的那一墩")
+				check(is_equal_approx(fill.position.x, desk.ring_stack(41-(kans-1)/2).pos.x), "补牌落在 41、40 号墩")
+				check(fill.get_meta("pile") == "dead", "补牌进王山")
 	desk.clear_tiles()
 	table.call("draw_walls", {"remaining":0, "indicators":[0,1,2,3,4], "result":{"ura_indicators":[5,6,7,8,9]}})
 	for i in 5:

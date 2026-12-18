@@ -257,11 +257,15 @@ func draw_walls(v: Dictionary) -> void:
 				bind_piece(top_id,top)
 			if bottom_id>=0:
 				bind_piece(bottom_id,bottom)
-			if kans < 4 and from_tail == kans/2:
+			# 岭上牌依次从 41、40 号墩上层摸出；摸出后由牌尾最后一张补回同一墩，
+			# 王山恒为 14 张，下一次岭上摸出的就是刚补进去的那张。
+			var rinshan: int = maxi(0,(kans-1)/2)
+			if from_tail == rinshan:
 				pieces["dead_pose"] = top.transform
+				if kans > 0 and kans <= 4:
+					pieces["refill"] = top
+			if kans < 4 and from_tail == kans/2:
 				pieces["replacement_origin"] = desk.camera.unproject_position(pos+Vector3.UP*0.02)
-			if kans > 0 and from_tail == (kans-1)/2:
-				pieces["refill"] = top
 
 
 func bind_piece(key, body: Node3D, action := Callable()) -> Button:
@@ -416,10 +420,22 @@ func show_win(r: Dictionary) -> void:
 	ids.sort()
 	ids.append(r.tile)
 	# 胜方牌列摆在本人一侧：近端平放，远端转 180° 面向玩家，避免与对方摊开的手牌重叠。
+	# 和牌的那张（末张）在桌面内横转 90°，一眼看出和的是哪一张；整列按实际宽度重新居中。
 	var side := 1.0 if r.winner == 0 else -1.0
+	var yaw := PI if r.winner else 0.0
+	var widths := []
+	var span := 0.0
 	for i in ids.size():
-		var x := (i-(ids.size()-1)*0.5)*desk.PITCH*side
-		bind_piece(ids[i],desk.flat(ids[i],x,0.232*side,0.0 if r.winner == 0 else PI))
+		var width := 0.028 if i == ids.size()-1 else 0.021
+		widths.append(width)
+		span += width + (0.0005 if i < ids.size()-1 else 0.0)
+	var cursor := -span*0.5
+	for i in ids.size():
+		var width: float = widths[i]
+		var x := (cursor+width*0.5)*side
+		var pose := yaw + (PI/2 if i == ids.size()-1 else 0.0)
+		bind_piece(ids[i],desk.flat(ids[i],x,0.232*side,pose))
+		cursor += width+0.0005
 	if shots.reveal != null:
 		shots.reveal.attach(self, ids)
 	var names := []

@@ -96,6 +96,12 @@ func run() -> void:
 			if fx.elapsed > fx.count_at + 0.25:
 				scored = not fx.score.text.is_empty()
 				check(fx.row[0][0].basis.z.y > 0.99, "row flat")
+				# 和牌张在列尾横置 90°，与相邻牌留出完整宽度，不重叠。
+				var last: Node3D = fx.row.back()[0]
+				var next: Node3D = fx.row[fx.row.size()-2][0]
+				check(absf(last.basis.x.z) > 0.99, "winning tile sideways")
+				check(absf(next.basis.x.z) < 0.01, "other tiles face player")
+				check(absf(last.position.x-next.position.x) > 0.024, "sideways tile keeps a gap")
 			await process_frame
 		check(impact and scored and seen == g.result.ura_indicators.size(),"complete")
 		var loss := false

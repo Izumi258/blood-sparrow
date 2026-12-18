@@ -51,7 +51,8 @@ func play(board, layer: Control, old: Dictionary, now: Dictionary, a: Dictionary
 			if sound and b.rinshan:
 				layer.create_tween().tween_callback(sound.play.bind("tile_draw")).set_delay(start)
 		if b.rinshan and previous.has("tail_pose") and now.has("refill"):
-			fly(now.refill, previous.tail_pose, start+0.09, 0.25, 0.036)
+			# 岭上牌摸出后，再把牌尾最后一张补进刚才摸空的那一墩。
+			fly(now.refill, previous.tail_pose, start+0.30, 0.24, 0.030)
 	if duration <= 0:
 		return 0.0
 	# Close the vacated hand slots only once the departing tiles clear their neighbours.
