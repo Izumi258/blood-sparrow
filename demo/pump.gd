@@ -1,6 +1,23 @@
 extends RefCounted
 
 
+# 濒死双心音。终局只保留最后一拍，随后按胜负奏出不同余音。
+static func last_note(outcome: StringName) -> AudioStreamWAV:
+	var samples := PackedFloat32Array()
+	samples.resize(8000 if outcome == &"" else 44800)
+	var hz := 220.0 if outcome == &"win" else (82.4 if outcome == &"loss" else 146.8)
+	for i in samples.size():
+		var t := i/16000.0
+		var body := sin(TAU*68*t) + 0.35*sin(TAU*136*t)
+		var value := body * (heartbeat(t) if outcome == &"" else exp(-t*12))
+		if t > 0.58:
+			var u := t-0.58
+			var bell := sin(TAU*hz*u) + 0.48*sin(TAU*hz*2.01*u)
+			value += bell * smoothstep(0,0.012,u)*exp(-1.8*u)*smoothstep(0,0.22,2.8-t)
+		samples[i] = value
+	return preload("res://audio/synth.gd").wav(samples,16000)
+
+
 static func heartbeat(beat: float) -> float:
 	var second := maxf(beat-0.15,0.0)
 	return exp(-beat*17) + 0.58*smoothstep(0,0.005,second)*exp(-second*23)

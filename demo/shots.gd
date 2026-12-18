@@ -36,6 +36,7 @@ var stamp := Label.new()
 var strike: Tween
 var vital := Label.new()
 var impact := AudioStreamPlayer.new()
+var finale := preload("res://demo/finale.gd").new()
 
 
 func mount(desk, background: CanvasLayer) -> void:
@@ -60,6 +61,8 @@ func mount(desk, background: CanvasLayer) -> void:
 	impact.volume_db = -8
 	impact.stream = preload("res://demo/pump.gd").thud()
 	add_child(impact)
+	add_child(finale)
+	finale.mount(jars)
 	for caption in [stamp, vital]:
 		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -119,6 +122,7 @@ func sync(game, v: Dictionary, controls: Control) -> void:
 		+ (0.25 if true in v.riichi else 0.0), 0.0, 1.0)
 	var s: Dictionary = v.settlement
 	if s.is_empty():
+		finale.watch(v.life)
 		for i in jars.size():
 			if v.riichi[i] and not declared[i]:
 				announce(i, v.double_riichi[i])
@@ -126,6 +130,7 @@ func sync(game, v: Dictionary, controls: Control) -> void:
 			jars[i].sync(v.life[i], v.can_select)
 		return
 	clear_stamp()
+	finale.reset()
 	settled = true
 	var seats := []
 	for i in jars.size():
@@ -148,7 +153,8 @@ func sync(game, v: Dictionary, controls: Control) -> void:
 		reveal.begin(self, v, timeline)
 		timeline.tween_callback(clear_reveal)
 	for seat in seats:
-		queue_shot(jars[seat], s.before[seat], s.after[seat], camera.transform if seat == seats.front() else home)
+		var start := camera.transform if seat == seats.front() else home
+		queue_shot(jars[seat],s.before[seat],s.after[seat],start,s if seat == seats.back() else {})
 	timeline.tween_callback(restore)
 
 
@@ -166,6 +172,7 @@ func clear_stamp() -> void:
 
 
 func restore() -> void:
+	finale.reset()
 	clear_stamp()
 	clear_reveal()
 	camera.transform = home
@@ -181,7 +188,7 @@ func restore() -> void:
 	hud.show()
 
 
-func queue_shot(jar, before: int, after: int, start: Transform3D) -> void:
+func queue_shot(jar, before: int, after: int, start: Transform3D, last: Dictionary) -> void:
 	var risk := 0.65 * (1.0 - after / 12.0) + 0.35 * minf((before - after) / 6.0, 1.0)
 	var duration := drain_base + per_unit * (before - after)
 	var period := lerpf(0.84, 0.48, risk)
@@ -197,6 +204,8 @@ func queue_shot(jar, before: int, after: int, start: Transform3D) -> void:
 	timeline.tween_callback(jar.sync.bind(after, true))
 	timeline.tween_interval(hold + 0.40 * risk)
 	timeline.tween_callback(vital.hide)
+	if not last.is_empty() and last.outcome != &"continue":
+		finale.enqueue(timeline,last,get_parent().duel.number,get_parent().theme)
 	timeline.tween_method(frame.bind(jar, home, 1.0, risk), 1.0, 0.0, return_time)
 
 
