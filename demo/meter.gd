@@ -4,8 +4,14 @@ const Display = preload("res://demo/readout.gd")
 const BRASS := Color("b88650")
 const IRON := Color("353632")
 const SEAL := Color("171615")
-const SIZE := 0.55
+const SIZE := 0.46
 const HALF_WIDTH := 0.161*SIZE
+# 桌子边框宽 90 毫米（外框 830、绒面 650）。底座缩放后必须正好铺满边框，
+# 所以底座深度按 1/SIZE 反推，并把整台机器抬到右侧木框上，底座压进木面约 4 毫米。
+const RAIL := 0.090
+const BASE_DEPTH := RAIL/SIZE
+const BASE_FRONT := 0.050
+const RAIL_CENTER := 0.370
 var displays := []
 var face := Node3D.new()
 var enamel := ShaderMaterial.new()
@@ -15,11 +21,15 @@ func mount(desk) -> void:
 	name = "BloodMeter"
 	desk.add_child(self)
 	# 局部 +Z 是表盘正面，转向桌面左侧；局部 +X 指向玩家。
-	position = Vector3(0.302,0.014,-0.038)
+	# 整台机器落在右侧木框上：底座中心对准边框中心线，前沿仍是局部 +Z 的 0.050。
+	position = Vector3(RAIL_CENTER+(BASE_FRONT-BASE_DEPTH/2)*SIZE,0.014,-0.038)
 	scale = Vector3.ONE*SIZE
 	rotation.y = -PI/2
 	enamel.shader = preload("res://demo/enamel.gdshader")
-	desk.box(self,Vector3(0,-0.003,-0.032),Vector3(0.322,0.012,0.164),SEAL)
+	desk.box(self,Vector3(0,-0.0049,BASE_FRONT-BASE_DEPTH/2),Vector3(0.322,0.0163,BASE_DEPTH),SEAL)
+	# 两道黄铜压条沿底座长边压住木框，让计数器看起来是嵌进边框而不是摆上去。
+	for side in [-1,1]:
+		desk.box(self,Vector3(0,0.0038,BASE_FRONT-BASE_DEPTH/2+side*(BASE_DEPTH/2-0.002)),Vector3(0.318,0.0014,0.0034),BRASS)
 	desk.box(self,Vector3(0,0.011,-0.033),Vector3(0.312,0.018,0.155),IRON)
 	desk.box(self,Vector3(0,0.063,-0.025),Vector3(0.302,0.096,0.048),IRON)
 	add_child(face)
