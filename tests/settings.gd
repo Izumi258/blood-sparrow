@@ -83,6 +83,22 @@ func run() -> void:
 	check(fresh.bottom_hints, "底部提示偏好持久化")
 	check(is_equal_approx(fresh.music_level,0.27) and is_equal_approx(fresh.effects_level,0.63),"分轨音量持久化")
 	fresh.free()
+	var leave: Button = null
+	for node in dialog.find_children("*", "Button", true, false):
+		if node.text == "返回开始菜单":
+			leave = node
+	check(leave != null, "暂停面板有返回开始菜单入口")
+	if leave != null:
+		leave.pressed.emit()
+		await process_frame
+		var ask: ConfirmationDialog = null
+		for node in table.get_children():
+			if node is ConfirmationDialog and node.title == "返回开始菜单":
+				ask = node
+		check(ask != null, "返回菜单需要二次确认")
+		if ask != null:
+			ask.queue_free()
+			await process_frame
 	dialog.hide()
 	await process_frame
 	await process_frame

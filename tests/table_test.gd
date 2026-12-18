@@ -320,6 +320,7 @@ func check_win() -> void:
 	find_button("自摸  ·  3 番").pressed.emit()
 	check(game.result.action == &"tsumo" and playable().is_empty(), "自摸终局")
 	check(game.life == [11, 0] and game.pool == 0 and game.settlement.outcome == &"win", "胜利与取注")
+	check(find_button("返回开始菜单") != null, "终局可返回开始菜单")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://win.png")

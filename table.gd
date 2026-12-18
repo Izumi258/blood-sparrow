@@ -53,6 +53,7 @@ var tutorial_on := true
 var tutorial_text := ""
 # 道具效果提示：使用道具后显示在底部情报条，超时后只保留持续情报。
 const NOTICE_MS := 9000
+const MENU_SCENE := "res://ui/menu.tscn"
 var notice_text := ""
 var notice_ms := 0
 # 音效：声音开关与音量、提示开关一起持久化到 settings_path；测试用临时路径或空路径。
@@ -226,6 +227,14 @@ func settings_dialog() -> void:
 			save_settings())
 		box.add_child(reduced)
 	box.add_child(resume)
+	var leave := Button.new()
+	leave.text = "返回开始菜单"
+	leave.pressed.connect(confirm_leave_to_menu)
+	leave.custom_minimum_size = Vector2(180, 34)
+	leave.add_theme_stylebox_override("normal", style(Color("16211e")))
+	leave.add_theme_stylebox_override("hover", style(Color("2a3a35")))
+	leave.add_theme_color_override("font_color", MUTED)
+	box.add_child(leave)
 	var margin := MarginContainer.new()
 	for edge in ["left","right","top","bottom"]:
 		margin.add_theme_constant_override("margin_"+edge,16)
@@ -348,6 +357,28 @@ func confirm_restart() -> void:
 	dialog.ok_button_text = "重新开场"
 	dialog.cancel_button_text = "继续对战"
 	dialog.confirmed.connect(func(): start(randi()))
+	dialog.confirmed.connect(dialog.queue_free)
+	dialog.canceled.connect(dialog.queue_free)
+	add_child(dialog)
+	dialog.popup_centered()
+
+
+## 放弃当前整场对局，回到开始菜单。与“重新开场”不同，不回牌桌。
+func leave_to_menu() -> void:
+	get_tree().paused = false
+	pause_dialog = null
+	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+## 暂停面板里的返回入口再确认一次，避免误触丢掉整场进度。
+func confirm_leave_to_menu() -> void:
+	var dialog := ConfirmationDialog.new()
+	dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	dialog.title = "返回开始菜单"
+	dialog.dialog_text = "当前整场对局不会保存，确定离开？"
+	dialog.ok_button_text = "离开"
+	dialog.cancel_button_text = "留下"
+	dialog.confirmed.connect(leave_to_menu)
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
 	add_child(dialog)
@@ -843,6 +874,8 @@ func show_settlement(v: Dictionary) -> void:
 	else:
 		button("平局重赛" if s.outcome == &"tie" else "再来一场",
 			Rect2(972, 624, 226, 60), func(): start(randi()), GOLD, INK, 20)
+	# 整场结束或中途想放弃时都能回到开始菜单；本场进度不保存。
+	button("返回开始菜单", Rect2(972, 688, 226, 28), leave_to_menu, JADE, TEXT, 13)
 
 
 func draw_surface() -> void:
