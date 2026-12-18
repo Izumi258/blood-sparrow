@@ -312,7 +312,8 @@ func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candida
 	var x: float = (v.hand.find(id)-(v.hand.size()-1)*0.5)*desk.PITCH
 	x += gap*0.5 if v.drawn==id else -gap*0.5
 	var marked: bool = id in v.marked
-	var body := desk.upright(id,x,0.228,0.28)
+	# 我方手牌贴近近端桌沿，与近边牌山拉开距离，读牌时不再夹在牌山与托盘之间。
+	var body := desk.upright(id,x,0.240,0.28)
 	if marked:
 		body.position.y += 0.012
 	var node := bind_piece(id,body,callback)
@@ -471,7 +472,8 @@ func show_win(r: Dictionary) -> void:
 	ids.sort()
 	ids.append(r.tile)
 	# 胜方牌列摆在本人一侧：近端平放，远端转 180° 面向玩家，避免与对方摊开的手牌重叠。
-	# 和牌的那张（末张）在桌面内横转 90°，一眼看出和的是哪一张；整列按实际宽度重新居中。
+	# 和牌的那张（末张）横转 90° 占满宽度，一眼看出和的是哪一张；整列按实际宽度重新居中。
+	# 横置由 win_reveal 在整排推倒之后完成，这里只给出最终朝向与槽位。
 	var side := 1.0 if r.winner == 0 else -1.0
 	var yaw := PI if r.winner else 0.0
 	var widths := []
@@ -485,7 +487,7 @@ func show_win(r: Dictionary) -> void:
 		var width: float = widths[i]
 		var x := (cursor+width*0.5)*side
 		var pose := yaw + (PI/2 if i == ids.size()-1 else 0.0)
-		bind_piece(ids[i],desk.flat(ids[i],x,0.232*side,pose))
+		bind_piece(ids[i],desk.flat(ids[i],x,0.244*side,pose))
 		cursor += width+0.0005
 	if shots.reveal != null:
 		shots.reveal.attach(self, ids)

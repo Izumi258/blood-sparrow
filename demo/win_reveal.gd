@@ -2,6 +2,9 @@ extends Control
 
 const FLIP := 0.78
 const FIRST := 1.62
+# 和牌张横置在整排推倒平放之后：先与整排同向落下，停一拍再原地横转 90°。
+const SIDE := 1.06
+const SIDE_LEN := 0.30
 const Tiles = preload("res://rules/tiles.gd")
 const Yaku = preload("res://rules/yaku.gd")
 const HALF := PI / 2
@@ -11,6 +14,8 @@ var settlement: Dictionary
 var indicators: Array
 var row := []
 var pairs := []
+var flat_end: Transform3D
+var side_end: Transform3D
 var from_river: Transform3D
 var elapsed := 0.0
 var count_at := 0.0
@@ -100,6 +105,13 @@ func attach(table, ids: Array) -> void:
 	for id in ids:
 		var body: Node3D = table.desk.bindings[table.pieces[id]]
 		row.append([body,body.transform])
+	# 和牌张的最终姿态是横置；推倒阶段先退回排内普通牌位，落定后再转到横置槽位。
+	side_end = row.back()[1]
+	flat_end = side_end
+	if row.size() > 1:
+		var prev: Transform3D = row[row.size()-2][1]
+		var step := 0.021 if result.winner == 0 else -0.021
+		flat_end = Transform3D(prev.basis,Vector3(prev.origin.x+step,side_end.origin.y,side_end.origin.z))
 	from_river = table.pieces.get("ron_origin",row.back()[1])
 	for i in result.ura_indicators.size():
 		var id: int = result.ura_indicators[i]
@@ -121,7 +133,7 @@ func sample(t: float) -> void:
 	elapsed = t
 	var side := 1.0 if result.winner == 0 else -1.0
 	var zoom := smoothstep(0,0.77,t)-smoothstep(count_at+1.63,count_at+2.2,t)
-	var target := Vector3(0,0,0.232*side)
+	var target := Vector3(0,0,0.244*side)
 	var cut := 0.0
 	if not pairs.is_empty():
 		cut = smoothstep(FIRST-0.68,FIRST+0.15,t)-smoothstep(count_at+0.1,count_at+0.92,t)
@@ -140,17 +152,24 @@ func sample(t: float) -> void:
 	for i in row.size():
 		var node: Node3D = row[i][0]
 		var end: Transform3D = row[i][1]
-		if i == row.size()-1 and result.action == &"ron":
+		var winning := i == row.size()-1
+		var rest := flat_end if winning else end
+		if winning and result.action == &"ron":
 			var travel := smoothstep(0.05,0.54,t)
-			node.transform = from_river.interpolate_with(end,travel)
+			node.transform = from_river.interpolate_with(rest,travel)
 			node.position.y += 0.064*sin(PI*travel)
-			continue
-		var u := smoothstep(0.32,0.83,t-i*0.004)
-		var angle := u*HALF
-		node.transform = end
-		node.basis = end.basis*Basis(Vector3.RIGHT,HALF-angle)
-		node.position.y = 0.014*cos(angle)+0.00825*sin(angle)
-		node.position.z += (1-u)*(0.048 if side<0 else -0.004)*side
+		else:
+			var u := smoothstep(0.32,0.83,t-i*0.004)
+			var angle := u*HALF
+			node.transform = rest
+			node.basis = rest.basis*Basis(Vector3.RIGHT,HALF-angle)
+			node.position.y = 0.014*cos(angle)+0.00825*sin(angle)
+			node.position.z += (1-u)*(0.048 if side<0 else -0.004)*side
+		if winning and t > SIDE:
+			# 整排已平放：和牌张原地横转，滑进为它留出的横置槽位。
+			var turn := smoothstep(SIDE,SIDE+SIDE_LEN,t)
+			node.basis = Basis(Quaternion(flat_end.basis).slerp(Quaternion(side_end.basis),turn))
+			node.position = flat_end.origin.lerp(side_end.origin,turn)
 	if not sounded and t >= 0.82:
 		shots.impact.play()
 		tap(0.82)

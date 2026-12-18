@@ -82,6 +82,7 @@ func run() -> void:
 		var seen := 0
 		var scored := false
 		var impact := false
+		var fallen := false
 		while shots.reveal != null:
 			if fx.elapsed >= 0.82 and fx.elapsed < 1.05:
 				impact = fx.sounded and shots.camera.fov < 36.0
@@ -93,6 +94,12 @@ func run() -> void:
 					check(fx.pairs[seen][1].basis.z.y < -0.99,"early indicator")
 				if seen == 1 and not film:
 					table.refresh()
+			# 推倒收尾、横转开始之前：和牌张与整排同向平放，此时还没横过来。
+			if fx.elapsed > fx.SIDE-0.12 and fx.elapsed < fx.SIDE:
+				var lying: Node3D = fx.row.back()[0]
+				check(absf(lying.basis.x.z) < 0.01 and lying.basis.z.y > 0.99,
+					"winning tile falls with the row")
+				fallen = true
 			if fx.elapsed > fx.count_at + 0.25:
 				scored = not fx.score.text.is_empty()
 				check(fx.row[0][0].basis.z.y > 0.99, "row flat")
@@ -103,6 +110,7 @@ func run() -> void:
 				check(absf(next.basis.x.z) < 0.01, "other tiles face player")
 				check(absf(last.position.x-next.position.x) > 0.024, "sideways tile keeps a gap")
 			await process_frame
+		check(fallen, "winning tile lies flat before turning")
 		check(impact and scored and seen == g.result.ura_indicators.size(),"complete")
 		var loss := false
 		while shots.active:
