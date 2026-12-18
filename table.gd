@@ -40,6 +40,10 @@ var choosing := false
 var declaration := -1
 var guide_enabled := true
 var bottom_hints := false
+# 不需要选择就能推进的动作自动执行：没有吃碰杠和机会时过牌、立直后摸切。
+# 逐帧检查按钮的界面测试可以关掉，规则与 AI 不依赖这个开关。
+const AUTO_WAIT := 0.8
+var auto_actions := true
 # 试玩记录：界面只负责在建立对局/小局、确认封存和小局结束时上报；测试需替换为空路径实例或 null。
 var playtest: Playtest
 var selection_started_ms := 0
@@ -303,24 +307,56 @@ func submit(action: StringName, id = -1) -> void:
 		elif action == &"item":
 			sfx.play("item")
 	var delay := play_hands(old, pieces, before, own, id if action == &"toggle" else -1)
-	var turns := 0
-	while own.actor == 1 and own.phase != Round.Phase.END and turns < 64:
-		turns += 1
-		await get_tree().create_timer(maxf(delay, 0.35 if own.phase == Round.Phase.RESPONSE else 0.65)).timeout
-		if current != game:
+	# 对手行动与自动动作交替推进，直到重新轮到玩家或小局结束。
+	var steps := 0
+	while steps < 128:
+		steps += 1
+		var forced := _forced_action(own) if auto_actions else &""
+		if forced != &"":
+			# 先让牌桌动画走完，玩家才看得见对手打了什么、自己摸了什么。
+			await get_tree().create_timer(AUTO_WAIT).timeout
+			if current != game or current.phase == Round.Phase.END:
+				return
+			own = current.view(0)
+			if _forced_action(own) != forced:
+				continue
+			old = pieces
+			before = own
+			if not current.act(0, forced, own.drawn if forced == &"discard" else -1):
+				return
+			refresh()
+			own = current.view(0)
+			play_cues(before, own)
+			delay = play_hands(old, pieces, before, own)
+		elif own.actor == 1 and own.phase != Round.Phase.END:
+			await get_tree().create_timer(maxf(delay, 0.35 if own.phase == Round.Phase.RESPONSE else 0.65)).timeout
+			if current != game:
+				return
+			old = pieces
+			before = own
+			Opponent.play(current)
+			var after_ai := current.view(0)
+			var ai_notice := ItemsUI.notice(before, after_ai, 1)
+			if ai_notice != "":
+				notice_text = ai_notice
+				notice_ms = Time.get_ticks_msec()
+			refresh()
+			own = after_ai
+			play_cues(before, own)
+			delay = play_hands(old, pieces, before, own)
+		else:
 			return
-		old = pieces
-		before = own
-		Opponent.play(current)
-		var after_ai := current.view(0)
-		var ai_notice := ItemsUI.notice(before, after_ai, 1)
-		if ai_notice != "":
-			notice_text = ai_notice
-			notice_ms = Time.get_ticks_msec()
-		refresh()
-		own = after_ai
-		play_cues(before, own)
-		delay = play_hands(old, pieces, before, own)
+
+
+## 不需要选择、但回合必须推进的动作：无吃碰杠和机会时过牌，立直后摸切。
+## 只读取本人视图；有空动作时返回空串，界面照常显示按钮。
+func _forced_action(v: Dictionary) -> StringName:
+	if not v.offer.has("action") and v.options.is_empty():
+		if v.can_pass:
+			return &"pass"
+		if v.can_discard and v.riichi[0] and v.drawn >= 0:
+			return &"discard"
+	return &""
 
 
 ## 按前后视图差异播放事件音；最后四张的摸牌声略抬高，呼应规划中的紧张感要求。
@@ -749,6 +785,8 @@ func refresh() -> void:
 	layer.size = Vector2(1280, 720)
 	ui_root().add_child(layer)
 	var v := game.view(0)
+	# 自动动作由 submit 的循环执行，这里同步收起多余的按钮与可点牌，避免玩家重复确认。
+	var forced := _forced_action(v) if auto_actions else &""
 	if sfx != null:
 		sfx.ambient_on()
 		# 任一方立直时压低环境声，让牌声与点棒更突出。
@@ -767,7 +805,7 @@ func refresh() -> void:
 			callback = submit.bind(&"toggle", id)
 		elif id in candidates:
 			callback = choose_riichi.bind(true, id)
-		elif not choosing and v.can_discard and (id >> 2) not in v.blocked and (not v.riichi[0] or id == v.drawn):
+		elif not choosing and v.can_discard and forced == &"" and (id >> 2) not in v.blocked and (not v.riichi[0] or id == v.drawn):
 			callback = submit.bind(&"discard", id)
 		var x: int = left + i * 68 + 4 + (gap if id == v.drawn else 0)
 		if v.result.is_empty() or v.result.winner != 0:
@@ -836,24 +874,32 @@ func refresh() -> void:
 	elif v.can_pass:
 		if v.phase == Round.Phase.KAN_RESPONSE:
 			bottom_hint("对手准备加杠  ·  " + faces([v.pending_tile]), 48, 633, 406, 21, GOLD)
-			bottom_hint("过牌后对手完成加杠并补摸", 440, 636, 540, 17, MUTED)
-			button("过 · 允许加杠", Rect2(1030, 630, 208, 56), submit.bind(&"pass", -1), GOLD, INK)
+			if forced == &"pass":
+				bottom_hint("无抢杠机会，自动过牌", 440, 636, 540, 17, MUTED)
+			else:
+				bottom_hint("过牌后对手完成加杠并补摸", 440, 636, 540, 17, MUTED)
+				button("过 · 允许加杠", Rect2(1030, 630, 208, 56), submit.bind(&"pass", -1), GOLD, INK)
 		else:
 			bottom_hint("对手打出  ·  " + faces([v.last_discard]), 24, 636, 260, 20, GOLD)
 			if v.options.is_empty():
-				bottom_hint("末巡，过牌后流局" if v.remaining == 0 else "过牌后自动摸牌",
-					370, 638, 540, 17, MUTED)
+				if forced == &"pass":
+					bottom_hint("末巡，自动过牌后流局" if v.remaining == 0 else "无吃碰杠和机会，自动过牌",
+						370, 638, 540, 17, MUTED)
+				else:
+					bottom_hint("末巡，过牌后流局" if v.remaining == 0 else "过牌后自动摸牌",
+						370, 638, 540, 17, MUTED)
 			show_options(v.options)
-			button("过 · 流局" if v.remaining == 0 else "过 · 摸牌",
-				Rect2(1030, 630, 208, 56), submit.bind(&"pass", -1), GOLD, INK, 20)
+			if forced == &"":
+				button("过 · 流局" if v.remaining == 0 else "过 · 摸牌",
+					Rect2(1030, 630, 208, 56), submit.bind(&"pass", -1), GOLD, INK, 20)
 	elif v.can_discard:
 		if not v.options.is_empty():
-			bottom_hint("可开杠，或点击手牌舍出", 24, 640, 260, 18, GOLD)
+			bottom_hint("可暗杠，或点击新摸的牌摸切" if v.riichi[0] else "可开杠，或点击手牌舍出", 24, 640, 300, 18, GOLD)
 			show_options(v.options)
 		elif v.drawn < 0:
 			bottom_hint("吃碰后直接出牌，本巡不能换打同牌或替代牌", 100, 631, 1080, 21, GOLD)
 		else:
-			bottom_hint("立直中，点击新摸的牌摸切" if v.riichi[0] else ("最后一摸，点击手牌舍出" if v.remaining == 0 else "轮到你了，点击一张手牌舍出"),
+			bottom_hint("立直中，自动摸切" if forced == &"discard" else ("立直中，点击新摸的牌摸切" if v.riichi[0] else ("最后一摸，点击手牌舍出" if v.remaining == 0 else "轮到你了，点击一张手牌舍出")),
 				100, 631, 1080, 22, GOLD)
 	else:
 		bottom_hint("等待对手响应…" if v.phase != Round.Phase.DISCARD else "对手正在选择舍牌…",

@@ -64,6 +64,8 @@ func run() -> void:
 	log_before = real_log_state()
 	table = Table.new()
 	table.playtest = Playtest.new("")
+	# 逐帧核对按钮与可点牌：关掉自动过牌与自动摸切，由用例自己推进响应阶段。
+	table.auto_actions = false
 	win.add_child(table)
 	await process_frame
 	note_match_id()

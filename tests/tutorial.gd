@@ -17,9 +17,9 @@ const BAR := Rect2(80, 580, 1150, 24)
 const T_SELECT := "点选 4 张封存：封存牌本局不回牌墙、不入牌河、不计舍牌；选满后点右下「确认封存」。"
 const T_CHOOSING := "选择立直：点标记为可立直的牌，再点「确认立直」；「取消」不扣生命，「直接打出」为默听。"
 const T_OFFER := "和牌机会出现：先点上方和牌按钮，和牌优先于道具；不想和牌按下方提示操作。"
-const T_PASS := "对手舍牌：可按下方按钮吃/碰/杠或和牌；不行动就点右下「过 · 摸牌」或「过 · 流局」。"
-const T_KAN := "对手申请加杠：可抢杠和牌，或点下方「过 · 允许加杠」；过牌后对手补摸。"
-const T_RIICHI := "立直中：只能摸切新摸的牌或和牌，不能再使用道具；立直在右下。"
+const T_PASS := "对手舍牌：有吃/碰/杠或和牌机会时按下方按钮；都没有时自动过牌，不用点「过」。"
+const T_KAN := "对手申请加杠：可抢杠和牌；没有和牌机会时自动过牌，过牌后对手补摸。"
+const T_RIICHI := "立直中：摸到什么就自动摸切；只有可暗杠或自摸、荣和时才会出现按钮。"
 const T_RINSHAN := "杠后补摸：本次不能换牌、不能使用道具；点这张岭上牌舍出。"
 const T_AFTER_CALL := "吃碰后直接出牌：本次不能换牌或替代牌，也不能使用道具；点一张手牌舍出。"
 const T_USED := "本次已使用道具，本巡不能再换；点一张手牌舍出；立直在右下。"
@@ -42,6 +42,8 @@ func run() -> void:
 	# 必须在 add_child 之前替换：_ready() 只在 playtest == null 时新建默认真实日志记录器。
 	table.playtest = Playtest.new("")
 	table.settings_path = ""
+	# 本用例逐帧核对引导文案：关掉自动过牌与自动摸切，否则响应阶段会自行推进。
+	table.auto_actions = false
 	root.add_child(table)
 	await process_frame
 	Engine.time_scale = 4.0
@@ -84,6 +86,7 @@ func fresh_table() -> void:
 	table = Table.new()
 	table.playtest = Playtest.new("")
 	table.settings_path = ""
+	table.auto_actions = false
 	root.add_child(table)
 	await process_frame
 

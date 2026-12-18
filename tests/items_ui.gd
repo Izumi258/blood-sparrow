@@ -28,6 +28,8 @@ func run() -> void:
 	table = Table.new()
 	# 必须在 add_child 之前替换：_ready() 只会在 playtest == null 时新建默认真实日志记录器。
 	table.playtest = Playtest.new("")
+	# 逐帧核对道具按钮与手牌可点范围：关掉自动过牌与自动摸切，由用例自己推进响应阶段。
+	table.auto_actions = false
 	root.add_child(table)
 	await process_frame
 	Engine.time_scale = 4.0

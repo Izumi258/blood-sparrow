@@ -32,6 +32,25 @@ func playable() -> Array:
 	)
 
 
+func wait_until(condition: Callable, limit := 6000) -> bool:
+	var deadline := Time.get_ticks_msec() + limit
+	while Time.get_ticks_msec() < deadline:
+		if condition.call():
+			return true
+		await process_frame
+	return condition.call()
+
+
+# 自动动作（过牌、摸切）发生在 submit 的推进循环里，界面不会有按钮；这里等牌局自己往前走。
+func wait_turn(v: Dictionary) -> bool:
+	var key := state_key(v)
+	return await wait_until(func(): return table.game.view(0).phase == Round.Phase.END or state_key(table.game.view(0)) != key)
+
+
+func state_key(v: Dictionary) -> String:
+	return "%d|%d|%d|%d|%d|%d" % [v.phase, v.actor, v.remaining, v.hand.size(), v.last_discard, v.rivers[0].size()]
+
+
 func select_four() -> void:
 	check(find_button("确认封存").disabled and playable().size() == 17, "初始可选牌")
 	for i in 4:
@@ -79,17 +98,18 @@ func finish_round(seed_value: int) -> void:
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png("user://calls.png")
 			call_button.pressed.emit()
-		elif v.phase == Round.Phase.KAN_RESPONSE:
-			find_button("过 · 允许加杠").pressed.emit()
 		elif v.can_pass:
-			var pass_button := find_button("过 · 流局" if v.remaining == 0 else "过 · 摸牌")
-			check(playable().is_empty() and pass_button != null, "只能过牌")
-			if not pass_button:
-				return
+			# 没有吃碰杠和机会：界面自动过牌，不再显示「过」按钮，也不用玩家点击。
+			check(playable().is_empty() and find_button("过 · 流局") == null and find_button("过 · 摸牌") == null,
+				"无机会时不显示过牌按钮")
 			if v.remaining == 0 and DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png("user://last_discard.png")
-			pass_button.pressed.emit()
+			check(await wait_turn(v), "自动过牌推进牌局")
+		elif v.can_discard and playable().is_empty():
+			# 立直中：摸到什么就自动摸切，手牌不可点，也没有多余按钮。
+			check(v.riichi[0], "手牌不可点只可能是立直自动摸切")
+			check(await wait_turn(v), "自动摸切推进牌局")
 		elif v.can_discard and not playable().is_empty():
 			check(playable().size() == v.hand.filter(func(id): return (id >> 2) not in v.blocked).size(), "禁打牌")
 			playable().front().pressed.emit()
@@ -197,6 +217,29 @@ func check_win() -> void:
 		check(game.result.winner == 0 and game.phase == Round.Phase.END, "响应和牌终局")
 
 
+## 立直后自动摸切：宣告、对手响应、摸牌，全程不点牌，摸到的那张由界面自动舍出。
+func check_auto_mochikiri() -> void:
+	table.start(2, false)
+	var game := table.game
+	# 摸七索补齐七八九索，打东后单骑白：与当巡立直用例同一手牌。
+	game.hands[0] = [8, 12, 16, 20, 24, 28, 48, 52, 56, 72, 76, 80, 96, 68]
+	game.actor = 0
+	game.drawn = 68
+	game.phase = Round.Phase.DISCARD
+	table.refresh()
+	find_button("东").pressed.emit()
+	find_button("确认立直").pressed.emit()
+	check(game.declaring == 0 and game.rivers[0] == [80], "宣告立直并舍出东")
+	check(await wait_until(func(): return game.view(0).riichi[0] and game.view(0).can_discard),
+		"对手响应后己方摸牌")
+	var v := game.view(0)
+	var drawn: int = v.drawn
+	check(drawn >= 0 and playable().is_empty(), "立直摸切：手牌不可点")
+	check(find_button("过 · 摸牌") == null and find_button("过 · 流局") == null, "立直摸切：不显示按钮")
+	check(await wait_until(func(): return game.discards[0].size() >= 2), "摸到的牌被自动舍出")
+	check(game.discards[0].size() >= 2 and game.discards[0][1] == drawn >> 2, "自动舍出的正是摸到的那张")
+
+
 func check_match_end() -> void:
 	for life in [[1, 1], [1, 3], [6, 4]]:
 		table.start(2, false)
@@ -210,7 +253,9 @@ func check_match_end() -> void:
 		g.hands = [[0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48],
 			[1, 5, 9, 13, 17, 21, 25, 29, 33, 37, 41, 45, 49]]
 		table.refresh()
-		find_button("过 · 流局").pressed.emit()
+		# 末巡且没有吃碰杠和机会：过牌由界面自动完成，不再有「过」按钮；这里触发同一次动作。
+		check(find_button("过 · 流局") == null, "末巡无机会不显示过牌按钮")
+		table.submit(&"pass", -1)
 		if life[0] == 1:
 			var tie: bool = life[1] == 1
 			check(g.settlement.outcome == (&"tie" if tie else &"loss"), "平局与落败")
@@ -233,6 +278,7 @@ func run() -> void:
 	await check_choices()
 	await check_immediate_riichi()
 	await check_win()
+	await check_auto_mochikiri()
 	check_match_end()
 	var seeds := {}
 	for i in 128:

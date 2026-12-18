@@ -19,11 +19,11 @@ static func describe(v: Dictionary, choosing: bool, phase: int) -> String:
 		return "和牌机会出现：先点上方和牌按钮，和牌优先于道具；不想和牌按下方提示操作。"
 	if v.can_pass:
 		if phase == Round.Phase.KAN_RESPONSE:
-			return "对手申请加杠：可抢杠和牌，或点下方「过 · 允许加杠」；过牌后对手补摸。"
-		return "对手舍牌：可按下方按钮吃/碰/杠或和牌；不行动就点右下「过 · 摸牌」或「过 · 流局」。"
+			return "对手申请加杠：可抢杠和牌；没有和牌机会时自动过牌，过牌后对手补摸。"
+		return "对手舍牌：有吃/碰/杠或和牌机会时按下方按钮；都没有时自动过牌，不用点「过」。"
 	if v.can_discard:
 		if v.riichi[0]:
-			return "立直中：只能摸切新摸的牌或和牌，不能再使用道具；立直在右下。"
+			return "立直中：摸到什么就自动摸切；只有可暗杠或自摸、荣和时才会出现按钮。"
 		if v.rinshan:
 			return "杠后补摸：本次不能换牌、不能使用道具；点这张岭上牌舍出。"
 		if v.drawn < 0:
