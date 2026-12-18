@@ -13,8 +13,10 @@ func run():
 	assert(tile.mesh.get_aabb().position.is_equal_approx(Vector3(-.0105,0,-.00825)))
 	assert(tile.mesh.get_surface_count() == 2)
 	for s in 2:
-		var tex = tile.mesh.surface_get_material(s).albedo_texture
+		var surface_material := tile.mesh.surface_get_material(s) as StandardMaterial3D
+		var tex = surface_material.albedo_texture
 		assert(tex != null and tex.get_size() == Vector2(1024,672))
+		assert(surface_material.texture_filter == BaseMaterial3D.TEXTURE_FILTER_NEAREST)
 	for i in Rules.COUNT:
 		var k := Tile.slot(i)
 		assert(k == int(ref.ids[i]))

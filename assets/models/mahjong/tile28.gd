@@ -21,7 +21,9 @@ func _init(id: int = -1) -> void:
 		shared = model.mesh
 		scene.free()
 		for s in shared.get_surface_count():
-			if shared.surface_get_material(s).resource_name == "Face":
+			var material := shared.surface_get_material(s) as StandardMaterial3D
+			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+			if material.resource_name == "Face":
 				front = s
 		assert(front >= 0)
 	mesh = shared
