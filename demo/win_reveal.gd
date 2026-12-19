@@ -171,7 +171,9 @@ func move_stack(pair: Array, phase: float) -> void:
 	var pick := clampf((phase-0.52)/0.46,0,1)
 	var arc := 4*pick*(1-pick)
 	var slide := smoothstep(0,1,pick)
-	top.position = top.position.lerp(beside.origin,slide)+Vector3(0,0.039,-0.008)*arc
+	# 表牌先向手牌侧让开，再回收到最终排位，避免和翻转中的里牌重叠。
+	var gap := Vector3.BACK*0.060*(1.0-slide)
+	top.position = top.position.lerp(beside.origin,slide)+gap+Vector3(0,0.052,-0.008)*arc
 	top.basis = Basis(Vector3.RIGHT,0.16*arc)*top.basis.slerp(beside.basis,slide)
 	if phase < 0.60:
 		return
