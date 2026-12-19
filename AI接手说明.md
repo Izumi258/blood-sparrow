@@ -2,13 +2,13 @@
 
 2026-12-18 · Windows 中文单机 · Godot 4.5.1 stable 标准版 · GDScript
 
-目前到 **M4 第一人称三维内部试玩**。已有从选牌、对战、跨局结算到整场胜负和重赛的流程，可直接试玩。最近的游戏提交是 ce9b38a，以下状态以该版本为准。接手时先看最新 Git 记录，后续提交可能已改变现场。
+目前到 **M4 第一人称三维内部试玩**。已有从选牌、对战、跨局结算到整场胜负和重赛的流程，可直接试玩。最近的游戏提交是 c09627e，以下状态以该版本为准。接手时先看最新 Git 记录，后续提交可能已改变现场。
 
 ## 先从哪里开始
 
 1. 主工作区 E:\AIgame。先读 AGENTS.md 和 ANGENTS.md，再看本文件、README.md 和项目规划.txt。规划包含多轮历史方案，旧的血罐、手部动画和立直操作已被后续决定取代。
 2. 用户第一次做游戏，中文沟通，常规技术和设计由开发 AI 决定。每次修改前看 git status --short --branch、git log -5 --oneline 和相关差异，跑基线。修改后复验，按路径或分块暂存，审阅 git diff --cached 并运行 git diff --cached --check，按独立目标本地提交，报告短哈希、验证和遗漏。阶段变化同步项目规划。未经授权不推送、不改写历史。
-3. 看已打包版本可运行 .work\SiHe-LocalVoice-01b7530d\SiHe.exe（01b7530 旧包）。桌面和抽血特写见 .work\meter-desk.png、.work\meter-close.png。以上是本机产物，克隆仓库不会自动带过去。E:\AIgame-stable 是单独的稳定工作树，交接时已同步到 ce9b38a。
+3. 看已打包版本可运行 .work\SiHe-LocalVoice-c09627e3\SiHe.exe。旧版桌面和抽血特写见 .work\meter-desk.png、.work\meter-close.png。以上是本机产物，克隆仓库不会自动带过去。E:\AIgame-stable 是单独的稳定工作树，交接时已同步到 c09627e。
 4. 看开发现场可双击 3D牌桌试玩.cmd，或在 Godot 打开 project.godot 按 F5 进入菜单。直接看牌桌可打开 demo/table.tscn 按 F6。退出后不续存整场对局，设置和试玩统计另行保存。
 
 ## 必须延续的体验
@@ -30,12 +30,12 @@
 | 桌面、牌材质、道具、对手和房间 | demo/desk.gd、assets/models/mahjong/tile28.gd、demo/item_tray.gd、demo/room.gd |
 | 动作与结算 | demo/ceremony.gd、demo/tile_motion.gd、riichi_ui.gd、demo/win_reveal.gd、demo/shots.gd、demo/finale.gd |
 | 抽血装置 | demo/meter.gd 管尺寸、位置和管路，demo/readout.gd 管字形、换算和泵联动。改名字时同步字形和 demo/table.gd 中的座位提示 |
-| 音频、统计和导出 | audio/sfx.gd、rules/playtest.gd、tools/pack_windows.py |
+| 音频、统计和导出 | audio/sfx.gd、audio/shutdown.gd、rules/playtest.gd、tools/pack_windows.py |
 
 ## 当前现场和建议顺序
 
-1. **先区分工作区与稳定版。** 交接前已有未提交的骰子、灯光、道具、桌面和菜单改动，涉及 demo/ceremony.gd、demo/desk.gd、demo/item_tray.gd、demo/table.tscn、ui/menu.gd。另有未跟踪的 ui/patina.gd、ui/patina.gdshader、art/source/style_check.gd、debug-round-end-crash.md、麻将牌面.jpg 等。不要清理或整仓暂存。菜单和场景依赖 patina 文件，若接续这轮美术，先对比稳定版同机位截图并检查依赖是否完整。
-2. **优先验证稳定性。** 曾反馈打完一小局闪退。交接时在稳定版运行 tests/round_transition.gd，模拟六次流局并点击下一局，进入第七局，生命延续，零失败。上轮计数器、三维桌面、抽血镜头、和牌、终幕和道具测试通过。打包启动验证到发牌完成。部分测试退出有 ObjectDB 警告，原声 EXE 退出日志还报告两个资源被占用。尚未证明与闪退相关。建议再用独立 EXE 手打和牌、流局、跨局和终局，保留退出码和独立日志，另在干净 Windows 机器复测。
+1. **先区分工作区与稳定版。** 交接前已有未提交的骰子、灯光、道具、桌面和菜单改动，涉及 demo/ceremony.gd、demo/desk.gd、demo/item_tray.gd、demo/table.tscn、ui/menu.gd。另有未跟踪的 ui/patina.gd、ui/patina.gdshader、art/source/style_check.gd、debug-round-end-crash.md、麻将牌面.jpg 等。另有未提交的牌声 WAV 和生成脚本调整，打包仅使用 Git 已提交素材。不要清理或整仓暂存。菜单和场景依赖 patina 文件，若接续这轮美术，先对比稳定版同机位截图并检查依赖是否完整。
+2. **优先验证稳定性。** 曾反馈打完一小局闪退。c09627e 在稳定副本通过菜单、音频及连续六次流局换局测试，含暂停时重复关闭窗口。原语音和普通 Windows EXE 均完成无窗口发牌及正常退出检查，未再报资源占用。退出修复尚不能解释此前的换局闪退。建议用独立 EXE 实战和牌、流局、跨局和终局，保留退出码及独立日志，另在干净 Windows 机器复测。
 3. **再评估节奏。** 项目规划记录同组种子各 256 场模拟，带道具平均 14.637 小局，无道具 7.582 小局。先收集真人场长、道具使用和计数器可读性反馈，再决定是否调整。目标整场 20 至 40 分钟，尚未实测确认。更多对手属于后续计划。
 
 ## 本机常用命令
