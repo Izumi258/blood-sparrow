@@ -80,7 +80,7 @@ func begin(host, view: Dictionary, timeline: Tween) -> void:
 	caption(detail,Rect2(48,59,1190,42),19,"e6e1cd")
 	caption(score,Rect2(480,10,750,52),27,"ffae82")
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	count_at = FIRST + FLIP*result.ura_indicators.size()
+	count_at = FIRST + FLIP*ceili(result.ura_indicators.size()/2.0)
 	var length := count_at + 2.2
 	timeline.tween_method(sample,0.0,length,length)
 
@@ -153,32 +153,34 @@ func move_stack(pair: Array, phase: float) -> void:
 	var beside: Transform3D = pair[2]
 	var finish: Transform3D = pair[3]
 	var start: Vector3 = pair[4]
-	var base := finish.origin - Vector3.BACK*2*(HALF_HEIGHT+DEPTH)
+	var yaw := Basis(Vector3.UP,atan2(-finish.basis.x.z,finish.basis.x.x))
+	var reach := yaw.z*HALF_HEIGHT
 	# 先垂直拔出，再越过邻墩。整墩共用位移，表牌始终贴住里牌。
 	var carry := smoothstep(0.09,0.35,phase)
 	var lift := clampf(phase/0.40,0,1)
-	under.position = start.lerp(base,carry)
+	# 先贴近下框落桌，再向内带一个牌长，给下短边翻转留出空间。
+	var pull := smoothstep(0.44,0.60,phase)
+	under.position = start.lerp(finish.origin,carry)-reach*2*pull
 	under.position.y += 0.060*4*lift*(1-lift)
-	under.basis = Basis(Vector3.RIGHT,HALF)
-	top.transform = beside
+	var facing := Basis.IDENTITY.slerp(yaw,carry)
+	under.basis = facing*Basis(Vector3.RIGHT,HALF)
 	top.position = under.position+Vector3.UP*2*DEPTH
-	if phase < 0.45:
+	top.basis = facing*Basis(Vector3.RIGHT,-HALF)
+	if phase < 0.52:
 		return
-	var pick := clampf((phase-0.45)/0.43,0,1)
+	var pick := clampf((phase-0.52)/0.37,0,1)
 	var arc := 4*pick*(1-pick)
-	top.position = top.position.lerp(beside.origin,smoothstep(0.48,0.88,phase))
-	top.position += Vector3(0,0.045,-0.022)*arc
-	top.basis = Basis(Vector3.RIGHT,0.22*arc)*beside.basis
-	# 翻到直立时由窄端的第一条棱换到另一条棱，两段都保持接触桌面。
-	var u := clampf((phase-0.56)/0.36,0,1)
-	var angle := PI*u*(0.55+0.45*u)
+	var slide := smoothstep(0,1,pick)
+	top.position = top.position.lerp(beside.origin,slide)+Vector3(0,0.039,-0.008)*arc
+	top.basis = Basis(Vector3.RIGHT,0.16*arc)*top.basis.slerp(beside.basis,slide)
+	if phase < 0.60:
+		return
+	# 短端厚度中线为固定转轴，牌心沿半圆越过支点，不在直立时换轴。
+	var u := clampf((phase-0.60)/0.32,0,1)
 	var bounce := clampf((phase-0.92)/0.075,0,1)
-	angle -= 0.065*4*bounce*(1-bounce)
-	var edge := DEPTH if angle<HALF else -DEPTH
-	var pivot := base.z+HALF_HEIGHT+DEPTH-edge
-	under.position.y = HALF_HEIGHT*sin(angle)+edge*cos(angle)
-	under.position.z = pivot-HALF_HEIGHT*cos(angle)+edge*sin(angle)
-	under.basis = Basis(Vector3.RIGHT,HALF+angle)
+	var angle := PI*u*(0.65+0.35*u)-0.055*4*bounce*(1-bounce)
+	under.basis = yaw*Basis(Vector3.RIGHT,HALF+angle)
+	under.position = finish.origin-reach-under.basis.y*HALF_HEIGHT
 
 
 func sample(t: float) -> void:
@@ -193,7 +195,7 @@ func sample(t: float) -> void:
 		var center: Vector3 = (pairs.front()[3].origin+pairs.back()[3].origin)*0.5
 		var middle: Vector3 = (pairs.back()[4]+center)*0.5
 		middle.z = 0.235
-		target = target.lerp(middle.lerp(center-Vector3.BACK*0.05,push),cut)
+		target = target.lerp(middle.lerp(center-Vector3.BACK*0.034,push),cut)
 	var offset := Vector3(0,0.37,0.236).lerp(Vector3(0,0.38,0.13).lerp(Vector3(0,0.255,0.095),push),cut)
 	var close := Transform3D(Basis.IDENTITY,target+offset).looking_at(target)
 	shots.camera.transform = shots.home.interpolate_with(close,zoom)
@@ -236,14 +238,14 @@ func sample(t: float) -> void:
 		tap(1.08)
 		landed = true
 	for i in pairs.size():
-		var phase := clampf((t-FIRST-i*FLIP)/FLIP,0,1)
+		var phase := clampf((t-FIRST-floori(i/2.0)*FLIP)/FLIP,0,1)
 		move_stack(pairs[i],phase)
 		if phase >= 0.40 and moved <= i:
 			tap(0.86)
-			moved = i+1
+			moved = mini(i+2,pairs.size())
 		if phase >= 0.92 and flipped <= i:
 			tap(1.0+i*0.055)
-			flipped = i+1
+			flipped = moved
 	var counting := t >= count_at
 	detail.text = summary if counting else ""
 	if not counting and not pairs.is_empty() and t>=FIRST-0.2:

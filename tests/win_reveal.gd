@@ -93,22 +93,24 @@ func run() -> void:
 				var pair: Array = fx.pairs[i]
 				var top: Node3D = pair[0]
 				var under: Node3D = pair[1]
-				var phase: float = (fx.elapsed-fx.FIRST)/fx.FLIP-i
+				var phase: float = (fx.elapsed-fx.FIRST)/fx.FLIP-floori(i/2.0)
 				if phase < 0.44:
 					check((top.position-under.position).is_equal_approx(Vector3.UP*0.0165),"carry both tiles")
-				if phase > 0.40 and phase < 1.0:
-					var height := absf(under.basis.y.y)*0.014+absf(under.basis.z.y)*0.00825
-					check(absf(under.position.y-height)<0.00001,"short edge touches felt")
-				if phase > 0.57 and phase < 0.70:
-					check(top.position.y>0.05 and under.position.x>0.15,"lift top on right")
+				if phase >= 0.40 and phase <= 0.44:
+					check(under.position.is_equal_approx(pair[3].origin),"stack lands by rail")
+				if phase >= 0.60:
+					var pivot := under.transform*Vector3(0,0.014,0)
+					check(pivot.is_equal_approx(pair[3]*Vector3(0,0.014,0)),"fixed short edge")
+				if phase > 0.64 and phase < 0.76:
+					check(top.position.y>0.045 and top.position.z<0.28,"lift top toward hand")
 				if phase >= 1.0:
 					check(top.transform.is_equal_approx(pair[2]) and under.transform.is_equal_approx(pair[3]),"pair settled")
 			if fx.flipped > seen:
-				seen += 1
+				seen = mini(seen+2,fx.pairs.size())
 				check(fx.flipped == seen,"order")
 				if seen < fx.pairs.size():
 					check(fx.pairs[seen][1].basis.z.y < -0.99,"early indicator")
-				if seen == 1 and not film:
+				if seen == 2 and not film:
 					table.refresh()
 			# 推倒收尾、横转开始之前：和牌张与整排同向平放，此时还没横过来。
 			if fx.elapsed > fx.SIDE-0.12 and fx.elapsed < fx.SIDE:

@@ -585,4 +585,5 @@ func check_walls(desk) -> void:
 	for i in 5:
 		var front: Node3D = desk.bindings[table.pieces[i]]
 		var back: Node3D = desk.bindings[table.pieces[i+5]]
-		check(back.position.is_equal_approx(front.position+Vector3.FORWARD*0.032), "里指示与表指示逐墩对齐")
+		check(absf(back.position.x-front.position.x)<=0.0011 and back.position.z-front.position.z>0.030
+			and back.position.z+0.015<desk.MAT/2, "表里指示成对同列，里牌靠下框且不压框")
