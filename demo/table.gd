@@ -473,7 +473,8 @@ func refresh() -> void:
 	var slot := 0
 	for node in layer.get_children():
 		if node.has_meta("item_key"):
-			node.size = Vector2(80,44)
+			# 道具移到桌角后按钮跟着变小，只罩住模型本身，不压手牌与左下对局信息。
+			node.size = Vector2(96,30)
 			node.position = desk.camera.unproject_position(desk.sockets[slot])-node.size*0.5
 			node.visible = game.phase != Round.Phase.END
 			tray.decorate(node, slot, view)

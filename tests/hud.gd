@@ -86,6 +86,11 @@ func run() -> void:
 	var tray = table.tray
 	check(tray.opponent_models.size() == tray.models.size(), "对手道具与己方数量一致")
 	check(absf(table.desk.opponent_sockets[0].z + table.desk.sockets[0].z) < 0.0001, "对手道具槽与己方镜像")
+	# 道具槽贴着两侧桌角：比手牌更靠外、比牌山更靠近桌框。
+	check(absf(table.desk.sockets[0].x) > 0.21, "道具槽在手牌外侧")
+	check(absf(table.desk.sockets[2].z) > 0.24 and absf(table.desk.sockets[2].z) < 0.31, "己方道具槽落在近端桌角")
+	check(absf(table.desk.opponent_sockets[2].z) > 0.24 and absf(table.desk.opponent_sockets[2].z) < 0.31,
+		"对手道具槽落在远端桌角")
 	check(absf(tray.opponent_models[0].position.z - table.desk.opponent_sockets[0].z - 0.006) < 0.0001,
 		"对手道具摆在自己的槽位")
 	table.game.items[1] = [1,0,2,0,0,0]
