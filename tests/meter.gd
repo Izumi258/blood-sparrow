@@ -1,8 +1,16 @@
 extends SceneTree
 
+var failures := 0
+
 
 func _init() -> void:
 	run.call_deferred()
+
+
+func check(ok: bool, message: String) -> void:
+	if not ok:
+		failures += 1
+		push_error(message)
 
 
 func capture(view: String) -> void:
@@ -27,6 +35,16 @@ func run() -> void:
 	var shots = table.shots
 	var player = shots.displays[0]
 	var enemy = shots.displays[1]
+	# 屏幕布局：名字缩小后左对齐贴左上角，名字与示数之间有一条分隔线；
+	# 示数为上下两行分数，分子是已抽出的血量，分母是致死血量。
+	check(player.marks.size() == player.NAMES[player.seat].length() and player.marks[0].position.x < -0.04,
+		"名字左对齐到屏幕左侧")
+	check(player.marks[0].scale.x < 0.011, "名字字号缩小")
+	check(player.rules.size() == 2 and player.rules[0].position.y < player.NAME_Y
+		and player.rules[0].position.y > player.digits[0].position.y, "名字与示数之间有分隔线")
+	check(player.digits.size() == 8 and player.digits[0].position.y > player.digits[4].position.y,
+		"示数为分子在上、分母在下的分数")
+	check(player.LIMIT == 1200, "分母为满血 12 点的致死血量")
 	g.life = [9,5]
 	table.refresh()
 	await create_timer(0.6).timeout
@@ -44,6 +62,7 @@ func run() -> void:
 	player.sync(10)
 	await create_timer(0.6).timeout
 	ok = ok and player.amount == 200
+	ok = ok and failures == 0
 	print("Meter check: ",ok)
 	if ok:
 		current_scene = table
