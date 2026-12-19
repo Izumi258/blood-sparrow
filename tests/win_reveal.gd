@@ -83,6 +83,8 @@ func run() -> void:
 		var scored := false
 		var impact := false
 		var fallen := false
+		var lifted := false
+		var tipped := false
 		while shots.reveal != null:
 			if fx.elapsed >= 0.82 and fx.elapsed < 1.05:
 				impact = fx.sounded and shots.camera.fov < 36.0
@@ -100,17 +102,27 @@ func run() -> void:
 				check(absf(lying.basis.x.z) < 0.01 and lying.basis.z.y > 0.99,
 					"winning tile falls with the row")
 				fallen = true
+			if fx.elapsed > 0.57 and fx.elapsed < 0.80:
+				var first: Node3D = fx.row[0][0]
+				var edge := first.transform * Vector3(0,-0.014,-0.00825)
+				check(absf(edge.y)<0.00001 and absf(absf(edge.z)-0.258)<0.00001,"pivot stays on felt")
+				tipped = true
+			if fx.elapsed > fx.SIDE+0.15 and fx.elapsed < fx.SIDE+0.27:
+				var airborne: Node3D = fx.row.back()[0]
+				check(airborne.position.y > 0.045 and absf(airborne.basis.x.z) > 0.1,"turn above row")
+				lifted = true
 			if fx.elapsed > fx.count_at + 0.25:
 				scored = not fx.score.text.is_empty()
 				check(fx.row[0][0].basis.z.y > 0.99, "row flat")
 				# 和牌张在列尾横置 90°，与相邻牌留出完整宽度，不重叠。
 				var last: Node3D = fx.row.back()[0]
 				var next: Node3D = fx.row[fx.row.size()-2][0]
+				check(fx.landed and last.transform.is_equal_approx(fx.side_end),"settled in slot")
 				check(absf(last.basis.x.z) > 0.99, "winning tile sideways")
 				check(absf(next.basis.x.z) < 0.01, "other tiles face player")
 				check(absf(last.position.x-next.position.x) > 0.024, "sideways tile keeps a gap")
 			await process_frame
-		check(fallen, "winning tile lies flat before turning")
+		check(tipped and fallen and lifted, "tip, rest and lift")
 		check(impact and scored and seen == g.result.ura_indicators.size(),"complete")
 		var loss := false
 		while shots.active:

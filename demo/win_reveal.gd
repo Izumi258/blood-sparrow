@@ -1,10 +1,10 @@
 extends Control
 
 const FLIP := 0.78
-const FIRST := 1.62
-# 和牌张横置在整排推倒平放之后：先与整排同向落下，停一拍再原地横转 90°。
+const FIRST := 2.12
 const SIDE := 1.06
-const SIDE_LEN := 0.30
+const LAND := SIDE + 0.42
+const HALF_HEIGHT := 0.014
 const Tiles = preload("res://rules/tiles.gd")
 const Yaku = preload("res://rules/yaku.gd")
 const HALF := PI / 2
@@ -21,6 +21,7 @@ var elapsed := 0.0
 var count_at := 0.0
 var flipped := 0
 var sounded := false
+var landed := false
 var title := Label.new()
 var detail := Label.new()
 var score := Label.new()
@@ -110,7 +111,7 @@ func attach(table, ids: Array) -> void:
 	flat_end = side_end
 	if row.size() > 1:
 		var prev: Transform3D = row[row.size()-2][1]
-		var step := 0.021 if result.winner == 0 else -0.021
+		var step := 0.0215 if result.winner == 0 else -0.0215
 		flat_end = Transform3D(prev.basis,Vector3(prev.origin.x+step,side_end.origin.y,side_end.origin.z))
 	from_river = table.pieces.get("ron_origin",row.back()[1])
 	for i in result.ura_indicators.size():
@@ -129,6 +130,20 @@ func tap(pitch: float) -> void:
 		sound.play("tile_discard",-3.0,pitch)
 
 
+func place_winner(node: Node3D, t: float, side: float) -> void:
+	# 先提离相邻牌，再向外带腕横转，落桌前收回到槽位。
+	var u := clampf((t-SIDE)/(LAND-SIDE),0.0,1.0)
+	var turn := smoothstep(0.18,0.85,u)
+	var arc := 4*u*(1-u)
+	node.transform = flat_end.interpolate_with(side_end,turn)
+	node.position += Vector3(side*0.009*turn,0.043,side*0.012)*arc
+	node.basis = node.basis*Basis(Vector3.RIGHT,-0.24*arc)
+	if t >= LAND:
+		var bounce := clampf((t-LAND)/0.085,0.0,1.0)
+		node.transform = side_end
+		node.position.y += 0.0016*4*bounce*(1-bounce)
+
+
 func sample(t: float) -> void:
 	elapsed = t
 	var side := 1.0 if result.winner == 0 else -1.0
@@ -136,7 +151,7 @@ func sample(t: float) -> void:
 	var target := Vector3(0,0,0.244*side)
 	var cut := 0.0
 	if not pairs.is_empty():
-		cut = smoothstep(FIRST-0.68,FIRST+0.15,t)-smoothstep(count_at+0.1,count_at+0.92,t)
+		cut = smoothstep(LAND+0.10,FIRST+0.15,t)-smoothstep(count_at+0.1,count_at+0.92,t)
 		target = target.lerp(Vector3(0.025,0,0.183),cut)
 	var offset := Vector3(0,0.37,0.236).lerp(Vector3(0,0.215,0.11),cut)
 	var close := Transform3D(Basis.IDENTITY,target+offset).looking_at(target)
@@ -154,26 +169,31 @@ func sample(t: float) -> void:
 		var end: Transform3D = row[i][1]
 		var winning := i == row.size()-1
 		var rest := flat_end if winning else end
-		if winning and result.action == &"ron":
+		if winning and t >= SIDE:
+			place_winner(node,t,side)
+		elif winning and result.action == &"ron":
 			var travel := smoothstep(0.05,0.54,t)
 			node.transform = from_river.interpolate_with(rest,travel)
 			node.position.y += 0.064*sin(PI*travel)
 		else:
-			var u := smoothstep(0.32,0.83,t-i*0.004)
-			var angle := u*HALF
+			# 绕靠桌心的底棱加速翻倒。两端先受力，中间稍迟，触桌后沿同一棱轻弹。
+			var delay := mini(i,row.size()-1-i)*0.008 + (i%3)*0.003
+			var dt := t-0.82-delay
+			var u := clampf(1.0+dt/0.39,0.0,1.0)
+			var bounce := clampf(dt/0.09,0.0,1.0)
+			var angle := HALF*u*u - 0.075*4*bounce*(1-bounce)
+			var depth := rest.origin.y
 			node.transform = rest
 			node.basis = rest.basis*Basis(Vector3.RIGHT,HALF-angle)
-			node.position.y = 0.014*cos(angle)+0.00825*sin(angle)
-			node.position.z += (1-u)*(0.048 if side<0 else -0.004)*side
-		if winning and t > SIDE:
-			# 整排已平放：和牌张原地横转，滑进为它留出的横置槽位。
-			var turn := smoothstep(SIDE,SIDE+SIDE_LEN,t)
-			node.basis = Basis(Quaternion(flat_end.basis).slerp(Quaternion(side_end.basis),turn))
-			node.position = flat_end.origin.lerp(side_end.origin,turn)
+			node.position.y = HALF_HEIGHT*cos(angle)+depth*sin(angle)
+			node.position.z += side*(HALF_HEIGHT*(1-sin(angle))+depth*cos(angle))
 	if not sounded and t >= 0.82:
 		shots.impact.play()
 		tap(0.82)
 		sounded = true
+	if not landed and t >= LAND:
+		tap(1.08)
+		landed = true
 	for i in pairs.size():
 		var phase := clampf((t-FIRST-i*FLIP)/FLIP,0,1)
 		var top: Node3D = pairs[i][0]
