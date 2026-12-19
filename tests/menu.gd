@@ -49,4 +49,15 @@ func run() -> void:
 	check(menu.sfx.music != null and menu.sfx.music.playing, "菜单播放与局内相同的 BGM")
 	check(menu.sfx.music.stream.data.size() == normal_size, "菜单 BGM 与对局同曲")
 	print("Menu checks: %d, failures: %d" % [checks, failures])
-	quit(0 if failures == 0 else 1)
+	if failures:
+		quit(1)
+		return
+	current_scene = menu
+	for button in menu.find_children("*", "Button", true, false):
+		if button.text == "退出":
+			button.pressed.emit()
+			break
+	create_timer(1.0).timeout.connect(func():
+		push_error("菜单退出超时")
+		quit(1)
+	)

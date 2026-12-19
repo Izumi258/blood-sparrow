@@ -150,6 +150,7 @@ func _build() -> void:
 ## 优先按路径加载预生成的树脂牌 take；实录牌声优先于合成 take；
 ## 某个键全部不可用时保留 Synth.library() 的合成音。
 func _load_tile_takes() -> void:
+	var recordings := 0
 	for key in TILE_KEYS:
 		var takes: Array = []
 		var recorded: String = TILE_RECORDED.get(key, "")
@@ -157,6 +158,7 @@ func _load_tile_takes() -> void:
 			var take: AudioStreamWAV = Synth.load_wav(recorded)
 			if take != null and not take.data.is_empty():
 				takes.append(take)
+				recordings += 1
 		if takes.is_empty():
 			for suffix in TILE_TAKES:
 				var stream: AudioStreamWAV = Synth.load_wav(TILE_DIR + key + "_" + suffix + ".wav")
@@ -165,6 +167,7 @@ func _load_tile_takes() -> void:
 		if not takes.is_empty():
 			tile_takes[key] = takes
 			streams[key] = takes[0]
+	print("[audio] tile_keys=%d recordings=%d" % [tile_takes.size(), recordings])
 
 
 ## 按配音者分组载入吃碰杠语音；缺文件时该人该动作回落到合成牌声。

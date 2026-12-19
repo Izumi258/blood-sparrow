@@ -125,6 +125,8 @@ func _end_ceremony(owner_node: Node3D) -> void:
 		blocker = null
 	refresh()
 	trace_round("deal.ready")
+	if "--verify-table" in OS.get_cmdline_user_args():
+		get_tree().root.close_requested.emit.call_deferred()
 
 
 func trace_round(stage: String) -> void:

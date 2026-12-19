@@ -15,7 +15,7 @@ TEMPLATE = ROOT / ".tools/4.5.1-windows_release_x86_64.exe"
 TEMPLATE_SHA256 = "78ccc576e8f8bffd7ef6ad6f36ebd72a41e609a1052225a55b3407c96ea84065"
 SOURCES = [
     "project.godot", ":(glob)*.gd", ":(glob)*.tscn", "demo", "ui", "rules", "audio",
-    "assets/models", "assets/audio/score", "assets/audio/ui",
+    "assets/models", "assets/audio/score", "assets/audio/ui", ":(glob)assets/audio/tile/*.wav",
     "art/source/tiles28/vendor/LICENSE.txt",
 ]
 PRESET = """[preset.0]
@@ -23,7 +23,7 @@ name="Windows"
 platform="Windows Desktop"
 runnable=true
 export_filter="all_resources"
-include_filter="assets/models/tenbou/*.obj,assets/audio/ui/LICENSE.txt,art/source/tiles28/vendor/LICENSE.txt"
+include_filter="assets/models/tenbou/*.obj,assets/audio/tile/*.wav,assets/audio/ui/LICENSE.txt,art/source/tiles28/vendor/LICENSE.txt"
 exclude_filter="assets/audio/bgm/*,assets/audio/calls/*,tests/*"
 script_export_mode=2
 
@@ -32,7 +32,7 @@ binary_format/architecture="x86_64"
 """
 
 
-def verify(pack, voices):
+def verify(pack, voices, tile_files):
     with zipfile.ZipFile(pack) as z:
         names = set(z.namelist())
         required = {"assets/models/tenbou/" + v + ".obj" for v in ("100", "1k", "5k", "10k")}
@@ -42,6 +42,7 @@ def verify(pack, voices):
         for song in ("felt", "stake"):
             required.add("assets/audio/score/" + song + ".ogg.import")
         required.update(voices)
+        required.update(tile_files)
         forbidden = [p for p in names if p not in voices and
                      (p.startswith(("assets/audio/bgm/", "assets/audio/calls/", "tests/")) or ".mp3" in p.lower())]
         empty = [p for p in required & names if not z.getinfo(p).file_size]
@@ -52,12 +53,16 @@ def verify(pack, voices):
 
 def smoke(command, name, voice_count):
     log = WORK / (name + ".log")
-    subprocess.run([*command, "--headless", "--log-file", str(log), "--fixed-fps", "60",
-                    "--quit-after", "540", "res://demo/table.tscn", "--", "--original-audio"],
+    subprocess.run([*command, "--headless", "--log-file", str(log), "--max-fps", "120",
+                    "res://demo/table.tscn", "--", "--original-audio", "--verify-table"],
                    cwd=WORK, check=True, timeout=60)
-    startup, ready, _ = log.read_text(encoding="utf8").partition("stage=deal.ready")
-    if not ready or "ERROR:" in startup or f"[audio] calls={voice_count}" not in startup.splitlines():
-        raise RuntimeError(f"Table startup failed, see {log}")
+    output = log.read_text(encoding="utf8")
+    startup, ready, shutdown = output.partition("stage=deal.ready")
+    if (not ready or "ERROR:" in output or "ObjectDB instances leaked" in output
+            or "[exit] audio grace complete" not in shutdown
+            or "[audio] tile_keys=8 recordings=2" not in startup.splitlines()
+            or f"[audio] calls={voice_count}" not in startup.splitlines()):
+        raise RuntimeError(f"Table audio, startup or shutdown failed, see {log}")
 
 
 def export_windows(engine, revision, stage, voice_count):
@@ -110,9 +115,10 @@ def build():
         stage = Path(folder)
         with zipfile.ZipFile(io.BytesIO(archive)) as z:
             z.extractall(stage)
-        # The stick renderer parses OBJ groups itself and needs the original bytes.
-        for obj in (stage / "assets/models/tenbou").glob("*.obj"):
-            obj.with_suffix(".obj.import").write_text('[remap]\nimporter="keep"\n', encoding="utf8")
+        # The stick renderer and Synth.load_wav both read the original bytes.
+        tiles = list((stage / "assets/audio/tile").glob("*.wav"))
+        for raw in [*tiles, *(stage / "assets/models/tenbou").glob("*.obj")]:
+            raw.with_name(raw.name + ".import").write_text('[remap]\nimporter="keep"\n', encoding="utf8")
         preset = PRESET
         voices = set()
         if options.local_voices:
@@ -134,7 +140,7 @@ def build():
         subprocess.run([*engine, "--import"], check=True)
         pack = stage / "sihe.zip"
         subprocess.run([*engine, "--export-pack", "Windows", str(pack)], check=True)
-        verify(pack, voices)
+        verify(pack, voices, {p.relative_to(stage).as_posix() for p in tiles})
         # Boot outside the source tree. Reject startup errors even if Godot exits with zero.
         smoke([str(ENGINE), "--main-pack", str(pack)], "pack-table", len(voices))
         target = WORK / (("sihe-localvoice-pack-" if voices else "sihe-") + revision[:8] + ".zip")

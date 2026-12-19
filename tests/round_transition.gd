@@ -56,7 +56,17 @@ func run() -> void:
 	if not await ready_for_play(table):
 		return
 	print("Transition failures: ", failures)
-	quit(failures)
+	if failures:
+		quit(failures)
+		return
+	current_scene = table
+	paused = true
+	root.close_requested.emit()
+	root.close_requested.emit()
+	create_timer(1.0, true, false, true).timeout.connect(func():
+		push_error("暂停时关闭窗口超时")
+		quit(1)
+	)
 
 
 func ready_for_play(table) -> bool:

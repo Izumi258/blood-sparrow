@@ -47,7 +47,10 @@ func run() -> void:
 	await _test_table()
 	await _test_voice_button()
 	print("Audio failures: ", failures)
-	quit(failures)
+	if failures:
+		quit(failures)
+	else:
+		root.close_requested.emit()
 
 
 func _test_synth() -> void:

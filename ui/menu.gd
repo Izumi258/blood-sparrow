@@ -31,7 +31,7 @@ func _ready() -> void:
 	sub.size = Vector2(400, 40)
 	add_child(sub)
 	_button("开始对局", Vector2(500, 400), func(): get_tree().change_scene_to_file("res://demo/table.tscn"))
-	_button("退出", Vector2(500, 480), func(): get_tree().quit())
+	_button("退出", Vector2(500, 480), func(): get_tree().root.close_requested.emit())
 
 
 func _title(text: String, font_size: int, y: int) -> void:
