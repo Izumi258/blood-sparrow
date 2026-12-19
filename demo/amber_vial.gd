@@ -47,27 +47,27 @@ static func finish() -> StandardMaterial3D:
 	rng.seed = 1948
 	for y in 96:
 		for x in 96:
-			var tint := Color("692e12")
+			var tint := Color("4b3023")
 			if y < 10:
-				tint = Color("1f1416") if y not in [3,7] else Color("583126")
+				tint = Color("211919") if y not in [3,7] else Color("513622")
 			elif y >= 91:
-				tint = Color("bbb9b3") if x%4 or y >= 94 else Color("777171")
+				tint = Color("90aba1") if x%4 or y >= 94 else Color("536a64")
 			elif y >= 79:
-				tint = Color("381911") if y != 86 else Color("945333")
+				tint = Color("2c1c18") if y != 86 else Color("6f4b32")
 			elif y >= 66:
 				if x%3 == 0 and y%3 == 0:
-					tint = Color("b37242")
+					tint = Color("8a6243")
 				elif x%3 == 1 and y%3 == 1:
-					tint = Color("401a10")
+					tint = Color("332019")
 			elif y >= 49:
 				var edge := absi(x%8-4)
 				if y%8 == edge:
-					tint = Color("92532c")
+					tint = Color("765137")
 				elif y%8 == edge+1:
-					tint = Color("502210")
+					tint = Color("3b261c")
 			# 两条断续的窗光与零星磨痕，白纸不染色。
 			if x%48 in [8,9,10,36] and y%19 < 16:
-				tint = tint.lightened(0.21 if x%48 == 9 else 0.08)
+				tint = tint.lightened(0.12 if x%48 == 9 else 0.05)
 			if rng.randf() < 0.055:
 				tint = tint.darkened(0.23)
 			if y >= 10 and y < 40 or y == 95:
@@ -76,8 +76,8 @@ static func finish() -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = ImageTexture.create_from_image(image)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	mat.roughness = 0.32
-	mat.metallic_specular = 0.32
+	mat.roughness = 0.48
+	mat.metallic_specular = 0.22
 	return mat
 
 
