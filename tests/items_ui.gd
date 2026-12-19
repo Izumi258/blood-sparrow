@@ -290,7 +290,7 @@ func scenario_select() -> void:
 		for j in range(i + 1, own_rects.size()):
 			check(not rect_overlap(own_rects[i][1], own_rects[j][1]), "道具格 %s 与 %s 不重叠" % [own_rects[i][0], own_rects[j][0]])
 	var blockers := [
-		["offer 按钮区", Rect2(290, 399, 240, 37)],
+		["和牌与鸣牌按钮区", Rect2(852, 588, 386, 38)],
 		["引导条", Rect2(80, 580, 1150, 24)],
 		["情报条", Rect2(80, 690, 1150, 28)],
 		["手牌区", Rect2(60, 449, 1160, 110)],

@@ -412,7 +412,10 @@ func check_win() -> void:
 	check(table.riichi_armed, "点棒进入待机")
 	table.cancel_riichi()
 	check(not table.riichi_armed and game.hands[0].size() == 14 and game.pool == 2, "取消立直不扣注")
-	find_button("自摸  ·  3 番").pressed.emit()
+	var tsumo := find_button("自摸  ·  3 番")
+	check(tsumo != null and tsumo.position.y == 588 and tsumo.get_rect().end.x == 1238,
+		"自摸与鸣牌共用右下操作区")
+	tsumo.pressed.emit()
 	check(game.result.action == &"tsumo" and playable().is_empty(), "自摸终局")
 	check(game.life == [11, 0] and game.pool == 0 and game.settlement.outcome == &"win", "胜利与取注")
 	check(find_button("返回开始菜单") != null, "终局可返回开始菜单")

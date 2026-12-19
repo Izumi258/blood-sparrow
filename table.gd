@@ -780,8 +780,8 @@ func show_melds(groups: Array, x: int, y: int) -> void:
 				Callable(), bg, RED if Tiles.red(id) else INK, 12)
 
 
-func show_options(options: Array) -> void:
-	# 吃、碰、杠各收成一个按钮，固定按吃→碰→杠排列，统一贴在右下角。
+func show_options(options: Array, offer: Dictionary = {}) -> void:
+	# 和牌与吃、碰、杠收进同一排，固定按和牌→吃→碰→杠排列，统一贴在右下角。
 	var keys := []
 	for key in [&"chi", &"pon", &"kan"]:
 		for choice in options:
@@ -791,7 +791,15 @@ func show_options(options: Array) -> void:
 				break
 	var gap := 6
 	var width := 96 if keys.size() <= 2 else 72
-	var x := 1238 - keys.size() * width - (keys.size() - 1) * gap
+	var win_width := 152
+	var total := keys.size() * width + maxi(0, keys.size() - 1) * gap
+	if offer.has("action"):
+		total += win_width + (gap if total > 0 else 0)
+	var x := 1238 - total
+	if offer.has("action"):
+		button(WINS[offer.action] + "  ·  %d 番" % offer.han, Rect2(x, 588, win_width, 38),
+			submit.bind(offer.action, -1), RED, TEXT, 18)
+		x += win_width + gap
 	for key in keys:
 		var armed: bool = meld_pick.get("action", &"") == key
 		var title: String = "杠" if key == &"kan" else NAMES[key]
@@ -1240,18 +1248,18 @@ func refresh() -> void:
 		for node in layer.get_children():
 			if node is Button and node.has_meta("item_key"):
 				node.disabled = true
-	if v.offer.has("action"):
-		button(WINS[v.offer.action] + "  ·  %d 番" % v.offer.han, Rect2(290, 399, 240, 37),
-			submit.bind(v.offer.action, -1), RED, TEXT, 20)
-	elif v.offer.has("reason"):
+	if v.offer.has("reason"):
 		label(v.offer.reason + "，不能和牌", 180, 405, 370, 17, GOLD)
-	else:
+	elif not v.offer.has("action"):
 		var reasons := game.furiten(0)
 		if not reasons.is_empty():
 			label("、".join(reasons) + " · 仅可自摸", 180, 405, 370, 16, GOLD)
 	if riichi_ui != null:
 		riichi_ui.sync(can_arm, riichi_armed)
 		riichi_ui.move_to_front()
+	# 自摸、荣和与吃碰杠共用右下操作区；没有鸣牌选项时也要画和牌按钮。
+	if v.offer.has("action") or not v.options.is_empty():
+		show_options(v.options, v.offer)
 	if v.can_select:
 		bottom_hint("从 17 张中封存 4 张", 50, 626, 316, 24, GOLD)
 		bottom_hint("点击标记，再点取消。确认后本局无法取回。", 354, 631, 500, 17, MUTED)
@@ -1275,14 +1283,12 @@ func refresh() -> void:
 				else:
 					bottom_hint("末巡，过牌后流局" if v.remaining == 0 else "过牌后自动摸牌",
 						370, 638, 540, 17, MUTED)
-			show_options(v.options)
 			if forced == &"":
 				button("过 · 流局" if v.remaining == 0 else "过 · 摸牌",
 					Rect2(1030, 630, 208, 56), submit.bind(&"pass", -1), GOLD, INK, 20)
 	elif v.can_discard:
 		if not v.options.is_empty():
 			bottom_hint("可暗杠，或点击新摸的牌摸切" if v.riichi[0] else "可开杠，或点击手牌舍出", 24, 640, 300, 18, GOLD)
-			show_options(v.options)
 		elif v.drawn < 0:
 			bottom_hint("吃碰后直接出牌，本巡不能换打同牌或替代牌", 100, 631, 1080, 21, GOLD)
 		else:
