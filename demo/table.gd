@@ -99,16 +99,22 @@ func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary
 	desk.add_child(ceremony)
 	var base: float = ceremony.play(desk, b.dealer, sfx)
 	var duration := base
-	# 全部轮流拿完后停顿片刻，再统一整理我方手牌（理牌=把乱序排回规则顺序）。
+	# 起牌节奏：轮流拿完 → 码齐后统一往近端桌框一靠（带回弹）→ 扶起并理牌到封牌姿态。
+	const LEAN_REST := 0.28 # 封牌时手牌后仰角，与 draw_hand_tile 一致。
+	const LEAN_LEAN := 0.55 # 靠桌框时更躺。
+	const LEAN_IN := 0.30
+	const LEAN_HOLD := 0.10
+	const TIDY := 0.40
 	var settle := base + 9*0.22 + 0.34 + 0.2
 	ceremony.deal_sound(settle, "tile_sort")
-	# 视觉乱序：仅起牌落位的槽位打乱，规则手牌数据不变。
-	var slots := range(b.hand.size())
-	for i in range(slots.size()-1, 0, -1):
+	# 只随机“摸到的是哪张牌”（order[i] = 第 i 个槽位上的手牌索引），落位槽位严格按顺序：
+	# 每批四张落在连续槽位上、彼此并排；牌序保持摸牌顺序，到回位那一刻才整理。
+	var order := range(b.hand.size())
+	for i in range(order.size()-1, 0, -1):
 		var j := randi_range(0, i)
-		var tmp = slots[i]
-		slots[i] = slots[j]
-		slots[j] = tmp
+		var tmp = order[i]
+		order[i] = order[j]
+		order[j] = tmp
 	var targets: Array = []
 	for id in b.hand:
 		targets.append(desk.bindings[now[id]].position)
@@ -126,7 +132,7 @@ func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary
 		wall_cursor += stacks_taken
 		for t in count:
 			var i: int = start+t
-			var key = "back%d" % i if seat == 1 else b.hand[i]
+			var key = "back%d" % i if seat == 1 else b.hand[order[i]]
 			if not now.has(key) or not desk.bindings.has(now[key]):
 				continue
 			var body: Node3D = desk.bindings[now[key]]
@@ -136,14 +142,21 @@ func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary
 			body.rotation = Vector3(PI/2,0,0)
 			var tween := body.create_tween().set_parallel(true)
 			if seat == 0:
-				var messy: Vector3 = targets[slots[i]]
-				tween.tween_property(body,"position",messy,0.34).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-				tween.tween_property(body,"rotation",Vector3(0,randf_range(-0.12,0.12),0),0.34).set_delay(delay)
-				var at := settle + i*0.012
+				# 垂直立在第 i 个槽位，与本批其余三张并排；不加随机偏移。
+				var slot := Vector3(targets[i].x, 0.014, 0.240)
+				tween.tween_property(body,"position",slot,0.34).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				tween.tween_property(body,"rotation",Vector3.ZERO,0.34).set_delay(delay)
+				# 全部起完后统一往近端桌框一靠：后仰加深、略向桌框移，BACK 缓动带过冲回弹。
+				var lean := body.create_tween().set_parallel(true)
+				var rest := Vector3(slot.x, 0.014*cos(LEAN_LEAN)+desk.HALF*sin(LEAN_LEAN), slot.z+0.012)
+				lean.tween_property(body,"position",rest,LEAN_IN).set_delay(settle).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				lean.tween_property(body,"rotation",Vector3(-LEAN_LEAN,0,0),LEAN_IN).set_delay(settle).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+				# 停一拍后扶起并理牌：回到该牌的规则槽位与封牌后仰角，之后刷新不再跳位。
+				var at: float = settle + LEAN_IN + LEAN_HOLD + order[i]*0.010
 				var tidy := body.create_tween().set_parallel(true)
-				tidy.tween_property(body,"position",targets[i],0.4).set_delay(at).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-				tidy.tween_property(body,"rotation",Vector3.ZERO,0.4).set_delay(at)
-				duration = maxf(duration, at+0.4)
+				tidy.tween_property(body,"position",targets[order[i]],TIDY).set_delay(at).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+				tidy.tween_property(body,"rotation",Vector3(-LEAN_REST,0,0),TIDY).set_delay(at).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+				duration = maxf(duration, at+TIDY)
 			else:
 				tween.tween_property(body,"position",target,0.34).set_delay(delay).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 				tween.tween_property(body,"rotation",Vector3(0,PI,0),0.34).set_delay(delay)
@@ -363,7 +376,7 @@ func bind_piece(key, body: Node3D, action := Callable()) -> Button:
 	return node
 
 
-func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candidate: bool) -> void:
+func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candidate: bool, picked := false, lift := 0.0) -> void:
 	if v.result.get("action") == &"chankan" and v.result.tile == id:
 		return
 	var gap := 0.012 if v.drawn>=0 else 0.0
@@ -372,8 +385,11 @@ func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candida
 	var marked: bool = id in v.marked
 	# 我方手牌贴近近端桌沿，与近边牌山拉开距离，读牌时不再夹在牌山与托盘之间。
 	var body := desk.upright(id,x,0.240,0.28)
-	if marked:
+	# 已封存的牌和鸣牌选中的牌都上提；只有封存才挂「封」字。
+	if marked or picked:
 		body.position.y += 0.012
+	elif lift > 0.0:
+		body.position.y += lift
 	var node := bind_piece(id,body,callback)
 	desk.hand[node] = body
 	node.set_meta("hand_id",id)

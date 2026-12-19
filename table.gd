@@ -36,6 +36,8 @@ var duel: Duel
 var layer: Control
 const WINS = {&"tsumo": "自摸", &"ron": "荣和", &"chankan": "抢杠"}
 var riichi_armed := false
+## 鸣牌选择：点右下角的吃/碰/杠后进入选牌，选满所需张数即提交对应组合。
+var meld_pick := {}
 ## 立直交互层（点棒、黄光、二维抛棒）常驻最上层，不随 refresh 重建。
 var riichi_ui
 var guide_enabled := true
@@ -309,6 +311,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			cancel_riichi()
 			get_viewport().set_input_as_handled()
 			return
+	# 鸣牌选牌时同样允许右键或 Esc 退出选择，不改变牌局。
+	if not meld_pick.is_empty():
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+			cancel_meld_pick()
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_RIGHT:
+			cancel_meld_pick()
+			get_viewport().set_input_as_handled()
+			return
 	if event is InputEventKey and event.pressed and not event.echo:
 		if event.keycode == KEY_ESCAPE:
 			settings_dialog()
@@ -456,6 +468,7 @@ func riichi_aborted() -> void:
 
 func open_round() -> void:
 	riichi_armed = false
+	meld_pick = {}
 	# 重试、下一局或重新开场时收回还没提交的点棒，避免跨局残留。
 	riichi_aborted()
 	if riichi_ui != null:
@@ -504,6 +517,7 @@ func submit(action: StringName, id = -1) -> void:
 	if not game.act(0, action, id):
 		return
 	riichi_armed = false
+	meld_pick = {}
 	if action == &"riichi":
 		# 立直成立的同一拍开始抛棒：二维由常驻层飞出，三维交接给真实点棒。
 		if riichi_ui != null:
@@ -767,15 +781,114 @@ func show_melds(groups: Array, x: int, y: int) -> void:
 
 
 func show_options(options: Array) -> void:
+	# 吃、碰、杠各收成一个按钮，固定按吃→碰→杠排列，统一贴在右下角。
+	var keys := []
+	for key in [&"chi", &"pon", &"kan"]:
+		for choice in options:
+			var mapped: StringName = &"kan" if choice.action in [&"kan", &"ankan", &"kakan"] else choice.action
+			if mapped == key:
+				keys.append(key)
+				break
+	var gap := 6
+	var width := 96 if keys.size() <= 2 else 72
+	var x := 1238 - keys.size() * width - (keys.size() - 1) * gap
+	for key in keys:
+		var armed: bool = meld_pick.get("action", &"") == key
+		var title: String = "杠" if key == &"kan" else NAMES[key]
+		if armed:
+			title += "  %d/%d" % [meld_pick.ids.size(), meld_pick.need]
+		button(title, Rect2(x, 588, width, 38), arm_meld.bind(key),
+			GOLD if armed else JADE, INK if armed else GOLD, 16)
+		x += width + gap
+	if not meld_pick.is_empty():
+		label("点击 %d 张手牌完成%s" % [meld_pick.need, "杠" if meld_pick.action == &"kan" else NAMES[meld_pick.action]], 700, 598, 300, 16, GOLD)
+
+
+## 点鸣牌按钮：同一按钮再点一次取消，避免误入选择状态后无法退出。
+func arm_meld(key: StringName) -> void:
+	var group := _meld_group(key)
+	if group.is_empty():
+		meld_pick = {}
+		refresh()
+		return
+	if meld_pick.get("action", &"") == key:
+		meld_pick = {}
+		refresh()
+		return
+	meld_pick = {"action": key, "need": game.view(0).options[group[0]].use.size(), "ids": [], "group": group}
+	if sfx != null:
+		sfx.play("tile_select", -2.0)
+	refresh()
+
+
+## 每次刷新按当前选项重算，牌局推进后旧索引不会残留。
+func _meld_group(key: StringName) -> Array:
+	var group := []
+	if game == null:
+		return group
+	var options: Array = game.view(0).options
 	for i in options.size():
-		var choice: Dictionary = options[i]
-		var title: String = NAMES[choice.action] + "  " + faces(choice.use)
-		# 底边不超过 y684，给底部情报条（y690..718）留出空隙；超过 4 个选项时排成两行（596..638 / 642..684）。
-		var rect := Rect2(292 + (i % 4) * 183, 632, 176, 52)
-		if options.size() > 4:
-			rect.position.y = 596 + (i / 4) * 46
-			rect.size.y = 42
-		button(title, rect, submit.bind(choice.action, i), JADE, GOLD, 15)
+		var action: StringName = options[i].action
+		if key == &"kan":
+			if action in [&"kan", &"ankan", &"kakan"]:
+				group.append(i)
+		elif action == key:
+			group.append(i)
+	return group
+
+
+func _meld_accepts(id: int, group: Array) -> bool:
+	var options: Array = game.view(0).options
+	for index in group:
+		if index < options.size() and id in options[index].use:
+			return true
+	return false
+
+
+## 点手牌：选中或取消，选满后按组合匹配选项并提交；不匹配就清空重选。
+func pick_meld_tile(id: int) -> void:
+	if meld_pick.is_empty():
+		return
+	var ids: Array = meld_pick.ids
+	if id in ids:
+		ids.erase(id)
+		refresh()
+		return
+	var group := _meld_group(meld_pick.action)
+	if group.is_empty():
+		meld_pick = {}
+		refresh()
+		return
+	meld_pick.group = group
+	if not _meld_accepts(id, group):
+		return
+	ids.append(id)
+	if sfx != null:
+		sfx.play("tile_select", -2.0)
+	if ids.size() < meld_pick.need:
+		refresh()
+		return
+	var want := ids.duplicate()
+	want.sort()
+	var action: StringName = meld_pick.action
+	for index in group:
+		var use: Array = game.view(0).options[index].use.duplicate()
+		use.sort()
+		if use == want:
+			meld_pick = {}
+			submit(action, index)
+			return
+	meld_pick.ids = []
+	notice_text = "这几张牌不能组成" + ("杠" if action == &"kan" else NAMES[action])
+	notice_ms = Time.get_ticks_msec()
+	refresh()
+
+
+func cancel_meld_pick() -> void:
+	if meld_pick.is_empty():
+		return
+	meld_pick = {}
+	refresh()
 
 
 ## 点击立直棒：只进入待宣言，棒留在底部蓄势，不抛出、不改规则。
@@ -1022,10 +1135,11 @@ func draw_board(v: Dictionary) -> void:
 	life_bar(v.life[0], 91, 381)
 
 
-func draw_hand_tile(v: Dictionary, id: int, x: int, callback: Callable, candidate: bool) -> void:
+func draw_hand_tile(v: Dictionary, id: int, x: int, callback: Callable, candidate: bool, picked := false, lift := 0.0) -> void:
 	if id == v.drawn:
 		label("岭上" if v.rinshan else "摸", x, 436, 60, 16, GOLD)
-	tile(id, x, 465, false, callback, id in v.marked)
+	# 鸣牌候选牌先轻抬一档，已选中的再抬高一些，与封存选牌区分且不加「封」字。
+	tile(id, x, 465 - (16 if picked else int(lift)), false, callback, id in v.marked)
 	# 黄光由常驻的 riichi_ui 按 meta 绘制，layer 重建后自然跟随。
 	if pieces.has(id):
 		pieces[id].set_meta("riichi_candidate", candidate)
@@ -1048,6 +1162,13 @@ func refresh() -> void:
 	layer.size = Vector2(1280, 720)
 	ui_root().add_child(layer)
 	var v := game.view(0)
+	# 每次刷新按当前选项重算鸣牌分组；牌局推进导致选项消失时自动退出选择状态。
+	if not meld_pick.is_empty():
+		var group := _meld_group(meld_pick.action)
+		if group.is_empty():
+			meld_pick = {}
+		else:
+			meld_pick.group = group
 	# 自动动作由 submit 的循环执行，这里同步收起多余的按钮与可点牌，避免玩家重复确认。
 	var forced := _forced_action(v) if auto_actions else &""
 	if sfx != null:
@@ -1072,7 +1193,11 @@ func refresh() -> void:
 	for i in v.hand.size():
 		var id: int = v.hand[i]
 		var callback := Callable()
-		if v.can_select and (not v.can_confirm or id in v.marked):
+		if not meld_pick.is_empty():
+			# 鸣牌选择期间，候选牌只用于凑组合，不再触发舍牌。
+			if id in meld_pick.get("ids", []) or _meld_accepts(id, meld_pick.group):
+				callback = pick_meld_tile.bind(id)
+		elif v.can_select and (not v.can_confirm or id in v.marked):
 			callback = submit.bind(&"toggle", id)
 		elif id in candidates:
 			# 已点棒：点黄光牌立即立直舍出；未点棒：默认听，按普通舍牌处理。
@@ -1081,7 +1206,9 @@ func refresh() -> void:
 			callback = discard_canceling.bind(id) if riichi_armed else submit.bind(&"discard", id)
 		var x: int = left + i * 68 + 4 + (gap if id == v.drawn else 0)
 		if v.result.is_empty() or v.result.winner != 0:
-			draw_hand_tile(v, id, x, callback, id in candidates)
+			var picking: bool = not meld_pick.is_empty()
+			var reachable: bool = picking and _meld_accepts(id, meld_pick.get("group", []))
+			draw_hand_tile(v, id, x, callback, id in candidates, id in meld_pick.get("ids", []), 6.0 if reachable else 0.0)
 		if v.can_discard and callback.is_valid():
 			discards[id] = pieces[id]
 	if v.phase == Round.Phase.END:

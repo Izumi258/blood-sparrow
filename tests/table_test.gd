@@ -32,6 +32,41 @@ func playable() -> Array:
 	)
 
 
+## 鸣牌按钮已按吃/碰/杠收拢：先点动作按钮，再点该组合要用的手牌。
+func take_option(index: int) -> bool:
+	var v := table.game.view(0)
+	if index < 0 or index >= v.options.size():
+		return false
+	var option: Dictionary = v.options[index]
+	var key: StringName = &"kan" if option.action in [&"kan", &"ankan", &"kakan"] else option.action
+	var title: String = "杠" if key == &"kan" else Table.NAMES[key]
+	var call_button := find_button(title)
+	if call_button == null or call_button.disabled:
+		return false
+	call_button.pressed.emit()
+	check(not table.meld_pick.is_empty(), "鸣牌按钮进入选牌")
+	for id in option.use:
+		var tile_button: Button = table.pieces.get(id)
+		if tile_button == null:
+			return false
+		tile_button.pressed.emit()
+	return true
+
+
+## 点动作按钮后点满所需张数；用于断言新的两步式鸣牌交互。
+func pick_meld(title: String, use: Array) -> bool:
+	var call_button := find_button(title)
+	if call_button == null or call_button.disabled:
+		return false
+	call_button.pressed.emit()
+	for id in use:
+		var tile_button: Button = table.pieces.get(id)
+		if tile_button == null:
+			return false
+		tile_button.pressed.emit()
+	return true
+
+
 ## 三维牌桌把同局重试、设置等顶栏操作换成了右上角图标（按 tooltip 找），二维仍是文字按钮。
 func tool_button(title: String, text := "") -> Button:
 	if "--perspective" in OS.get_cmdline_user_args():
@@ -110,16 +145,13 @@ func finish_round(seed_value: int) -> void:
 		if v.offer.has("action"):
 			find_button(Table.WINS[v.offer.action] + "  ·  %d 番" % v.offer.han).pressed.emit()
 		elif not v.options.is_empty():
-			var option: Dictionary = v.options[0]
-			var title: String = Table.NAMES[option.action] + "  " + table.faces(option.use)
-			var call_button := find_button(title)
-			check(call_button != null, "合法鸣牌按钮")
-			if not call_button:
-				return
+			check(find_button("吃") != null or find_button("碰") != null or find_button("杠") != null, "合法鸣牌按钮")
 			if v.can_pass and DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png("user://calls.png")
-			call_button.pressed.emit()
+			if not take_option(0):
+				check(false, "鸣牌操作失败")
+				return
 		elif v.can_pass:
 			# 没有吃碰杠和机会：界面自动过牌，不再显示「过」按钮，也不用玩家点击。
 			check(playable().is_empty() and find_button("过 · 流局") == null and find_button("过 · 摸牌") == null,
@@ -154,11 +186,64 @@ func check_choices() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://choices.png")
 	check(game.view(0).options.size() == 7, "吃碰杠并列及赤五")
-	var button := find_button("明杠  四筒 四筒 四筒")
-	check(button != null, "明杠按钮")
-	if button:
-		button.pressed.emit()
-		check(game.rinshan and playable().size() == 11 and game.wall.kans == 1, "明杠后可打岭上牌")
+	# 旧布局为每个组合一个按钮；现在只保留吃、碰、杠三个入口。
+	check(find_button("吃") != null and find_button("碰") != null and find_button("杠") != null, "鸣牌收拢为吃碰杠三个按钮")
+	check(find_button("明杠  四筒 四筒 四筒") == null, "不再列出每个组合")
+	find_button("吃").pressed.emit()
+	check(table.meld_pick.get("need") == 2, "吃需要点两张手牌")
+	find_button("吃  0/2").pressed.emit()
+	check(table.meld_pick.is_empty(), "再点同一按钮取消选择")
+	var gong := find_button("杠")
+	gong.pressed.emit()
+	check(table.meld_pick.get("need") == 3, "杠需要点三张手牌")
+	var kan_index: int = table.meld_pick.group[0]
+	for id in game.view(0).options[kan_index].use:
+		(table.pieces[id] as Button).pressed.emit()
+	check(game.rinshan and playable().size() == 11 and game.wall.kans == 1, "点满三张后明杠并打岭上牌")
+
+	# 吃：点两张手牌即完成，不必先选具体顺子。
+	table.start(2, false)
+	game = table.game
+	game.phase = Round.Phase.RESPONSE
+	game.actor = 0
+	game.last_discard = 20
+	game.rivers[1] = [20]
+	game.hands[0] = [8, 12, 16, 21, 22, 24, 25, 28, 32, 40, 84, 88, 44]
+	table.refresh()
+	var chi := -1
+	for i in game.view(0).options.size():
+		if game.view(0).options[i].action == &"chi":
+			chi = i
+			break
+	check(chi >= 0, "手牌可吃")
+	if chi >= 0:
+		var before: int = game.view(0).melds[0].size()
+		var use: Array = game.view(0).options[chi].use
+		check(pick_meld("吃", use), "点吃并选两张手牌")
+		check(game.view(0).melds[0].size() == before + 1, "两张手牌完成吃")
+		check(game.view(0).melds[0][before].action == &"chi", "副露为吃")
+
+	# 碰：同样点两张同牌。
+	table.start(2, false)
+	game = table.game
+	game.phase = Round.Phase.RESPONSE
+	game.actor = 0
+	game.last_discard = 20
+	game.rivers[1] = [20]
+	game.hands[0] = [8, 12, 16, 21, 22, 24, 25, 28, 32, 40, 84, 88, 44]
+	table.refresh()
+	var pon := -1
+	for i in game.view(0).options.size():
+		if game.view(0).options[i].action == &"pon":
+			pon = i
+			break
+	check(pon >= 0, "手牌可碰")
+	if pon >= 0:
+		var before: int = game.view(0).melds[0].size()
+		var use: Array = game.view(0).options[pon].use
+		check(pick_meld("碰", use), "点碰并选两张手牌")
+		check(game.view(0).melds[0].size() == before + 1, "两张手牌完成碰")
+		check(game.view(0).melds[0][before].action == &"pon", "副露为碰")
 
 
 func check_immediate_riichi() -> void:
