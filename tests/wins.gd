@@ -85,6 +85,43 @@ func shapes() -> void:
 	check(g.act(0, &"tsumo") and g.result.yaku.has("门前清自摸和"), "暗杠仍门清")
 
 
+func yakuman_shapes() -> void:
+	var g := response([96,97,98,100,101,102,104,105,106,8,12,16,24],25)
+	g.riichi[0] = true
+	check(g.act(0, &"ron") and g.result.yaku == {"大三元":13} and g.result.han == 13
+		and g.result.red + g.result.dora + g.result.ura == 0, "大三元不叠立直、赤五和表里宝牌")
+	var triplets := [8,9,10,16,17,18,32,33,34,48,49,80,81]
+	g = response(triplets,50)
+	check(g.act(0, &"ron") and not g.result.yakuman, "荣和补刻不计四暗刻")
+	g = draw(triplets,50)
+	check(g.act(0, &"tsumo") and g.result.yaku.has("四暗刻"), "双碰自摸四暗刻")
+	g = response([8,9,10,16,17,18,32,33,34,80],81)
+	g.melds[0] = [{"action":&"ankan", "tiles":[48,49,50,51]}]
+	check(g.act(0, &"ron") and g.result.yaku.has("四暗刻"), "暗杠单骑荣和四暗刻")
+	g = response([80,81,82,84,85,86,88,89,90,8,12,16,92],93)
+	check(g.act(0, &"ron") and g.result.yaku == {"小四喜":13}, "三风刻加风雀头")
+	g = response([80,81,82,84,85,86,88,89,90,92,93,94,96],97)
+	check(g.act(0, &"ron") and g.result.yaku == {"大四喜":13,"四暗刻":13,"字一色":13}
+		and g.result.damage == 13, "复合役满伤害封顶")
+	g = response([80,81,84,85,88,89,92,93,96,97,100,101,104],105)
+	check(g.act(0, &"ron") and g.result.yaku == {"字一色":13}, "七对字一色")
+	g = response([0,1,2,4,5,6,8,9,10,40,41,42,44],45)
+	check(g.act(0, &"ron") and g.result.yaku.has("清老头"), "清老头")
+	g = response([48,52,56,64,65,66,72,73,74,100],101)
+	g.melds[0] = [{"action":&"chi", "tiles":[49,53,57]}]
+	check(g.act(0, &"ron") and g.result.yaku.has("绿一色"), "副露绿一色")
+	for offset in [0,36]:
+		var hand := [8,9,10,12,16,20,24,28,32,36,40,41,42].map(func(id): return id+offset)
+		g = response(hand,25+offset)
+		check(g.act(0, &"ron") and g.result.yaku == {"九莲宝灯":13}, "筒索九莲宝灯")
+	g = response([8,9,10,12,16,20,24,28,32,36,37,40,41],38)
+	check(g.act(0, &"ron") and not g.result.yakuman, "缺九刻的清一色不是九莲")
+	g = response([80],81)
+	g.melds[0] = [{"action":&"kan", "tiles":[8,9,10,11]}, {"action":&"ankan", "tiles":[12,13,14,15]},
+		{"action":&"kakan", "tiles":[16,17,18,19]}, {"action":&"kan", "tiles":[20,21,22,23]}]
+	check(g.act(0, &"ron") and g.result.yaku == {"四杠子":13}, "明暗加杠合计四杠子")
+
+
 func furiten() -> void:
 	var g := robbery()
 	var before := g.wall.live.duplicate()
@@ -175,6 +212,7 @@ func declarations() -> void:
 
 func _init() -> void:
 	shapes()
+	yakuman_shapes()
 	furiten()
 	declarations()
 	print("Win tests failures: ", failures)

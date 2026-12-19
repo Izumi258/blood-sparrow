@@ -13,8 +13,8 @@ const Opponent = preload("res://rules/opponent.gd")
 
 # 起手 13 张听三筒（对子 16 + 单骑 17 等）：四刻子 + 三筒。
 const TEN13 := [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16]
-# 14 张和牌：四刻子 + 三筒对（对对和 2 番；无赤、无宝牌）。
-const WIN14 := [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17]
+# 白、中各一番，另有一副顺子，避免触发四暗刻。
+const WIN14 := [97, 98, 99, 104, 105, 106, 46, 50, 54, 33, 34, 35, 16, 17]
 # 14 张门前自摸和牌：断幺九 1 + 门前清自摸和 1 = 2 番（嵌张 3 筒和牌，无平和；无赤、无宝牌）。
 # 排序后的 13 张 + 摸到的 3 筒（16）作为 drawn。
 const SIMPLE13 := [12, 20, 25, 28, 32, 48, 49, 52, 56, 61, 64, 68, 72]
@@ -480,7 +480,7 @@ func guard_and_settle() -> void:
 	check(sd.raw_damage == 0 and sd.damage == 0 and sd.guard == 0 and sd.after == [4, 5] and sd.pool == 2,
 		"settle 流局不计 guard")
 
-	# 庄家自摸（对对和 2 + 门前清自摸和 1 = 3 番 → 原始 4），对方护身符：有效 2。
+	# 庄家自摸（白、中 2 + 门前清自摸和 1 = 3 番 → 原始 4），对方护身符：有效 2。
 	var g := make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)], [false, true])
 	g.wall.dealer = 0
 	g.wall.dead[4] = INDICATOR
@@ -581,7 +581,7 @@ func guard_and_settle() -> void:
 		and rec.settlement.recovered == 2 and rec.life == [12, 10] and rec.pool == 0, "押注回收与 guard")
 
 
-# 固定牌局荣和：seat 1 用四刻子（一筒/七筒/八筒/九筒 + 三索单骑）荣和 seat 0 打出的 52。
+# 固定牌局荣和：seat 1 用双碰（三索补刻，九筒作雀头）荣和 seat 0 打出的 52。
 # guard 传 0 或 2；dealer 传 0/1；expected 为期望 after。返回是否全部断言通过。
 func ron_guard(guard: int, dealer: int, before: Array, expected_after: Array, expected_outcome: StringName) -> bool:
 	var g := make_round(5, [inv(), inv()], [guard == 2, false])
@@ -590,7 +590,7 @@ func ron_guard(guard: int, dealer: int, before: Array, expected_after: Array, ex
 	g.life = before.duplicate()
 	g.pool = 0
 	draw_state(g, 0, [0, 1, 2, 3, 4, 5, 6, 12, 13, 14, 16, 17, 18, 52], 52,
-		[8, 9, 10, 32, 33, 34, 36, 37, 38, 40, 41, 42, 53])
+		[8, 9, 10, 32, 33, 34, 36, 37, 38, 40, 41, 53, 54])
 	var ok := g.act(0, &"discard", 52)
 	check(ok and g.phase == Round.Phase.RESPONSE and g.actor == 1 and g.last_discard == 52, "荣和夹具出牌")
 	var raw := 2 + dealer
