@@ -135,12 +135,10 @@ func _ready() -> void:
 		for facing in [1,-1]:
 			for i in 3:
 				var at3 := Vector3(side*0.2525,0,facing*(0.138+i*0.054))
-				# 托盘顶面高出划格线，避免与桌面共面闪烁；用亮一档的墨绿描边，
-				# 空槽在深绿桌垫上一眼可辨，双方库存是否减少都能看清。
-				box(self,at3+Vector3(0,0.00025,0),Vector3(0.066,0.0003,0.040),Color("07100e"))
+				# 正方形白色线框标出道具位，空槽也一眼可见；不再垫黑色托盘。
 				for edge in [-1,1]:
-					box(self,at3+Vector3(edge*0.037,0,0),Vector3(0.0012,0.0005,0.049),Color("2f4f45"))
-					box(self,at3+Vector3(0,0,edge*0.024),Vector3(0.075,0.0005,0.0012),Color("2f4f45"))
+					box(self,at3+Vector3(edge*0.026,0,0),Vector3(0.001,0.0004,0.052),Color("f4f2ea"))
+					box(self,at3+Vector3(0,0,edge*0.026),Vector3(0.053,0.0004,0.001),Color("f4f2ea"))
 				if facing > 0:
 					sockets.append(at3)
 				else:
