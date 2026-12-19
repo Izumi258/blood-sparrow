@@ -34,6 +34,13 @@ func opening_audio() -> void:
 	pass
 
 
+# 起牌 Tween 挂在实体牌上；此时切换语音会整桌刷新并销毁这些牌体。
+func cycle_call_voice() -> void:
+	if ceremony_active:
+		return
+	super()
+
+
 func opponent_thinks(gesture: StringName, seconds: float) -> void:
 	room.react(gesture,seconds)
 

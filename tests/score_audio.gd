@@ -55,6 +55,10 @@ func run() -> void:
 		scene.playtest = preload("res://rules/playtest.gd").new("")
 		root.add_child(scene)
 		check(scene.sfx.call_voice == "hisa" and scene.sfx.has_call_voice(),"default voice")
+		var deadline := Time.get_ticks_msec() + 15000
+		while scene.ceremony_active and Time.get_ticks_msec() < deadline:
+			await create_timer(0.1).timeout
+		check(not scene.ceremony_active,"起牌结束后恢复语音切换")
 		for voice in ["kai","sakurai","hisa"]:
 			scene.cycle_call_voice()
 			check(scene.sfx.call_voice == voice,"V "+voice)

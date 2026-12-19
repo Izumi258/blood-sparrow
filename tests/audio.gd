@@ -331,6 +331,23 @@ func _test_voice_button() -> void:
 		table.queue_free()
 		await process_frame
 		return
+	var ceremony: Node3D = table.current_ceremony
+	var tiles: Node3D = table.desk.tiles
+	var dealing_layer: Control = table.layer
+	var voice_before: String = table.sfx.call_voice
+	var key := InputEventKey.new()
+	key.pressed = true
+	key.keycode = KEY_V
+	table._unhandled_input(key)
+	check(ceremony != null and table.ceremony_active and table.current_ceremony == ceremony,
+		"V 键不结束起牌仪式")
+	check(table.desk.tiles == tiles and table.layer == dealing_layer,
+		"V 键不重建起牌中的实体牌和界面")
+	check(table.sfx.call_voice == voice_before, "起牌期间暂不切换语音")
+	var deadline := Time.get_ticks_msec() + 15000
+	while table.ceremony_active and Time.get_ticks_msec() < deadline:
+		await create_timer(0.1).timeout
+	check(not table.ceremony_active, "起牌仪式正常结束")
 	var before_voice: String = table.sfx.call_voice
 	for node in table.layer.get_children():
 		if node is Button and node.text.begins_with("语音 "):
