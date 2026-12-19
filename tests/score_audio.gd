@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Sfx = preload("res://audio/sfx.gd")
+const Round = preload("res://rules/round.gd")
 var failures := 0
 
 
@@ -30,6 +31,23 @@ func run() -> void:
 	check(sfx.last_key == "win","synthesized win")
 	sfx.music_on()
 	check(sfx.music != null and sfx.music.playing and sfx.music_path == Sfx.BGM_PATH,"start on default soundtrack")
+	# 吃碰杠只出语音与牌声，不压低、不重播、不重切背景音乐。
+	var level: float = sfx.music.volume_db
+	var track: String = sfx.music_path
+	var before_cue := {"rivers": [[],[]], "melds": [[],[]], "remaining": 36, "actor": 0,
+		"riichi": [false,false], "life": [12,12], "phase": Round.Phase.SELECT, "result": {}}
+	var after_cue := before_cue.duplicate(true)
+	after_cue.melds[0] = [{"action": &"pon", "tiles": [1,2,3], "claimed": 0}]
+	var keys := Sfx.cues(before_cue, after_cue).map(func(cue): return String(cue.key))
+	check(keys == ["meld"], "吃碰只产生牌声 cue")
+	for action in ["chi","pon","kan"]:
+		sfx.play_call(action, 0.0, 0)
+	sfx.play("meld")
+	sfx.play("kan")
+	await create_timer(0.2).timeout
+	check(is_equal_approx(sfx.music.volume_db, level) and sfx.music_path == track, "鸣牌不改 BGM 音量与曲目")
+	check(sfx.music.playing, "鸣牌期间 BGM 连续播放")
+	check(sfx.music_tween == null or not sfx.music_tween.is_valid(), "鸣牌不启动 BGM 渐变")
 	# 立直换曲固定用本地旧曲目：先淡出再换流淡入，等淡出结束才真正换成新曲。
 	sfx.riichi_music()
 	await create_timer(Sfx.MUSIC_FADE + 0.35).timeout
