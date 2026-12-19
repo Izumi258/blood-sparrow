@@ -106,7 +106,8 @@ func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary
 	const LEAN_HOLD := 0.10
 	const TIDY := 0.40
 	var settle := base + 9*0.22 + 0.34 + 0.2
-	ceremony.deal_sound(settle, "tile_sort")
+	# 理牌沿用摸牌音效，与起牌阶段的拿牌声保持一致。
+	ceremony.deal_sound(settle, "tile_draw")
 	# 只随机“摸到的是哪张牌”（order[i] = 第 i 个槽位上的手牌索引），落位槽位严格按顺序：
 	# 每批四张落在连续槽位上、彼此并排；牌序保持摸牌顺序，到回位那一刻才整理。
 	var order := range(b.hand.size())
