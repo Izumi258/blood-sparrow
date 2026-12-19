@@ -33,6 +33,8 @@ func step(action: StringName, key, source, index := -1) -> void:
 	var refill_start: Vector3 = old.get("tail_pose", Transform3D()).origin
 	var rinshan_slot: Vector3 = old.get("dead_pose", Transform3D()).origin
 	var delay: float = table.play_hands(old, table.pieces, before, after)
+	if action == &"discard" and before.actor == 0:
+		check(table.room.glance_time > 0 and table.room.glance_side < 0,"对手追视玩家首张舍牌")
 	if key is String and key == "draw":
 		key = after.drawn
 	var node: Control = table.pieces[key]
@@ -130,4 +132,8 @@ func run() -> void:
 	await step(&"ankan","draw","dead_pose",0)
 	check(again.wall.kans == 2, "second kan counted")
 	print("Tile motion failures: ", failures)
-	quit(failures)
+	if failures:
+		quit(1)
+	else:
+		current_scene = table
+		root.close_requested.emit()

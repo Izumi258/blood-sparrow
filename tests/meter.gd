@@ -45,4 +45,8 @@ func run() -> void:
 	await create_timer(0.6).timeout
 	ok = ok and player.amount == 200
 	print("Meter check: ",ok)
-	quit(0 if ok else 1)
+	if ok:
+		current_scene = table
+		root.close_requested.emit()
+	else:
+		quit(1)

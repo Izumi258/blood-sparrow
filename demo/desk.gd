@@ -29,6 +29,9 @@ var pending_stick = null
 var glow_material: ShaderMaterial
 var glow_boost := false
 var glow_clock := 0.0
+var pendant := SpotLight3D.new()
+var lamp_target := 1.0
+var lamp_level := 1.0
 
 
 # 透视下相邻包围框有交叠，取射线最先碰到的牌，包括不可出的牌。
@@ -75,30 +78,50 @@ func _ready() -> void:
 	env.background_canvas_max_layer = -1
 	env.background_color = Color("080e10")
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("c5dce3")
-	env.ambient_light_energy = 0.47
+	env.ambient_light_color = Color("aacbd0")
+	env.ambient_light_energy = 0.42
 	# 只有 WorldEnvironment 会让画布背景真的落在三维之后，挂在相机上会盖住整张桌子。
 	var world := WorldEnvironment.new()
 	world.environment = env
 	add_child(world)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-62, -29, 0)
-	light.light_color = Color("fff0d6")
-	light.light_energy = 0.57
+	light.light_color = Color("ffebcb")
+	light.light_energy = 0.36
 	light.shadow_enabled = true
 	light.directional_shadow_max_distance = 2
 	add_child(light)
+	# 吊灯只补桌心，不再额外投射第二组硬阴影。
+	pendant.position = Vector3(0,0.56,0.065)
+	pendant.rotation.x = -PI/2
+	pendant.spot_range = 1.15
+	pendant.spot_angle = 49
+	pendant.spot_angle_attenuation = 1.4
+	pendant.light_color = Color("ffdfb0")
+	pendant.light_energy = 0.48
+	pendant.light_specular = 0.12
+	add_child(pendant)
 	box(self, Vector3(0,-0.026,0), Vector3(TABLE,0.046,TABLE), Color("321e19"))
 	var felt := box(self, Vector3(0,-0.0015,0), Vector3(MAT,0.003,MAT), Color("14443f"))
 	var cloth := ShaderMaterial.new()
 	cloth.shader = preload("res://demo/felt.gdshader")
 	felt.material_override = cloth
 	var trim := (TABLE-MAT)/2
+	var walnut := ShaderMaterial.new()
+	walnut.shader = preload("res://demo/walnut.gdshader")
 	for i in 4:
 		var edge := Node3D.new()
 		add_child(edge)
 		edge.rotation.y = PI*i/2
-		box(edge, Vector3(0,0.0045,(TABLE+MAT)/4), Vector3(TABLE if i%2==0 else MAT,0.015,trim), Color("392a22"))
+		var rail := box(edge, Vector3(0,0.0045,(TABLE+MAT)/4), Vector3(TABLE if i%2==0 else MAT,0.015,trim), Color("392a22"))
+		rail.material_override = walnut
+		if i%2 == 0:
+			for side in [-1,1]:
+				var corner := Vector3(side*0.37,0.0125,0.37)
+				box(edge,corner,Vector3(0.086,0.001,0.086),Color("513622"))
+				for x in [-1,1]:
+					for z in [-1,1]:
+						box(edge,corner+Vector3(x*0.033,0.0008,z*0.033),Vector3(0.005,0.001,0.005),BRASS)
 		box(edge, Vector3(0,0.012,MAT/2+0.004), Vector3(MAT,0.001,0.0015), BRASS)
 		box(edge, Vector3(0,0,0.210), Vector3(0.415,0.0004,0.001), Color("100d09"))
 	compass.position.y = PLATE_Y
@@ -106,9 +129,11 @@ func _ready() -> void:
 	meter.mount(self)
 	for i in 6:
 		# 两组各三格，避开中间 17 张起手牌和前方副露。
-		var x := (-0.301 if i < 3 else 0.209) + (i%3)*0.046
+		var x := (-0.310 if i < 3 else 0.218) + (i%3)*0.046
 		var pos := Vector3(x,0.0015,0.222)
 		box(self,pos,Vector3(0.044,0.003,0.042),Color("211711"))
+		for side in [-1,1]:
+			box(self,pos+Vector3(0,0.0016,side*0.019),Vector3(0.038,0.0003,0.0008),Color("855e36"))
 		sockets.append(pos+Vector3.UP*0.002)
 	add_child(pool)
 	add_child(tiles)
@@ -325,6 +350,8 @@ func bind(control: Control, body: Node3D) -> void:
 
 
 func _process(_delta: float) -> void:
+	lamp_level = lerpf(lamp_level,lamp_target,1.0-exp(-3.0*_delta))
+	pendant.light_energy = 0.48*lamp_level
 	# 候选牌轮廓光的柔和呼吸，约 1.5 秒一周期；待宣言时略增强。
 	if glow_material != null:
 		glow_clock += _delta

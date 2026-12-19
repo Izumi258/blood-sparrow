@@ -104,14 +104,17 @@ func _die(value: int) -> Node3D:
 	mesh.size = Vector3.ONE*0.008
 	cube.mesh = mesh
 	var white := StandardMaterial3D.new()
-	white.albedo_color = Color("f4efe4")
+	white.albedo_color = Color("eedebe")
+	white.roughness = 0.75
 	cube.material_override = white
 	die.add_child(cube)
 	var black := StandardMaterial3D.new()
-	black.albedo_color = Color("1a1a1a")
+	black.albedo_color = Color("971c17") if value == 1 else Color("211919")
 	for spot in _pips(value):
 		var pip := MeshInstance3D.new()
 		var ball := SphereMesh.new()
+		ball.radial_segments = 8
+		ball.rings = 3
 		ball.radius = 0.0007
 		ball.height = 0.0014
 		pip.mesh = ball

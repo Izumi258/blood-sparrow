@@ -23,6 +23,11 @@ var aim_tension := 0.0
 var aim_slump := 0.0
 var aim_wound := 0.0
 var redraw_wait := 0.0
+var glance_time := 0.0
+var glance_side := 0.0
+var neck_angle := 0.0
+var chin := 0.0
+var lens_sweep := 0.0
 
 ## 头部绕颈部枢轴转动；局内以 640 宽设计。
 const HEAD_PIVOT := Vector2(0, 64)
@@ -69,10 +74,13 @@ func basement() -> void:
 		wire(Vector2(x,36),Vector2(x+side*110,-10),37)
 	# 旧排风扇与防护网。
 	var hub := Vector2(458,54)
+	for i in 12:
+		draw_circle(hub,82-i*4,Color(.19,.47,.53,.016))
 	draw_circle(hub,32,Color("070707"))
 	for i in 4:
 		place(hub,fan_angle+i*PI/2)
-		poly([-1,0,6,-22,18,-19,18,-11,3,2],"50392c")
+		poly([-1,0,6,-22,18,-19,18,-11,3,2],"394440")
+		poly([6,-22,18,-19,18,-17,7,-21],"768479")
 	place(hub)
 	for r in [7,16,24,28,30]:
 		draw_arc(Vector2.ZERO,r,0,TAU,24,Color("815536"),.65)
@@ -92,6 +100,20 @@ func basement() -> void:
 	bar(10,44,8,7,"7a2119")
 	bar(12,46,4,3,"c0915b")
 
+
+func lamp_beam() -> void:
+	# 从吊灯两侧向下散开的光，风扇侧留冷色墙面。
+	var power := 1.0-slump
+	for i in 12:
+		var span := 78.0+i*7.0
+		draw_colored_polygon(PackedVector2Array([Vector2(-42,8),Vector2(42,8),
+			Vector2(span,109),Vector2(-span,109)]),Color(0.98,0.63,0.30,0.009*power))
+	for i in 32:
+		var t := 0.0 if reduced_effects else clock
+		var y := 12.0+fmod(i*37.4+t*(1.8+i%5),92.0)
+		var x := sin(i*72.3)*(32+y*.69)+sin(t*.52+i)*3.0
+		bar(x,y,.75,.55,Color(1,.81,.51,.36*power*sin(PI*(y-12)/92)))
+
 ## 大衣、手臂、领口与领带；局部坐标以胸前为原点。
 func torso() -> void:
 	poly([-91,117,-71,74,-28,62,25,62,68,71,85,117],"100e10")
@@ -102,6 +124,11 @@ func torso() -> void:
 	poly([-73,76,-28,62,-41,71,-57,73,-84,108],"382526")
 	poly([-30,63,-14,67,-6,108,-37,82,-29,78,-43,73],"302124")
 	poly([24,62,43,72,30,78,36,80,6,108,16,65],"241a1d")
+	poly([-73,76,-29,61,-17,65,-30,64,-66,76,-82,98],"885033")
+	poly([25,62,68,71,79,94,65,73,37,67],"624431")
+	poly([-41,73,-29,64,-15,68,-29,67],"865135")
+	poly([13,68,24,62,41,72,24,65],"674431")
+	poly([-9,78,-1,73,5,77,-3,76],"b7542e")
 	for j in 6:
 		for side in [-1,1]:
 			var x: int = side*(39+4*j)
@@ -141,6 +168,14 @@ func head(dx: float, glint: float) -> void:
 	for x in [-8,8]:
 		draw_circle(Vector2(x,43)-HEAD_PIVOT,6.4,Color("855734"))
 		draw_circle(Vector2(x,43)-HEAD_PIVOT,5.7,Color("0c090a"))
+		draw_arc(Vector2(x,43)-HEAD_PIVOT,6.1,3.55,5.25,8,Color("dfab65"),.73)
+		if lens_sweep > 0.0 and not reduced_effects:
+			var offset: float = (0.5-lens_sweep)*15.0-x*.18
+			if absf(offset) < 4.8:
+				var r := sqrt(25.0-offset*offset)
+				var mid := Vector2(x,43)-HEAD_PIVOT+Vector2(offset,0).rotated(.36)
+				var ray := Vector2(0,r).rotated(.36)
+				draw_line(mid-ray,mid+ray,Color("ffe0a88c"),1.6)
 		headline(Vector2(x-4,44),Vector2(x,47),"301e18",1)
 	var reflection := clampf(glint+dx,-2.5,2.5)
 	for x in [-8,8]:
@@ -181,6 +216,7 @@ func _draw() -> void:
 	place(Vector2.ZERO)
 	basement()
 	place(Vector2(320,0))
+	lamp_beam()
 	character()
 	place(Vector2(320,0))
 	poly([-54,6,-41,-4,39,-4,54,6,40,10,-40,10],"42251a")
@@ -234,8 +270,29 @@ func character() -> void:
 		var stain := clampf((wound-0.2)/0.8,0.0,1.0)*0.5
 		draw_circle(Vector2(-16,88),2.2+wound*2.2,Color(0.34,0.05,0.05,stain))
 	# 头部绕颈部枢轴独立运动：思考歪头、凝视锁定、受创急甩、倒毙垂落。
-	var wander := (sin(clock*0.57)*0.7+sin(clock*1.7)*0.2) if mood == &"think" else 0.0
-	var turn := gaze*2.8+wander-hurt*3.6
+	var glance := smoothstep(0.0,.34,glance_time)*smoothstep(0.0,.23,.84-glance_time)
+	var turn := lerpf(gaze*2.8,glance_side*5.0,glance)-hurt*3.6
+	var drop := chin+glance*4.5
+	var tilt := neck_angle+glance*glance_side*.105
+	if mood == &"dead":
+		turn = lerpf(turn,-2.4,slump)
+	tilt += hurt*0.10+wound*0.02
+	drop -= hurt*2.4
+	drop += wound*2.6
+	var head_origin := body_origin+(((HEAD_PIVOT+Vector2(turn,drop))*body_scale).rotated(angle))
+	draw_set_transform(head_origin, angle+tilt, body_scale)
+	head(turn*0.35, turn*.8+tension*0.8)
+	draw_set_transform(Vector2.ZERO)
+
+
+func watch_discard(column: int) -> void:
+	if mood == &"dead" or reduced_effects:
+		return
+	glance_time = .84
+	glance_side = clampf((column-2.5)/2.5,-1.0,1.0)
+
+
+func move_neck(delta: float) -> void:
 	var drop := 0.0
 	var tilt := 0.008*sin(clock*0.6)
 	match mood:
@@ -252,14 +309,9 @@ func character() -> void:
 		&"dead":
 			tilt = 0.52
 			drop = 9.5
-			turn = -2.4
-	tilt += hurt*0.10+wound*0.02
-	drop -= hurt*2.4
-	drop += wound*2.6
-	var head_origin := body_origin+(((HEAD_PIVOT+Vector2(turn,drop))*body_scale).rotated(angle))
-	draw_set_transform(head_origin, angle+tilt, body_scale)
-	head(turn*0.35, gaze*2.2+tension*0.8)
-	draw_set_transform(Vector2.ZERO)
+	var weight := 1.0-exp(-delta*7.5)
+	neck_angle = lerpf(neck_angle,tilt,weight)
+	chin = lerpf(chin,drop,weight)
 
 ## 立直与受创时身后透出的压迫光：凝视偏冷，立直转暖，受创转血红。
 func backlight(breath: float) -> void:
@@ -292,6 +344,7 @@ func set_pose(name: StringName) -> void:
 			aim_tension = 0.34
 			aim_slump = 0.0
 		&"riichi":
+			lens_sweep = 0.0 if reduced_effects else 1.0
 			aim_gaze = 0.48
 			aim_lean = 0.86
 			aim_tension = 1.0
@@ -299,6 +352,8 @@ func set_pose(name: StringName) -> void:
 			# 宣言瞬间向前一顿，比缓慢前压更有压迫感。
 			surge = 1.0
 		&"dead":
+			glance_time = 0.0
+			lens_sweep = 0.0
 			aim_lean = 0.0
 			aim_tension = 0.0
 			aim_slump = 1.0
@@ -319,6 +374,10 @@ func set_wound(value: float) -> void:
 	aim_wound = clampf(value,0.0,1.0)
 
 func reset() -> void:
+	glance_time = 0.0
+	lens_sweep = 0.0
+	neck_angle = 0.0
+	chin = 0.0
 	mood = &"idle"
 	gaze = 0.0
 	lean = 0.0
@@ -335,6 +394,9 @@ func reset() -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
+	move_neck(delta)
+	glance_time = 0.0 if reduced_effects else maxf(0.0,glance_time-delta)
+	lens_sweep = maxf(0.0,lens_sweep-delta*1.65)
 	clock += delta
 	breath_phase = fmod(breath_phase + delta*(1.12+0.62*tension+0.55*wound),TAU)
 	fan_angle = fmod(fan_angle + delta*(1.42+0.08*sin(clock*1.6))*(1.0-slump),TAU)

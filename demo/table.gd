@@ -38,6 +38,8 @@ func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary
 	if not a.is_empty():
 		if ceremony_active or not a.has("rivers") or not b.settlement.is_empty():
 			return 0.0
+		if b.rivers[0].size() > a.rivers[0].size():
+			room.watch_discard((b.rivers[0].size()-1)%6)
 		return preload("res://demo/tile_motion.gd").new().play(desk, layer, _old, _now, a, b, sfx)
 	# 仪式期间用整圈牌墙替代对局墙，并拦截输入，避免刷新打断动画。
 	if is_instance_valid(current_ceremony):
@@ -186,8 +188,8 @@ func draw_board(v: Dictionary) -> void:
 		if v.double_riichi[seat]:
 			state = "双立直"
 		var title := ("我方 REI" if seat == 0 else "对手 KURO") + (" · 东 " if v.dealer == seat else " · 南 ") + state
-		label(title, 786, 105 + seat*24, 170, 13, GOLD)
-	label("封存 %d" % v.other_sealed, 966, 105, 100, 14, MUTED)
+		label(title, 695 + (1-seat)*151, 10, 150, 12, GOLD)
+	label("封存 %d" % v.other_sealed, 1055, 105, 100, 14, MUTED)
 	var known: Array = v.glimpse.get("hand", []) if v.glimpse.get("seat") == 1 else []
 	if v.result.is_empty() or v.result.winner == 0:
 		var robbed: bool = v.result.get("action") == &"chankan"
@@ -372,6 +374,12 @@ func _sync_opponent(v: Dictionary) -> void:
 		return
 	room.reduced_effects = reduced_effects
 	var life: int = v.life[1]
+	desk.lamp_target = 1.0
+	if not reduced_effects:
+		if life <= 0:
+			desk.lamp_target = 0.30
+		elif true in v.riichi:
+			desk.lamp_target = 1.14
 	if life < shown_life:
 		# 一次失去越多，冲击越明显；后续由角色自行衰减。
 		room.hit(0.5+0.1*(shown_life-life))
@@ -462,6 +470,8 @@ func refresh() -> void:
 	if not game.result.is_empty():
 		return
 	for child in layer.get_children():
+		if child is Button and child.text == "确认封存":
+			child.position = Vector2(1014,640)
 		if child is Button and child.position.y == 399:
 			child.position = Vector2(30,528)
 		if child is Label and child.position.y == 405:

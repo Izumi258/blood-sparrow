@@ -89,4 +89,7 @@ func run() -> void:
 	table.queue_free()
 	await process_frame
 	print("Item tray failures: ",failures)
-	quit(int(failures>0))
+	if failures:
+		quit(1)
+	else:
+		root.close_requested.emit()

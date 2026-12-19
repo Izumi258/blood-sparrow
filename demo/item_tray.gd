@@ -2,11 +2,11 @@ extends Node3D
 
 # 托盘上的微缩道具。尺寸以毫米书写，模型仅创建一次，库存来自玩家视图。
 const Items = preload("res://rules/items.gd")
-const BRASS := Color("ce9352")
-const EBONY := Color("261b18")
-const RED := Color("c53127")
-const BONE := Color("f4dfad")
-const STEEL := Color("96b4af")
+const BRASS := Color("c99253")
+const EBONY := Color("211919")
+const RED := Color("ab2724")
+const BONE := Color("e8dbbc")
+const STEEL := Color("90aba1")
 var models: Array[Node3D] = []
 var materials := {}
 
@@ -16,7 +16,9 @@ func part(root: Node3D, mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = color
 		mat.metallic = 0.38 if color in [BRASS,STEEL] else 0.04
-		mat.roughness = 0.42
+		mat.roughness = 0.56 if color in [BRASS, STEEL] else 0.81
+		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		materials[color] = mat
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
@@ -34,7 +36,7 @@ func block(root: Node3D, at: Vector3, size: Vector3, color: Color) -> MeshInstan
 
 func disk(root: Node3D, at: Vector3, radius: float, height: float, color: Color) -> void:
 	var shape := CylinderMesh.new()
-	shape.radial_segments = 16
+	shape.radial_segments = 10
 	shape.rings = 1
 	shape.top_radius = radius * 0.001
 	shape.bottom_radius = shape.top_radius
@@ -64,6 +66,7 @@ func build(root: Node3D, key: StringName) -> void:
 			for i in 5:
 				block(root,Vector3(-14+i*3,11,0),Vector3(1.6,1,12),BRASS)
 			block(root,Vector3(8,11,-4),Vector3(12,1,4),Color("ffab48"))
+			block(root,Vector3(10,11.6,-4),Vector3(1,0.3,4),RED)
 			for x in [5,12]:
 				disk(root,Vector3(x,11,4),2.5,2,STEEL)
 		Items.MAGNET:
@@ -71,11 +74,15 @@ func build(root: Node3D, key: StringName) -> void:
 				block(root,Vector3(x,3,0),Vector3(7,6,16),RED)
 				block(root,Vector3(x,3,10),Vector3(7,6,5),STEEL)
 			block(root,Vector3(0,3,-8),Vector3(27,6,7),RED)
+			for x in [-10,10]:
+				block(root,Vector3(x,6.1,5),Vector3(7,0.4,1.5),EBONY)
 		Items.AMULET:
 			block(root,Vector3(0,2,0),Vector3(28,4,21),RED)
 			block(root,Vector3(0,4.3,0),Vector3(24,0.6,17),Color("892022"))
 			block(root,Vector3(0,5,0),Vector3(10,1,10),BRASS).rotation.y = PI/4
 			block(root,Vector3(0,5.7,0),Vector3(4,1,4),RED)
+			for z in [-7,7]:
+				block(root,Vector3(0,4.9,z),Vector3(22,0.5,1),BRASS)
 			for x in [-14,14]:
 				disk(root,Vector3(x,4,0),3,2,BONE)
 		Items.BANDAGE:

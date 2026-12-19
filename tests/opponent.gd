@@ -17,10 +17,62 @@ func check(ok: bool, description: String) -> void:
 
 
 func run() -> void:
+	if "--film" in OS.get_cmdline_user_args():
+		await film()
+		return
 	await poses()
 	await drive()
 	print("Opponent checks: %d, failures: %d" % [checks, failures])
-	quit(0 if failures == 0 else 1)
+	if failures:
+		quit(1)
+	else:
+		root.close_requested.emit()
+
+
+# 独立表演样片。固定牌例展示视线和照明，后半段直接驱动姿态，不记录试玩统计。
+func film() -> void:
+	var table = load("res://demo/table.tscn").instantiate()
+	table.playtest = preload("res://rules/playtest.gd").new("")
+	table.settings_path = ""
+	table.tutorial_on = false
+	root.add_child(table)
+	current_scene = table
+	table.start(56)
+	Engine.time_scale = 5
+	while table.ceremony_active:
+		await process_frame
+	Engine.time_scale = 1
+	var g = table.game
+	g.actor = 0
+	g.phase = preload("res://rules/round.gd").Phase.DISCARD
+	g.hands[0] = [8,12,16,21,22,23,24,25,28,32,40,84,88,72]
+	g.hands[1] = [0,1,4,5,6,7,9,10,11,13,14,15,17]
+	g.drawn = 72
+	table.refresh()
+	await create_timer(1.0).timeout
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://.work/room-play.png")
+	var old: Dictionary = table.pieces
+	var before: Dictionary = g.view(0)
+	g.act(0,&"discard",72)
+	table.refresh()
+	table.play_cues(before,g.view(0))
+	table.play_hands(old,table.pieces,before,g.view(0))
+	await create_timer(1.6).timeout
+	g.riichi[1] = true
+	table.refresh()
+	await create_timer(.30).timeout
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png("res://.work/room-pressure.png")
+	await create_timer(1.35).timeout
+	g.riichi[1] = false
+	g.life[1] = 4
+	table.refresh()
+	await create_timer(1.8).timeout
+	g.life[1] = 0
+	table.refresh()
+	await create_timer(2.1).timeout
+	root.close_requested.emit()
 
 
 func poses() -> void:
@@ -32,13 +84,23 @@ func poses() -> void:
 	check(room.aim_tension > 0.6 and room.aim_lean > 0.3, "凝视：张力与前倾")
 	room.set_pose(&"think")
 	check(room.aim_gaze < 0,"思考时视线移向牌桌")
+	room.watch_discard(0)
+	check(room.glance_side == -1.0 and room.glance_time > 0,"追左侧舍牌")
+	room.watch_discard(5)
+	check(room.glance_side == 1.0,"追右侧舍牌")
 	var angle: float = room.fan_angle
 	room._process(0.1)
 	check(room.fan_angle > angle,"排风扇运转")
 	check(room.aim_tension < 0.4 and room.aim_lean < 0.25, "思考：张力低于凝视")
 	room.set_pose(&"riichi")
+	check(room.lens_sweep == 1.0, "立直时镜片扫光")
+	room._process(.12)
+	var sweep: float = room.lens_sweep
+	room.set_pose(&"riichi")
+	check(room.lens_sweep == sweep and sweep < 1.0,"刷新不重复扫光")
 	check(room.aim_tension >= 0.99 and room.aim_lean > 0.8, "立直：最大前压")
 	room.set_pose(&"dead")
+	check(room.glance_time == 0 and room.lens_sweep == 0,"倒下时停止追牌和扫光")
 	check(is_equal_approx(room.aim_slump,1.0), "倒毙：塌落目标")
 	room.set_pose(&"idle")
 	check(is_equal_approx(room.aim_slump,0.0), "复归：塌落清零")
@@ -74,6 +136,11 @@ func poses() -> void:
 		room._process(1.0/60.0)
 	check(room.wound > 0.5, "伤势随时间加深")
 	room.reset()
+	room.reduced_effects = true
+	room.watch_discard(2)
+	room.set_pose(&"riichi")
+	check(room.glance_time == 0 and room.lens_sweep == 0,"减弱特效关闭追牌和扫光")
+	room.reset()
 	check(room.mood == &"idle" and room.slump == 0.0 and room.hurt == 0.0 and room.wound == 0.0, "reset 清空表演")
 	room.queue_free()
 
@@ -107,6 +174,11 @@ func drive() -> void:
 	game.riichi[1] = true
 	table.refresh()
 	check(room.mood == &"riichi", "对手立直：前压")
+	check(table.desk.lamp_target > 1.0,"立直吊灯加强")
+	table.reduced_effects = true
+	table.refresh()
+	check(table.desk.lamp_target == 1.0,"减弱特效保持恒定照明")
+	table.reduced_effects = false
 	game.riichi[1] = false
 	# 对手失血：受创冲击。
 	game.life = [12,8]
@@ -117,6 +189,7 @@ func drive() -> void:
 	game.life = [12,0]
 	table.refresh()
 	check(room.mood == &"dead", "对手生命归零：倒毙")
+	check(table.desk.lamp_target < 0.5,"终幕压低桌心照明")
 	for i in 90:
 		await process_frame
 	check(room.slump > 0.3, "倒毙持续塌落")
@@ -124,4 +197,5 @@ func drive() -> void:
 	game.life = [12,12]
 	table.refresh()
 	check(room.mood != &"dead", "重新开场：对手复活站姿")
+	check(table.desk.lamp_target == 1.0,"重新开场恢复照明")
 	table.queue_free()
