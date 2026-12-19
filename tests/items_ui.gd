@@ -78,6 +78,14 @@ func find_button(value: String) -> Button:
 	return null
 
 
+## 顶栏操作已改成按 tooltip 找的图标（二维与三维一致）。
+func tool_button(tip: String) -> Button:
+	for node in table.layer.get_children():
+		if node is Button and (node as Button).tooltip_text == tip:
+			return node
+	return null
+
+
 func find_label(value: String) -> Label:
 	for node in table.layer.get_children():
 		if node is Label and (node as Label).text == value:
@@ -222,18 +230,14 @@ func scenario_select() -> void:
 	same(_sum(g.items[1]), 2, "对手开局 2 件")
 	check(playable().size() == 17, "封存阶段 17 张手牌可点（引导条不拦截）")
 
-	# 顶栏：原种子位置改为“试玩记录”，其余按钮位置不变。
-	for item in [
-		["试玩记录", Vector2(822, 16), Vector2(156, 46)],
-		["设置", Vector2(723, 16), Vector2(94, 46)],
-		["同局重试", Vector2(983, 16), Vector2(116, 46)],
-		["重新开场", Vector2(1112, 16), Vector2(130, 46)],
-		["役种表", Vector2(336, 16), Vector2(106, 46)],
-	]:
-		var b := find_button(String(item[0]))
-		check(b != null, "顶栏按钮“%s”存在" % String(item[0]))
-		if b != null:
-			check(b.position == item[1] and b.size == item[2], "顶栏按钮“%s”位于 %s" % [String(item[0]), str(item[1])])
+	# 顶栏：右上角三个图标（重试、重开、设置），旧文字按钮全部撤掉。
+	for spec in [["同局重试", Vector2(1146, 10)], ["重新开始整场", Vector2(1188, 10)], ["设置（Esc）", Vector2(1230, 10)]]:
+		var btn := tool_button(String(spec[0]))
+		check(btn != null, "顶栏图标存在：%s" % String(spec[0]))
+		if btn != null:
+			check(btn.position == spec[1], "顶栏图标“%s”位于 %s" % [String(spec[0]), str(spec[1])])
+	for gone in ["试玩记录", "设置", "同局重试", "重新开场", "役种表"]:
+		check(find_button(gone) == null, "顶栏不再有文字按钮：%s" % gone)
 	check(find_label_prefix("种子") == null, "顶栏不再常显种子标签")
 
 	# 对手道具栏：只读、公开库存、tooltip、位置。
@@ -327,7 +331,7 @@ func scenario_select() -> void:
 	check(not stray, "无道具局 y394..440 无按钮")
 	check(playable().size() == 17, "无道具局封存阶段 17 张可选")
 	check(find_button("确认封存") != null, "无道具局可确认封存")
-	check(find_button("试玩记录") != null, "无道具局仍有试玩记录按钮")
+	check(find_button("试玩记录") == null, "无道具局同样把记录入口收进设置")
 
 
 # ——— 场景 2：绷带（可用性、使用后窗口关闭、仍可出牌、提示条）———

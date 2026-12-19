@@ -23,35 +23,6 @@ class HandButton extends Button:
 		return Rect2(Vector2.ZERO,size).has_point(point) and desk.pick(position+point) == self
 
 
-# 顶栏图标自绘：环形箭头=同局重试、方框=重新开始、齿轮=设置，只用线条，避免文字按钮挤在牌桌上。
-class IconButton extends Button:
-	var kind: StringName
-
-	func _draw() -> void:
-		var c := size*0.5
-		var r := minf(size.x,size.y)*0.5-6.0
-		var tint := Color("ebc68a")
-		match kind:
-			&"retry":
-				var a := deg_to_rad(-50)
-				var head := c + Vector2(cos(a),sin(a))*r
-				var along := Vector2(-sin(a),cos(a))
-				var out := Vector2(cos(a),sin(a))
-				draw_arc(c, r, a, deg_to_rad(246), 32, tint, 2.0, true)
-				draw_colored_polygon(PackedVector2Array([
-					head-along*8.0, head+along*2.0+out*5.5, head+along*2.0-out*5.5]), tint)
-			&"restart":
-				var half := r*0.74
-				draw_rect(Rect2(c-Vector2(half,half), Vector2(half,half)*2.0), tint, false, 2.0, true)
-			&"settings":
-				# 齿轮：一圈粗环加八颗短齿，避免看成星芒。
-				draw_arc(c, r*0.52, 0.0, TAU, 28, tint, 4.0, true)
-				for i in 8:
-					var at := TAU*i/8.0
-					var dir := Vector2(cos(at),sin(at))
-					draw_line(c+dir*r*0.56, c+dir*r*0.94, tint, 3.5, true)
-
-
 func ui_root() -> Node:
 	return ui
 
@@ -271,28 +242,6 @@ func draw_board(v: Dictionary) -> void:
 	if v.can_select:
 		# 已选数量放在底部操作条内、确认按钮左侧，不占用牌桌中央。
 		label("已选 %d / 4" % v.marked.size(), 740,634,200,15,GOLD)
-
-
-# 顶栏图标：半透明圆角底 + 自绘线条，悬停变亮，点击与文字按钮同样出声。
-func icon(kind: StringName, at: Vector2, tip: String, callback: Callable) -> void:
-	var node := IconButton.new()
-	node.kind = kind
-	node.position = at
-	node.size = Vector2(34,34)
-	node.focus_mode = Control.FOCUS_NONE
-	node.tooltip_text = tip
-	node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	node.add_theme_stylebox_override("normal", style(Color(0.04,0.05,0.04,0.55), 8))
-	node.add_theme_stylebox_override("hover", style(Color(0.10,0.12,0.10,0.74), 8))
-	node.add_theme_stylebox_override("pressed", style(Color(0.16,0.18,0.14,0.82), 8))
-	node.add_theme_stylebox_override("disabled", style(Color(0.04,0.05,0.04,0.30), 8))
-	node.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
-	node.pressed.connect(func():
-		if sfx != null:
-			sfx.play("ui_click"))
-	node.pressed.connect(callback)
-	layer.add_child(node)
-	node.size = Vector2(34,34)
 
 
 func draw_walls(v: Dictionary) -> void:

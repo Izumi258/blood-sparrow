@@ -26,6 +26,14 @@ func find_button(title: String) -> Button:
 	return null
 
 
+## 顶栏操作已改成按 tooltip 找的图标（二维与三维一致）。
+func tool_button(tip: String) -> Button:
+	for node in table.layer.get_children():
+		if node is Button and node.tooltip_text == tip:
+			return node
+	return null
+
+
 func settings_dialog() -> AcceptDialog:
 	for node in table.get_children():
 		if node is AcceptDialog and node.title == "设置":
@@ -41,8 +49,8 @@ func run() -> void:
 	root.add_child(table)
 	await process_frame
 	check(is_equal_approx(table.volume, 0.8), "默认音量 80%")
-	check(find_button("设置") != null, "顶栏有设置入口")
-	find_button("设置").pressed.emit()
+	check(tool_button("设置（Esc）") != null, "顶栏有设置入口")
+	tool_button("设置（Esc）").pressed.emit()
 	await process_frame
 	var dialog := settings_dialog()
 	check(dialog != null, "设置面板打开")

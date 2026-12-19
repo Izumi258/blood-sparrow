@@ -114,6 +114,14 @@ func find_button(value: String) -> Button:
 	return null
 
 
+## 顶栏操作已改成按 tooltip 找的图标（二维与三维一致）。
+func tool_button(tip: String) -> Button:
+	for node in table.layer.get_children():
+		if node is Button and (node as Button).tooltip_text == tip:
+			return node
+	return null
+
+
 func find_button_prefix(prefix: String) -> Button:
 	for node in table.layer.get_children():
 		if node is Button and (node as Button).text.begins_with(prefix):
@@ -157,10 +165,8 @@ func accept_dialogs() -> Array:
 
 
 func open_report() -> AcceptDialog:
-	var b := find_button("试玩记录")
-	if b == null:
-		return null
-	b.pressed.emit()
+	# 试玩记录收进设置面板后不再有顶栏按钮，直接调入口方法验证对话框。
+	table.report_dialog()
 	await process_frame
 	await process_frame
 	for child in accept_dialogs():
@@ -235,23 +241,15 @@ func scenario_topbar_and_empty_report() -> void:
 	await process_frame
 	check(table.duel.round_seed == 2, "本次种子为 2")
 	check(table.playtest != null and table.playtest.log_path == "", "使用内存 Playtest（不写真实日志）")
-	var report_btn := find_button("试玩记录")
-	check(report_btn != null, "顶栏出现“试玩记录”按钮")
-	if report_btn != null:
-		same(report_btn.position, Vector2(822, 16), "试玩记录 position=(822,16)")
-		same(report_btn.size, Vector2(156, 46), "试玩记录 size=(156,46)")
-		check(not report_btn.disabled, "试玩记录按钮可用")
-	for spec in [
-		["设置", Rect2(723, 16, 94, 46)],
-		["同局重试", Rect2(983, 16, 116, 46)],
-		["重新开场", Rect2(1112, 16, 130, 46)],
-		["役种表", Rect2(336, 16, 106, 46)],
-	]:
-		var btn := find_button(spec[0])
-		check(btn != null, "顶栏按钮存在：" + spec[0])
+	# 顶栏已简化为右上角三个图标：重试、重开、设置；试玩记录收进设置面板。
+	for spec in [["同局重试", Vector2(1146, 10)], ["重新开始整场", Vector2(1188, 10)], ["设置（Esc）", Vector2(1230, 10)]]:
+		var btn := tool_button(String(spec[0]))
+		check(btn != null, "顶栏图标存在：" + String(spec[0]))
 		if btn != null:
-			same(Rect2(btn.position, btn.size), spec[1], "顶栏按钮位置：" + spec[0])
-	same(seed_labels(), 0, "顶栏不再显示“种子”标签（已被试玩记录按钮替代）")
+			same(btn.position, spec[1], "顶栏图标位置：" + String(spec[0]))
+	for gone in ["试玩记录", "设置", "同局重试", "重新开场", "役种表"]:
+		check(find_button(gone) == null, "顶栏不再有文字按钮：" + gone)
+	same(seed_labels(), 0, "顶栏不再显示“种子”标签")
 	# 打开报告：标题“试玩记录”，首行种子/局数由 table 拼接，正文保留 playtest.report_text() 统计段。
 	var d := await open_report()
 	check(d != null, "点击“试玩记录”弹出报告对话框")
@@ -288,8 +286,8 @@ func scenario_topbar_and_empty_report() -> void:
 		await close_report(d2)
 		check(not is_instance_valid(d2), "第二次报告也可关闭")
 	# 重新开场确认框：文案含道具重置并重新定庄；取消不改动牌局。
-	var restart := find_button("重新开场")
-	check(restart != null, "非结算阶段显示“重新开场”")
+	var restart := tool_button("重新开始整场")
+	check(restart != null, "非结算阶段显示重新开始图标")
 	if restart != null:
 		restart.pressed.emit()
 	await process_frame

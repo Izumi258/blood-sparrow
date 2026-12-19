@@ -68,12 +68,11 @@ func pick_meld(title: String, use: Array) -> bool:
 
 
 ## 三维牌桌把同局重试、设置等顶栏操作换成了右上角图标（按 tooltip 找），二维仍是文字按钮。
+## 顶栏操作在二维/三维都已改成按 tooltip 找的图标；文字按钮只作兜底。
 func tool_button(title: String, text := "") -> Button:
-	if "--perspective" in OS.get_cmdline_user_args():
-		for node in table.layer.get_children():
-			if node is Button and node.tooltip_text == title:
-				return node
-		return null
+	for node in table.layer.get_children():
+		if node is Button and node.tooltip_text == title:
+			return node
 	return find_button(text if text != "" else title)
 
 
@@ -527,9 +526,12 @@ func run() -> void:
 		check(table.game.view(0).marked == [target], "窗口鼠标事件选中预期实体")
 		table.retry()
 	select_four()
+	# 向听提示默认关闭，这里显式打开以验证文案与悬停比较。
+	table.guide_enabled = true
+	table.refresh()
 	check(table.layer.get_node("Guide").text.contains("保留后"), "封存预览")
 	var selected := table.game.view(0)
-	check(tool_button("设置（Esc）", "设置") != null, "顶栏有设置入口")
+	check(tool_button("设置（Esc）") != null, "顶栏有设置入口")
 	table.toggle_guide()
 	check(not table.layer.has_node("Guide"), "关闭提示")
 	table.toggle_guide()

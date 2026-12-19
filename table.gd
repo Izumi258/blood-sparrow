@@ -16,6 +16,35 @@ const INK = Color("112728")
 const JADE = Color("204944")
 const RED = Color("a83b32")
 const NAMES = {&"chi": "吃", &"pon": "碰", &"kan": "明杠", &"ankan": "暗杠", &"kakan": "加杠"}
+
+
+# 顶栏图标自绘：环形箭头=同局重试、方框=重新开始、齿轮=设置，只用线条，避免文字按钮挤在牌桌上。
+class IconButton extends Button:
+	var kind: StringName
+
+	func _draw() -> void:
+		var c := size*0.5
+		var r := minf(size.x,size.y)*0.5-6.0
+		var tint := Color("ebc68a")
+		match kind:
+			&"retry":
+				var a := deg_to_rad(-50)
+				var head := c + Vector2(cos(a),sin(a))*r
+				var along := Vector2(-sin(a),cos(a))
+				var out := Vector2(cos(a),sin(a))
+				draw_arc(c, r, a, deg_to_rad(246), 32, tint, 2.0, true)
+				draw_colored_polygon(PackedVector2Array([
+					head-along*8.0, head+along*2.0+out*5.5, head+along*2.0-out*5.5]), tint)
+			&"restart":
+				var half := r*0.74
+				draw_rect(Rect2(c-Vector2(half,half), Vector2(half,half)*2.0), tint, false, 2.0, true)
+			&"settings":
+				# 齿轮：一圈粗环加八颗短齿，避免看成星芒。
+				draw_arc(c, r*0.52, 0.0, TAU, 28, tint, 4.0, true)
+				for i in 8:
+					var at := TAU*i/8.0
+					var dir := Vector2(cos(at),sin(at))
+					draw_line(c+dir*r*0.56, c+dir*r*0.94, tint, 3.5, true)
 # 牌河几何（river_contract 第 2 节）：普通牌 36×56（约为手牌 60×94 的 0.64），
 # 横置牌为同一张 36×56 牌绕中心旋转 90°，视觉包围盒 56×36。
 const RIVER_W := 36
@@ -40,7 +69,8 @@ var riichi_armed := false
 var meld_pick := {}
 ## 立直交互层（点棒、黄光、二维抛棒）常驻最上层，不随 refresh 重建。
 var riichi_ui
-var guide_enabled := true
+# 选牌与向听提示默认不显示，需要时在设置里打开；牌桌默认保持干净。
+var guide_enabled := false
 var bottom_hints := false
 # 不需要选择就能推进的动作自动执行：没有吃碰杠和机会时过牌、立直后摸切。
 # 逐帧检查按钮的界面测试可以关掉，规则与 AI 不依赖这个开关。
@@ -693,6 +723,28 @@ func button(value: String, rect: Rect2, callback: Callable, bg: Color, fg: Color
 	return node
 
 
+# 顶栏图标：半透明圆角底 + 自绘线条，悬停变亮，点击与文字按钮同样出声。
+func icon(kind: StringName, at: Vector2, tip: String, callback: Callable) -> void:
+	var node := IconButton.new()
+	node.kind = kind
+	node.position = at
+	node.size = Vector2(34,34)
+	node.focus_mode = Control.FOCUS_NONE
+	node.tooltip_text = tip
+	node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	node.add_theme_stylebox_override("normal", style(Color(0.04,0.05,0.04,0.55), 8))
+	node.add_theme_stylebox_override("hover", style(Color(0.10,0.12,0.10,0.74), 8))
+	node.add_theme_stylebox_override("pressed", style(Color(0.16,0.18,0.14,0.82), 8))
+	node.add_theme_stylebox_override("disabled", style(Color(0.04,0.05,0.04,0.30), 8))
+	node.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	node.pressed.connect(func():
+		if sfx != null:
+			sfx.play("ui_click"))
+	node.pressed.connect(callback)
+	layer.add_child(node)
+	node.size = Vector2(34,34)
+
+
 # size_override / rotation 只给牌河使用（普通牌 36×56；横置牌传入 size 36×56 与 rotation 90，
 # 节点绕中心旋转，调用方用 x、y 描述旋转后的视觉包围盒）。
 func tile(id: int, x: int, y: int, small := true, callback := Callable(), marked := false, narrow := false, size_override := Vector2.ZERO, rotation := 0.0) -> void:
@@ -1064,16 +1116,15 @@ func draw_surface() -> void:
 
 func draw_board(v: Dictionary) -> void:
 	draw_surface()
-	label("死  和", 34, 12, 116, 33, GOLD)
-	label("东场  /  第 %d 局" % duel.number, 148, 23, 165, 17, MUTED)
-	button("役种表", Rect2(336, 16, 106, 46), rules_dialog, JADE, GOLD)
-	label("立直注 %d" % v.pool, 450, 24, 110, 15, MUTED)
-	label("牌墙   %d" % v.remaining, 553, 18, 174, 23, Color("ff9976") if v.remaining <= 4 else GOLD)
-	button("试玩记录", Rect2(822, 16, 156, 46), report_dialog, JADE, GOLD)
-	button("设置", Rect2(723, 16, 94, 46), settings_dialog, JADE, GOLD)
+	# 顶栏只留右上角三个图标；场次、立直注、牌墙集中到左下角，牌桌上不再压字。
 	if v.phase != Round.Phase.END:
-		button("同局重试", Rect2(983, 16, 116, 46), retry, JADE, TEXT)
-		button("重新开场", Rect2(1112, 16, 130, 46), confirm_restart, JADE, GOLD)
+		icon(&"retry", Vector2(1146,10), "同局重试", retry)
+		icon(&"restart", Vector2(1188,10), "重新开始整场", confirm_restart)
+	icon(&"settings", Vector2(1230,10), "设置（Esc）", settings_dialog)
+	if v.phase != Round.Phase.END:
+		var info := label("东场  第 %d 局   ·   立直注 %d   ·   牌墙 %d" % [duel.number, v.pool, v.remaining],
+			18, 664, 360, 13, Color("ff9976") if v.remaining <= 4 else MUTED)
+		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
 	var status := []
 	for seat in 2:
@@ -1082,7 +1133,7 @@ func draw_board(v: Dictionary) -> void:
 			state = "双立直"
 		status.append("%s  %d命  %s" % ["东" if v.dealer == seat else "南", v.life[seat], state])
 	# 左上空区自上而下：对手状态(102..131) → 血条(136..142) → 已封存(142..160) → 对手道具栏(164..188) → 分隔线(188)。
-	label("对手  " + status[1], 48, 102, 212, 17, GOLD)
+	label(status[1], 48, 102, 212, 17, GOLD)
 	preload("res://blood_jar.gd").mount(layer, 1, v.life[1])
 	life_bar(v.life[1], 70, 136)
 	label("已封存  %d 张" % v.other_sealed, 64, 142, 174, 13, MUTED, 18)
@@ -1138,7 +1189,7 @@ func draw_board(v: Dictionary) -> void:
 			river(v.rivers[0], RIVER_OWN_X, "我的牌河", v.last_discard, river_sideways(v, 0))
 			river(v.rivers[1], RIVER_OPP_X, "对手牌河", v.last_discard, river_sideways(v, 1))
 		show_melds(v.melds[0], 1076, 401)
-	label("我方  " + status[0], 64, 348, 220, 17, GOLD)
+	label(status[0], 64, 348, 220, 17, GOLD)
 	preload("res://blood_jar.gd").mount(layer, 0, v.life[0])
 	life_bar(v.life[0], 91, 381)
 
