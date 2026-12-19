@@ -98,9 +98,11 @@ func run() -> void:
 					check((top.position-under.position).is_equal_approx(Vector3.UP*0.0165),"carry both tiles")
 				if phase >= 0.40 and phase <= 0.44:
 					check(absf(under.position.z-0.307)<0.001,"stack lands by rail")
-				if phase >= 0.60:
+				if phase >= 0.60 and phase <= 0.84:
 					var pivot := under.transform*Vector3(0,-0.014,0)
-					check(pivot.is_equal_approx(pair[3]*Vector3(0,-0.014,0)),"fixed short edge")
+					check(pivot.is_equal_approx(pair[3]*Vector3(0,-0.014,0)-Vector3.BACK*0.030),"fixed short edge")
+				if phase >= 0.95:
+					check(under.position.z>top.position.z+0.028,"ura settles by rail")
 				if phase > 0.64 and phase < 0.76:
 					check(top.position.y>0.045 and top.position.z<0.307,"lift top toward hand")
 					check(under.basis.z.z>0 and under.position.z<0.3075,"flip toward table center")

@@ -481,7 +481,11 @@ func run() -> void:
 	if "--perspective" in OS.get_cmdline_user_args():
 		await check_projection(seeds[0])
 	print("Table test failures: ", failures)
-	quit(int(failures > 0))
+	if failures:
+		quit(1)
+	else:
+		current_scene = table
+		root.close_requested.emit()
 
 
 func check_projection(seed_value: int) -> void:
@@ -585,5 +589,5 @@ func check_walls(desk) -> void:
 	for i in 5:
 		var front: Node3D = desk.bindings[table.pieces[i]]
 		var back: Node3D = desk.bindings[table.pieces[i+5]]
-		check(absf(back.position.x-front.position.x)<=0.0011 and front.position.z-back.position.z>0.028
-			and front.position.z+0.015<desk.MAT/2, "里牌翻向桌心，表牌靠下框且不压框")
+		check(absf(back.position.x-front.position.x)<=0.0011 and back.position.z-front.position.z>0.028
+			and back.position.z+0.015<desk.MAT/2, "表牌靠手牌，里牌靠下框且不压框")

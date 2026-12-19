@@ -23,6 +23,35 @@ class HandButton extends Button:
 		return Rect2(Vector2.ZERO,size).has_point(point) and desk.pick(position+point) == self
 
 
+# 顶栏图标自绘：环形箭头=同局重试、方框=重新开始、齿轮=设置，只用线条，避免文字按钮挤在牌桌上。
+class IconButton extends Button:
+	var kind: StringName
+
+	func _draw() -> void:
+		var c := size*0.5
+		var r := minf(size.x,size.y)*0.5-6.0
+		var tint := Color("ebc68a")
+		match kind:
+			&"retry":
+				var a := deg_to_rad(-50)
+				var head := c + Vector2(cos(a),sin(a))*r
+				var along := Vector2(-sin(a),cos(a))
+				var out := Vector2(cos(a),sin(a))
+				draw_arc(c, r, a, deg_to_rad(246), 32, tint, 2.0, true)
+				draw_colored_polygon(PackedVector2Array([
+					head-along*8.0, head+along*2.0+out*5.5, head+along*2.0-out*5.5]), tint)
+			&"restart":
+				var half := r*0.74
+				draw_rect(Rect2(c-Vector2(half,half), Vector2(half,half)*2.0), tint, false, 2.0, true)
+			&"settings":
+				# 齿轮：一圈粗环加八颗短齿，避免看成星芒。
+				draw_arc(c, r*0.52, 0.0, TAU, 28, tint, 4.0, true)
+				for i in 8:
+					var at := TAU*i/8.0
+					var dir := Vector2(cos(at),sin(at))
+					draw_line(c+dir*r*0.56, c+dir*r*0.94, tint, 3.5, true)
+
+
 func ui_root() -> Node:
 	return ui
 
@@ -181,27 +210,16 @@ func draw_board(v: Dictionary) -> void:
 	latest = v.last_discard
 	desk.compass.show_remaining(v.remaining)
 	desk.compass.set_dealer(v.dealer)
-	# 沉浸感：顶栏收拢为一条半透明细栏，底部操作条半透明，信息不压牌桌。
-	panel(Rect2(0,0,1280,46), Color(0.05,0.06,0.05,0.66), 0)
+	# 顶栏只留右上角三个图标；局数、立直注等信息挪到左下角，牌桌上不再堆文字。
 	if bottom_hints or v.phase == Round.Phase.END:
 		panel(Rect2(0,624,1280,96), Color(0.07,0.075,0.066,0.88), 0)
-	label("死  和", 12, 8, 86, 18, GOLD)
-	label("东场   第 %d 局   ·   立直注 %d" % [duel.number, v.pool], 96, 12, 220, 13, TEXT)
-	button("役种表", Rect2(330,8,74,30), rules_dialog, WOOD, GOLD, 12)
-	button("试玩记录", Rect2(412,8,86,30), report_dialog, WOOD, TEXT, 12)
-	button("设置", Rect2(506,8,74,30), settings_dialog, WOOD, TEXT, 12)
 	if v.phase != Round.Phase.END:
-		if sfx.has_call_voice():
-			button(voice_label(), Rect2(588,8,104,30), cycle_call_voice, WOOD, TEXT, 12)
-		button("同局重试", Rect2(1000,8,100,30), retry, WOOD, TEXT, 13)
-		button("重新开场", Rect2(1112,8,110,30), confirm_restart, WOOD, GOLD, 13)
-	for seat in 2:
-		var state := "宣告中" if v.declaring == seat else ("立直" if v.riichi[seat] else "")
-		if v.double_riichi[seat]:
-			state = "双立直"
-		var title := ("我方 REI" if seat == 0 else "对手 KURO") + (" · 东 " if v.dealer == seat else " · 南 ") + state
-		label(title, 695 + (1-seat)*151, 10, 150, 12, GOLD)
-	label("封存 %d" % v.other_sealed, 1055, 105, 100, 14, MUTED)
+		icon(&"retry", Vector2(1146,10), "同局重试", retry)
+		icon(&"restart", Vector2(1188,10), "重新开始整场", confirm_restart)
+	icon(&"settings", Vector2(1230,10), "设置（Esc）", settings_dialog)
+	var round_info := label("东场   第 %d 局   ·   立直注 %d" % [duel.number, v.pool],
+		18, 664, 300, 13, MUTED)
+	round_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var known: Array = v.glimpse.get("hand", []) if v.glimpse.get("seat") == 1 else []
 	if v.result.is_empty() or v.result.winner == 0:
 		var robbed: bool = v.result.get("action") == &"chankan"
@@ -242,6 +260,28 @@ func draw_board(v: Dictionary) -> void:
 const WOOD := Color("392a22")
 
 
+# 顶栏图标：半透明圆角底 + 自绘线条，悬停变亮，点击与文字按钮同样出声。
+func icon(kind: StringName, at: Vector2, tip: String, callback: Callable) -> void:
+	var node := IconButton.new()
+	node.kind = kind
+	node.position = at
+	node.size = Vector2(34,34)
+	node.focus_mode = Control.FOCUS_NONE
+	node.tooltip_text = tip
+	node.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	node.add_theme_stylebox_override("normal", style(Color(0.04,0.05,0.04,0.55), 8))
+	node.add_theme_stylebox_override("hover", style(Color(0.10,0.12,0.10,0.74), 8))
+	node.add_theme_stylebox_override("pressed", style(Color(0.16,0.18,0.14,0.82), 8))
+	node.add_theme_stylebox_override("disabled", style(Color(0.04,0.05,0.04,0.30), 8))
+	node.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	node.pressed.connect(func():
+		if sfx != null:
+			sfx.play("ui_click"))
+	node.pressed.connect(callback)
+	layer.add_child(node)
+	node.size = Vector2(34,34)
+
+
 func draw_walls(v: Dictionary) -> void:
 	# 整圈牌山与开局仪式共用 desk.ring_stack 序列（42 墩 84 张）：
 	# 前 17 墩为起牌（已拿走），接着 18 墩常规墙、7 墩王牌；不使用牌不摆。
@@ -277,8 +317,8 @@ func draw_walls(v: Dictionary) -> void:
 			# 结算重绘也保留右手边的表、里两排，演出从牌墙位置插值到这里。
 			var x := 0.154-di*0.024 if reveal else pos.x
 			var skew := sin(2.4*di+0.7) if reveal else 0.0
-			var bottom := desk.flat(bottom_id,x,0.279+0.0005*skew if reveal else pos.z,0.036*skew)
-			var top := desk.flat(top_id,x+0.001*skew,0.309-0.0005*skew if reveal else pos.z,
+			var bottom := desk.flat(bottom_id,x,0.309+0.0005*skew if reveal else pos.z,0.036*skew)
+			var top := desk.flat(top_id,x+0.001*skew,0.279-0.0005*skew if reveal else pos.z,
 				-0.048*skew,0.0 if reveal else 0.0165)
 			for part in [top,bottom]:
 				part.set_meta("pile","dead")
@@ -369,6 +409,11 @@ func spatial_audio() -> Node:
 
 func uses_3d() -> bool:
 	return true
+
+
+# 对手道具是对称的一份实体，摆在远侧三格里；左上角不再画文字库存。
+func shows_opponent_items() -> bool:
+	return false
 
 
 # 立直提交那一拍：真实点棒从底部悬停棒的屏幕位置起飞，与二维层同一根衔接。
@@ -467,21 +512,12 @@ func refresh() -> void:
 			node.visible = game.phase != Round.Phase.END
 			tray.decorate(node, slot, view)
 			slot += 1
-	if slot:
-		layer.get_node("OpponentItems").position = Vector2(995,68)
 	if layer.has_node("Guide"):
 		var guide := layer.get_node("Guide") as Label
 		guide.position = Vector2(18,107)
 		guide.size = Vector2(405,83)
 		guide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		guide.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	if layer.has_node("Tutorial"):
-		# 给右侧计数器及上方管线留空。
-		var tutorial := layer.get_node("Tutorial") as Panel
-		tutorial.position = Vector2(15,190)
-		tutorial.size.x = 878
-		tutorial.get_node("TutorialText").size.x = 735
-		tutorial.get_node("TutorialSkip").position.x = 760
 	if not game.result.is_empty():
 		return
 	for child in layer.get_children():

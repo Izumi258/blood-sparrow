@@ -159,7 +159,8 @@ func move_stack(pair: Array, phase: float) -> void:
 	var carry := smoothstep(0.09,0.35,phase)
 	var lift := clampf(phase/0.40,0,1)
 	# 整墩直接落在下框旁，固定靠桌心的短边，抬起靠玩家的一端。
-	under.position = start.lerp(finish.origin+reach*2,carry)
+	var landing := finish.origin-Vector3.BACK*0.030
+	under.position = start.lerp(landing+reach*2,carry)
 	under.position.y += 0.060*4*lift*(1-lift)
 	var facing := Basis.IDENTITY.slerp(yaw,carry)
 	under.basis = facing*Basis(Vector3.RIGHT,HALF)
@@ -167,7 +168,7 @@ func move_stack(pair: Array, phase: float) -> void:
 	top.basis = facing*Basis(Vector3.RIGHT,-HALF)
 	if phase < 0.52:
 		return
-	var pick := clampf((phase-0.52)/0.37,0,1)
+	var pick := clampf((phase-0.52)/0.46,0,1)
 	var arc := 4*pick*(1-pick)
 	var slide := smoothstep(0,1,pick)
 	top.position = top.position.lerp(beside.origin,slide)+Vector3(0,0.039,-0.008)*arc
@@ -175,11 +176,12 @@ func move_stack(pair: Array, phase: float) -> void:
 	if phase < 0.60:
 		return
 	# 短端厚度中线为固定转轴，牌心沿半圆越过支点，不在直立时换轴。
-	var u := clampf((phase-0.60)/0.32,0,1)
-	var bounce := clampf((phase-0.92)/0.075,0,1)
+	var u := clampf((phase-0.60)/0.24,0,1)
+	var bounce := clampf((phase-0.84)/0.045,0,1)
 	var angle := PI*u*(0.65+0.35*u)-0.055*4*bounce*(1-bounce)
 	under.basis = yaw*Basis(Vector3.RIGHT,HALF-angle)
-	under.position = finish.origin+reach+under.basis.y*HALF_HEIGHT
+	# 翻完再向下框滑回，给仍在空中的表牌让位。
+	under.position = landing.lerp(finish.origin,smoothstep(0.84,0.95,phase))+reach+under.basis.y*HALF_HEIGHT
 
 
 func sample(t: float) -> void:
@@ -194,7 +196,7 @@ func sample(t: float) -> void:
 		var center: Vector3 = (pairs.front()[3].origin+pairs.back()[3].origin)*0.5
 		var middle: Vector3 = (pairs.back()[4]+center)*0.5
 		middle.z = 0.235
-		target = target.lerp(middle.lerp(center-Vector3.BACK*0.005,push),cut)
+		target = target.lerp(middle.lerp(center-Vector3.BACK*0.035,push),cut)
 	var offset := Vector3(0,0.37,0.236).lerp(Vector3(0,0.38,0.13).lerp(Vector3(0,0.255,0.095),push),cut)
 	var close := Transform3D(Basis.IDENTITY,target+offset).looking_at(target)
 	shots.camera.transform = shots.home.interpolate_with(close,zoom)
@@ -242,7 +244,7 @@ func sample(t: float) -> void:
 		if phase >= 0.40 and moved <= i:
 			tap(0.86)
 			moved = mini(i+2,pairs.size())
-		if phase >= 0.92 and flipped <= i:
+		if phase >= 0.95 and flipped <= i:
 			tap(1.0+i*0.055)
 			flipped = moved
 	var counting := t >= count_at
