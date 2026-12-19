@@ -155,7 +155,9 @@ func run() -> void:
 	table2.submit(&"riichi", 80)
 	check(table2.desk.sticks.size() == 1, "提交立直只生成一根点棒")
 	var thrown = table2.desk.sticks[0]
-	check(not thrown.settled, "提交后点棒开始飞行")
+	var button = table2.riichi_ui.stick
+	check(button.preview.get_child(0).get_child(0).mesh == thrown.get_child(0).mesh, "底部点棒与抛出点棒共用模型")
+	check(not button.visible and not thrown.settled, "提交后隐藏底部点棒并开始飞行")
 	# 交接帧：三维棒的屏幕投影必须与底部悬停棒同一位置。
 	var hand_pos: Vector2 = table2.desk.camera.unproject_position(thrown.position)
 	var expected: Vector2 = table2.riichi_ui.stick.position + table2.riichi_ui.stick.size * 0.5

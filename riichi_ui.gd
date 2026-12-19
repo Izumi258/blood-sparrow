@@ -6,7 +6,7 @@ extends Control
 const CENTER := Vector2(640, 656)
 const BODY := Vector2(140, 56)
 const STICK_LEN := 118.0
-const STICK_THICK := 15.0
+const Stick = preload("res://demo/stick.gd")
 ## 2D 落点收进我方立直注展示区（场记牌右侧的立直注位）。
 const FLY_TO := Vector2(581, 419)
 const FLY_CONTROL := Vector2(640, 470)
@@ -36,25 +36,38 @@ class StickButton extends Button:
 		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 			add_theme_stylebox_override(state, StyleBoxEmpty.new())
 
+	var preview := SubViewport.new()
+
+	func _ready() -> void:
+		# 同一份千点棒模型只渲染一次，升起和蓄势沿用按钮动画。
+		preview.own_world_3d = true
+		preview.transparent_bg = true
+		preview.size = Vector2i(BODY * 3)
+		preview.render_target_update_mode = SubViewport.UPDATE_ONCE
+		add_child(preview)
+		preview.add_child(Stick.new())
+		var camera := Camera3D.new()
+		camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+		camera.keep_aspect = Camera3D.KEEP_WIDTH
+		camera.size = Stick.LENGTH * BODY.x / STICK_LEN
+		var environment := Environment.new()
+		environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		environment.ambient_light_color = Color("fff4df")
+		environment.ambient_light_energy = 0.78
+		camera.environment = environment
+		preview.add_child(camera)
+		camera.look_at_from_position(Vector3(0,0.2,0.085),Vector3.ZERO)
+		var light := DirectionalLight3D.new()
+		light.rotation_degrees = Vector3(-63,-25,0)
+		preview.add_child(light)
+
 	func _draw() -> void:
 		var center := size * 0.5
 		# 细阴影，让横置棒有轻微厚度，不套矩形底板。
 		draw_set_transform(center + Vector2(0, 11), 0.0, Vector2(1.0, 0.28))
 		draw_circle(Vector2.ZERO, 60.0, Color(0, 0, 0, 0.30))
-		draw_set_transform(center)
-		var half := Vector2(59, 7.5)
-		var body := Rect2(-half, half * 2.0)
-		# 圆角棒身：中间矩形加两端半圆，边缘只留 1px 深色轮廓。
-		draw_rect(body, Color("f6ead9"))
-		draw_circle(Vector2(-half.x, 0), half.y, Color("f6ead9"))
-		draw_circle(Vector2(half.x, 0), half.y, Color("f6ead9"))
-		draw_rect(Rect2(Vector2(-59, 2.5), Vector2(118, 5)), Color(0.62, 0.52, 0.40, 0.55))
-		draw_rect(Rect2(Vector2(-59, -7.5), Vector2(118, 2.2)), Color(1.0, 0.98, 0.92, 0.85))
-		draw_rect(body, Color(0.24, 0.18, 0.12, 0.8), false, 1.0)
-		draw_arc(Vector2(-half.x, 0), half.y, PI * 0.5, PI * 1.5, 20, Color(0.24, 0.18, 0.12, 0.8), 1.0, true)
-		draw_arc(Vector2(half.x, 0), half.y, -PI * 0.5, PI * 0.5, 20, Color(0.24, 0.18, 0.12, 0.8), 1.0, true)
-		draw_circle(Vector2.ZERO, 4.6, Color("c0273a"))
-		draw_circle(Vector2.ZERO, 4.6, Color(1.0, 0.86, 0.6, 0.35), false, 1.5)
+		draw_set_transform(Vector2.ZERO)
+		draw_texture_rect(preview.get_texture(),Rect2(Vector2.ZERO,size),false)
 
 
 func bind(host) -> void:
@@ -64,6 +77,7 @@ func bind(host) -> void:
 	if stick == null:
 		stick = StickButton.new()
 		stick.size = BODY
+		stick.pivot_offset = BODY * 0.5
 		stick.position = CENTER - BODY * 0.5
 		stick.pressed.connect(_on_stick)
 		stick.mouse_entered.connect(_hover.bind(true))
