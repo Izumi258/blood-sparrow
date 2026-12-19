@@ -1,6 +1,8 @@
 extends Control
 
-const FLIP := 0.78
+const FLIP := 1.46
+const DEPTH := 0.00825
+var moved := 0
 const FIRST := 2.12
 const SIDE := 1.06
 const LAND := SIDE + 0.42
@@ -120,7 +122,8 @@ func attach(table, ids: Array) -> void:
 			continue
 		var top: Node3D = table.desk.bindings[table.pieces[indicators[i]]]
 		var under: Node3D = table.desk.bindings[table.pieces[id]]
-		pairs.append([top,under,top.transform,under.transform])
+		var origin: Vector3 = table.desk.ring_stack(39-i).pos
+		pairs.append([top,under,top.transform,under.transform,origin+Vector3.UP*DEPTH])
 	sample(elapsed)
 
 
@@ -144,16 +147,54 @@ func place_winner(node: Node3D, t: float, side: float) -> void:
 		node.position.y += 0.0016*4*bounce*(1-bounce)
 
 
+func move_stack(pair: Array, phase: float) -> void:
+	var top: Node3D = pair[0]
+	var under: Node3D = pair[1]
+	var beside: Transform3D = pair[2]
+	var finish: Transform3D = pair[3]
+	var start: Vector3 = pair[4]
+	var base := finish.origin - Vector3.BACK*2*(HALF_HEIGHT+DEPTH)
+	# 先垂直拔出，再越过邻墩。整墩共用位移，表牌始终贴住里牌。
+	var carry := smoothstep(0.09,0.35,phase)
+	var lift := clampf(phase/0.40,0,1)
+	under.position = start.lerp(base,carry)
+	under.position.y += 0.060*4*lift*(1-lift)
+	under.basis = Basis(Vector3.RIGHT,HALF)
+	top.transform = beside
+	top.position = under.position+Vector3.UP*2*DEPTH
+	if phase < 0.45:
+		return
+	var pick := clampf((phase-0.45)/0.43,0,1)
+	var arc := 4*pick*(1-pick)
+	top.position = top.position.lerp(beside.origin,smoothstep(0.48,0.88,phase))
+	top.position += Vector3(0,0.045,-0.022)*arc
+	top.basis = Basis(Vector3.RIGHT,0.22*arc)*beside.basis
+	# 翻到直立时由窄端的第一条棱换到另一条棱，两段都保持接触桌面。
+	var u := clampf((phase-0.56)/0.36,0,1)
+	var angle := PI*u*(0.55+0.45*u)
+	var bounce := clampf((phase-0.92)/0.075,0,1)
+	angle -= 0.065*4*bounce*(1-bounce)
+	var edge := DEPTH if angle<HALF else -DEPTH
+	var pivot := base.z+HALF_HEIGHT+DEPTH-edge
+	under.position.y = HALF_HEIGHT*sin(angle)+edge*cos(angle)
+	under.position.z = pivot-HALF_HEIGHT*cos(angle)+edge*sin(angle)
+	under.basis = Basis(Vector3.RIGHT,HALF+angle)
+
+
 func sample(t: float) -> void:
 	elapsed = t
 	var side := 1.0 if result.winner == 0 else -1.0
 	var zoom := smoothstep(0,0.77,t)-smoothstep(count_at+1.63,count_at+2.2,t)
 	var target := Vector3(0,0,0.244*side)
 	var cut := 0.0
+	var push := smoothstep(count_at-FLIP*0.90,count_at-FLIP*0.45,t)
 	if not pairs.is_empty():
-		cut = smoothstep(LAND+0.10,FIRST+0.15,t)-smoothstep(count_at+0.1,count_at+0.92,t)
-		target = target.lerp(Vector3(0.025,0,0.183),cut)
-	var offset := Vector3(0,0.37,0.236).lerp(Vector3(0,0.215,0.11),cut)
+		cut = smoothstep(LAND+0.10,FIRST+0.02,t)-smoothstep(count_at+0.1,count_at+0.92,t)
+		var center: Vector3 = (pairs.front()[3].origin+pairs.back()[3].origin)*0.5
+		var middle: Vector3 = (pairs.back()[4]+center)*0.5
+		middle.z = 0.235
+		target = target.lerp(middle.lerp(center-Vector3.BACK*0.05,push),cut)
+	var offset := Vector3(0,0.37,0.236).lerp(Vector3(0,0.38,0.13).lerp(Vector3(0,0.255,0.095),push),cut)
 	var close := Transform3D(Basis.IDENTITY,target+offset).looking_at(target)
 	shots.camera.transform = shots.home.interpolate_with(close,zoom)
 	# 牌面触桌时短促前冲，再回到原构图，不叠加上一帧偏移。
@@ -196,17 +237,11 @@ func sample(t: float) -> void:
 		landed = true
 	for i in pairs.size():
 		var phase := clampf((t-FIRST-i*FLIP)/FLIP,0,1)
-		var top: Node3D = pairs[i][0]
-		var under: Node3D = pairs[i][1]
-		var slide := smoothstep(0.03,0.35,phase)
-		var spin := smoothstep(0.32,0.71,phase)
-		top.transform = pairs[i][2]
-		top.position.y += 0.0165*(1-smoothstep(0.5,0.8,phase))+0.015*sin(PI*phase)
-		under.transform = pairs[i][3]
-		under.position.z += 0.032*(1-slide)
-		under.position.y += 0.024*sin(PI*spin)
-		under.basis = Basis(Vector3.RIGHT, HALF-PI*spin)
-		if phase >= 0.69 and flipped <= i:
+		move_stack(pairs[i],phase)
+		if phase >= 0.40 and moved <= i:
+			tap(0.86)
+			moved = i+1
+		if phase >= 0.92 and flipped <= i:
 			tap(1.0+i*0.055)
 			flipped = i+1
 	var counting := t >= count_at

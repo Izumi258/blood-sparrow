@@ -274,9 +274,10 @@ func draw_walls(v: Dictionary) -> void:
 			var reveal := di>=0 and di<ura.size()
 			var top_id: int = v.indicators[di] if di>=0 and di<v.indicators.size() else -1
 			var bottom_id: int = ura[di] if reveal else -1
-			var offset := Vector3.FORWARD*0.032 if reveal else Vector3.ZERO
-			var bottom := desk.flat(bottom_id,pos.x+offset.x,pos.z+offset.z)
-			var top := desk.flat(top_id,pos.x,pos.z,0.0,0.0 if reveal else 0.0165)
+			# 结算重绘也保留右手边的表、里两排，演出从牌墙位置插值到这里。
+			var x := 0.276-di*0.025 if reveal else pos.x
+			var bottom := desk.flat(bottom_id,x,0.309 if reveal else pos.z)
+			var top := desk.flat(top_id,x,0.269 if reveal else pos.z,0.0,0.0 if reveal else 0.0165)
 			for part in [top,bottom]:
 				part.set_meta("pile","dead")
 			if top_id>=0:

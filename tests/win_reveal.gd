@@ -89,6 +89,20 @@ func run() -> void:
 			if fx.elapsed >= 0.82 and fx.elapsed < 1.05:
 				impact = fx.sounded and shots.camera.fov < 36.0
 			check(not table.layer.visible and not shots.pump.playing,"early settlement")
+			for i in fx.pairs.size():
+				var pair: Array = fx.pairs[i]
+				var top: Node3D = pair[0]
+				var under: Node3D = pair[1]
+				var phase: float = (fx.elapsed-fx.FIRST)/fx.FLIP-i
+				if phase < 0.44:
+					check((top.position-under.position).is_equal_approx(Vector3.UP*0.0165),"carry both tiles")
+				if phase > 0.40 and phase < 1.0:
+					var height := absf(under.basis.y.y)*0.014+absf(under.basis.z.y)*0.00825
+					check(absf(under.position.y-height)<0.00001,"short edge touches felt")
+				if phase > 0.57 and phase < 0.70:
+					check(top.position.y>0.05 and under.position.x>0.15,"lift top on right")
+				if phase >= 1.0:
+					check(top.transform.is_equal_approx(pair[2]) and under.transform.is_equal_approx(pair[3]),"pair settled")
 			if fx.flipped > seen:
 				seen += 1
 				check(fx.flipped == seen,"order")
