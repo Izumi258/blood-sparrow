@@ -158,9 +158,8 @@ func move_stack(pair: Array, phase: float) -> void:
 	# 先垂直拔出，再越过邻墩。整墩共用位移，表牌始终贴住里牌。
 	var carry := smoothstep(0.09,0.35,phase)
 	var lift := clampf(phase/0.40,0,1)
-	# 先贴近下框落桌，再向内带一个牌长，给下短边翻转留出空间。
-	var pull := smoothstep(0.44,0.60,phase)
-	under.position = start.lerp(finish.origin,carry)-reach*2*pull
+	# 整墩直接落在下框旁，固定靠桌心的短边，抬起靠玩家的一端。
+	under.position = start.lerp(finish.origin+reach*2,carry)
 	under.position.y += 0.060*4*lift*(1-lift)
 	var facing := Basis.IDENTITY.slerp(yaw,carry)
 	under.basis = facing*Basis(Vector3.RIGHT,HALF)
@@ -179,8 +178,8 @@ func move_stack(pair: Array, phase: float) -> void:
 	var u := clampf((phase-0.60)/0.32,0,1)
 	var bounce := clampf((phase-0.92)/0.075,0,1)
 	var angle := PI*u*(0.65+0.35*u)-0.055*4*bounce*(1-bounce)
-	under.basis = yaw*Basis(Vector3.RIGHT,HALF+angle)
-	under.position = finish.origin-reach-under.basis.y*HALF_HEIGHT
+	under.basis = yaw*Basis(Vector3.RIGHT,HALF-angle)
+	under.position = finish.origin+reach+under.basis.y*HALF_HEIGHT
 
 
 func sample(t: float) -> void:
@@ -195,7 +194,7 @@ func sample(t: float) -> void:
 		var center: Vector3 = (pairs.front()[3].origin+pairs.back()[3].origin)*0.5
 		var middle: Vector3 = (pairs.back()[4]+center)*0.5
 		middle.z = 0.235
-		target = target.lerp(middle.lerp(center-Vector3.BACK*0.034,push),cut)
+		target = target.lerp(middle.lerp(center-Vector3.BACK*0.005,push),cut)
 	var offset := Vector3(0,0.37,0.236).lerp(Vector3(0,0.38,0.13).lerp(Vector3(0,0.255,0.095),push),cut)
 	var close := Transform3D(Basis.IDENTITY,target+offset).looking_at(target)
 	shots.camera.transform = shots.home.interpolate_with(close,zoom)
