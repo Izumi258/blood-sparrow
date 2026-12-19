@@ -520,7 +520,6 @@ func scenario_log() -> void:
 
 
 func enter_discard(ai_hand: Array) -> Round:
-	table.tutorial_on = false
 	table.start(2, false)
 	note_match_id()
 	await process_frame
@@ -544,7 +543,6 @@ func enter_discard(ai_hand: Array) -> Round:
 	g.sealed[0] = SEALED.duplicate()
 	g.wall.dead[4] = 107
 	g.wall.live = LIVE.duplicate()
-	table.tutorial_on = false
 	table.refresh()
 	await process_frame
 	return g

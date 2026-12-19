@@ -32,6 +32,16 @@ func playable() -> Array:
 	)
 
 
+## 三维牌桌把同局重试、设置等顶栏操作换成了右上角图标（按 tooltip 找），二维仍是文字按钮。
+func tool_button(title: String, text := "") -> Button:
+	if "--perspective" in OS.get_cmdline_user_args():
+		for node in table.layer.get_children():
+			if node is Button and node.tooltip_text == title:
+				return node
+		return null
+	return find_button(text if text != "" else title)
+
+
 ## 立直点棒是常驻控件，不随 refresh 重建。
 func stick_button() -> Button:
 	return table.riichi_ui.stick if table.riichi_ui != null else null
@@ -94,7 +104,7 @@ func finish_round(seed_value: int) -> void:
 				restart.pressed.emit()
 				check(playable().size() == 17 and table.game.view(0).remaining == 36, "重新发牌")
 				check(table.game.life == v.life and table.game.pool == v.pool and table.duel.number == 2, "界面跨局继承")
-				find_button("同局重试").pressed.emit()
+				tool_button("同局重试").pressed.emit()
 				check(table.game.life == v.life and table.game.wall.dealer == v.settlement.next_dealer, "重试保留继承状态")
 			return
 		if v.offer.has("action"):
@@ -431,7 +441,7 @@ func run() -> void:
 	select_four()
 	check(table.layer.get_node("Guide").text.contains("保留后"), "封存预览")
 	var selected := table.game.view(0)
-	check(find_button("设置") != null, "顶栏有设置入口")
+	check(tool_button("设置（Esc）", "设置") != null, "顶栏有设置入口")
 	table.toggle_guide()
 	check(not table.layer.has_node("Guide"), "关闭提示")
 	table.toggle_guide()
@@ -465,7 +475,7 @@ func run() -> void:
 		root.get_texture().get_image().save_png("user://guide.png")
 	playable().back().pressed.emit()
 	check(table.game.phase == Round.Phase.RESPONSE and playable().is_empty(), "玩家首次舍牌")
-	find_button("同局重试").pressed.emit()
+	tool_button("同局重试").pressed.emit()
 	check(table.game.view(0) == initial, "复现开局")
 	table.start(seeds[1], false)
 	select_four()

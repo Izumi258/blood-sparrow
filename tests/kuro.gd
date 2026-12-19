@@ -126,7 +126,6 @@ func run() -> void:
 	var table = load("res://demo/table.tscn").instantiate()
 	table.playtest = preload("res://rules/playtest.gd").new("")
 	table.settings_path = ""
-	table.tutorial_on = false
 	table.auto_actions = false
 	root.add_child(table)
 	current_scene = table

@@ -234,12 +234,14 @@ static func bars(table, v: Dictionary) -> void:
 	if table.game == null or not table.game.items_enabled:
 		return
 	var amulets: Array = v.get("amulet", [false, false])
-	var opp := opponent_text(table, v)
-	var olabel: Label = table.label(opp, OPP_X, OPP_Y, OPP_W, OPP_PX, GOLD if amulets[1] == true else MUTED, 20)
-	if olabel != null:
-		olabel.name = "OpponentItems"
-		olabel.mouse_filter = Control.MOUSE_FILTER_PASS
-		olabel.tooltip_text = _opponent_tip(v)
+	# 三维牌桌把对手道具也摆到桌上，左上角不再重复一条文字库存。
+	if table.shows_opponent_items():
+		var opp := opponent_text(table, v)
+		var olabel: Label = table.label(opp, OPP_X, OPP_Y, OPP_W, OPP_PX, GOLD if amulets[1] == true else MUTED, 20)
+		if olabel != null:
+			olabel.name = "OpponentItems"
+			olabel.mouse_filter = Control.MOUSE_FILTER_PASS
+			olabel.tooltip_text = _opponent_tip(v)
 	for k in Items.KEYS.size():
 		var key: StringName = Items.KEYS[k]
 		var count: int = int(v.items[k]) if k < v.items.size() else 0

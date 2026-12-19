@@ -8,6 +8,7 @@ const RED := Color("ab2724")
 const BONE := Color("e8dbbc")
 const STEEL := Color("90aba1")
 var models: Array[Node3D] = []
+var opponent_models: Array[Node3D] = []
 var materials := {}
 
 
@@ -102,6 +103,13 @@ func mount(desk) -> void:
 		model.position = desk.sockets[i] + Vector3(0,0,-0.006)
 		build(model,Items.KEYS[i])
 		models.append(model)
+		# 对手道具是对称的一份实体，摆在自己那侧的同样三格里，库存公开。
+		var far := Node3D.new()
+		add_child(far)
+		far.name = "Opponent_" + Items.KEYS[i]
+		far.position = desk.opponent_sockets[i] + Vector3(0,0,0.006)
+		build(far,Items.KEYS[i])
+		opponent_models.append(far)
 
 
 func sync(view: Dictionary, enabled: bool) -> void:
@@ -109,6 +117,13 @@ func sync(view: Dictionary, enabled: bool) -> void:
 	for i in models.size():
 		var guarding: bool = Items.KEYS[i]==Items.AMULET and view.amulet[0]
 		models[i].visible = enabled and (view.items[i]>0 or guarding)
+	var counts: Array = view.get("other_items", [])
+	var amulets: Array = view.get("amulet", [false, false])
+	for i in opponent_models.size():
+		# 生效中的护身符库存归零后仍保留模型，和己方一致。
+		var active: bool = Items.KEYS[i]==Items.AMULET and amulets[1] == true
+		var count: int = int(counts[i]) if i < counts.size() else 0
+		opponent_models[i].visible = enabled and (count > 0 or active)
 
 
 func decorate(node: Button, i: int, view: Dictionary) -> void:

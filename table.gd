@@ -5,7 +5,6 @@ const Duel = preload("res://rules/match.gd")
 const Tiles = preload("res://rules/tiles.gd")
 const Hands = preload("res://table_hands.gd")
 const Playtest = preload("res://rules/playtest.gd")
-const Tutorial = preload("res://table_tutorial.gd")
 const ItemsUI = preload("res://table_items.gd")
 const Sfx = preload("res://audio/sfx.gd")
 var pieces := {}
@@ -49,9 +48,6 @@ var auto_actions := true
 # 试玩记录：界面只负责在建立对局/小局、确认封存和小局结束时上报；测试需替换为空路径实例或 null。
 var playtest: Playtest
 var selection_started_ms := 0
-# 首局引导条：会话级开关，仅第一小局展示；跳过或首局结束后关闭，不随重开/重试恢复。
-var tutorial_on := true
-var tutorial_text := ""
 # 道具效果提示：使用道具后显示在底部情报条，超时后只保留持续情报。
 const NOTICE_MS := 9000
 const MENU_SCENE := "res://ui/menu.tscn"
@@ -66,9 +62,6 @@ var effects_level := 1.0
 var reduced_effects := false
 var pause_dialog: AcceptDialog
 var settings_path := "user://settings.json"
-var tutorial_active: bool:
-	get:
-		return tutorial_on and duel != null and game != null and duel.number == 1 and game.phase != Round.Phase.END
 
 
 func toggle_guide() -> void:
@@ -227,6 +220,41 @@ func settings_dialog() -> void:
 			reduced_effects = on
 			save_settings())
 		box.add_child(reduced)
+	# 役种表、试玩记录与吃碰杠语音原先占着对局顶栏，统一收进设置面板。
+	var tools := HBoxContainer.new()
+	tools.add_theme_constant_override("separation", 8)
+	for entry in [["役种表", rules_dialog], ["试玩记录", report_dialog]]:
+		var tool := Button.new()
+		tool.text = entry[0]
+		tool.custom_minimum_size = Vector2(0, 34)
+		tool.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		tool.add_theme_stylebox_override("normal", style(Color("16211e")))
+		tool.add_theme_stylebox_override("hover", style(Color("2a3a35")))
+		tool.add_theme_color_override("font_color", MUTED)
+		tool.add_theme_color_override("font_hover_color", GOLD)
+		tool.pressed.connect(entry[1])
+		tools.add_child(tool)
+	var voice := Button.new()
+	voice.name = "VoiceButton"
+	voice.text = voice_label()
+	voice.custom_minimum_size = Vector2(0, 34)
+	voice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	voice.disabled = sfx == null or not sfx.has_call_voice()
+	voice.add_theme_stylebox_override("normal", style(Color("16211e")))
+	voice.add_theme_stylebox_override("hover", style(Color("2a3a35")))
+	voice.add_theme_stylebox_override("disabled", style(Color("101a18")))
+	voice.add_theme_color_override("font_color", MUTED)
+	voice.add_theme_color_override("font_hover_color", GOLD)
+	voice.tooltip_text = "切换吃碰杠语音（对局中按 V 也可切换）"
+	voice.pressed.connect(func():
+		if sfx == null:
+			return
+		sfx.cycle_call_voice()
+		voice.text = voice_label()
+		notice_text = "吃碰杠语音：" + sfx.call_voice
+		notice_ms = Time.get_ticks_msec())
+	tools.add_child(voice)
+	box.add_child(tools)
 	box.add_child(resume)
 	var leave := Button.new()
 	leave.text = "返回开始菜单"
@@ -303,11 +331,6 @@ func cycle_call_voice() -> void:
 
 func voice_label() -> String:
 	return "语音 " + (sfx.call_voice if sfx != null else "—")
-
-
-func skip_tutorial() -> void:
-	tutorial_on = false
-	refresh()
 
 
 func ui_root() -> Node:
@@ -409,6 +432,11 @@ func spatial_audio() -> Node:
 # 三维版用真实点棒抛向场风盘；二维版由 riichi_ui 画飞行中的点棒。
 func uses_3d() -> bool:
 	return false
+
+
+# 对手道具在左上角的文字条：三维版把双方道具都摆到桌上，不再画这条文字。
+func shows_opponent_items() -> bool:
+	return true
 
 
 # 点击立直棒不再抛棒；该钩子保留为空，供旧调用点兼容。
@@ -798,7 +826,9 @@ func rules_dialog() -> void:
 	dialog.dialog_text += "\n\n道具规则\n开局双方各补 2 件；每种最多 2 件、每方最多 6 件；已有道具与生效护身符带入下一局。道具公开，查看结果仅使用者可见。\n正常摸牌后、出牌前可用 1 件；立直后不可主动使用；和牌优先于道具；杠后补摸、吃碰杠后本次出牌不能用。\n老花镜：查看对手手牌，持续到本次出牌结束。\n铜镜：查看常规牌墙顶 2 张。\n收音机：得知对手当前向听数。\n磁铁：从对手随机夺取 1 件（受双方上限限制）；护身符：抵消本局下一次和牌伤害 2 点后消失，不叠加；绷带：恢复 1 点生命，不超过 12。"
 	dialog.dialog_text += "\n\n当前种子：%d（第 %d 局）" % [duel.round_seed, duel.number]
 	dialog.ok_button_text = "知道了"
-	add_child(dialog)
+	dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	# 从设置里打开时弹窗挂在暂停窗之下：暂停中也能读、也能关。
+	(pause_dialog if pause_dialog != null else self).add_child(dialog)
 	dialog.visibility_changed.connect(func():
 		if not dialog.visible:
 			dialog.queue_free())
@@ -821,7 +851,8 @@ func report_dialog() -> void:
 	dialog.ok_button_text = "关闭"
 	dialog.dialog_autowrap = true
 	dialog.min_size = Vector2i(660, 0)
-	add_child(dialog)
+	dialog.process_mode = Node.PROCESS_MODE_ALWAYS
+	(pause_dialog if pause_dialog != null else self).add_child(dialog)
 	dialog.visibility_changed.connect(func():
 		if not dialog.visible:
 			dialog.queue_free())
@@ -1056,9 +1087,6 @@ func refresh() -> void:
 	if v.phase == Round.Phase.END:
 		if playtest != null:
 			playtest.note_round_end(duel, Time.get_ticks_msec())
-		if duel.number == 1:
-			tutorial_on = false
-		tutorial_text = ""
 		notice_text = ""
 		notice_ms = 0
 		if not v.result.is_empty():
@@ -1069,14 +1097,7 @@ func refresh() -> void:
 			riichi_ui.sync(false, false)
 			riichi_ui.move_to_front()
 		return
-	# 首局引导条：仅小局第一局且未跳过时显示；不拦截点击、不暂停计时。
-	if tutorial_active:
-		tutorial_text = Tutorial.describe(v, riichi_armed, v.phase)
-		var tutorial := Tutorial.new()
-		layer.add_child(tutorial)
-		tutorial.setup(tutorial_text, skip_tutorial)
-	else:
-		tutorial_text = ""
+	# 开局教学改由独立教学关承担，对局内不再弹出首局引导条。
 	if guide_enabled and (v.can_select or v.can_discard or v.can_pass):
 		var guide := preload("res://table_guide.gd").new()
 		layer.add_child(guide)

@@ -183,9 +183,7 @@ func show_remaining(value: int) -> void:
 	var leading := shown >= 10
 	_paint_digit(0, shown / 10 if leading else -1)
 	_paint_digit(1, shown % 10)
-	# 只剩个位时把数字挪到圆窗正中，避免偏在右半边。
-	digit_nodes[0].position.x = -0.0097
-	digit_nodes[1].position.x = 0.0097 if leading else 0.0
+	# 两个槽位始终固定；不足十位时只熄灭十位，个位仍留在右侧，避免跳位。
 
 
 func _paint_digit(slot: int, value: int) -> void:

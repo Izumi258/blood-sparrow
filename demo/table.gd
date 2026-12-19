@@ -217,9 +217,11 @@ func draw_board(v: Dictionary) -> void:
 		icon(&"retry", Vector2(1146,10), "同局重试", retry)
 		icon(&"restart", Vector2(1188,10), "重新开始整场", confirm_restart)
 	icon(&"settings", Vector2(1230,10), "设置（Esc）", settings_dialog)
-	var round_info := label("东场   第 %d 局   ·   立直注 %d" % [duel.number, v.pool],
-		18, 664, 300, 13, MUTED)
-	round_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if v.phase != Round.Phase.END:
+		# 结算面板自己会报场次与立直注，这里让位给结算文字。
+		var round_info := label("东场   第 %d 局   ·   立直注 %d" % [duel.number, v.pool],
+			18, 664, 300, 13, MUTED)
+		round_info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var known: Array = v.glimpse.get("hand", []) if v.glimpse.get("seat") == 1 else []
 	if v.result.is_empty() or v.result.winner == 0:
 		var robbed: bool = v.result.get("action") == &"chankan"
@@ -255,9 +257,6 @@ func draw_board(v: Dictionary) -> void:
 	if v.can_select:
 		# 已选数量放在底部操作条内、确认按钮左侧，不占用牌桌中央。
 		label("已选 %d / 4" % v.marked.size(), 740,634,200,15,GOLD)
-
-
-const WOOD := Color("392a22")
 
 
 # 顶栏图标：半透明圆角底 + 自绘线条，悬停变亮，点击与文字按钮同样出声。

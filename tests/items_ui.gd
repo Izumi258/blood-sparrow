@@ -304,25 +304,8 @@ func scenario_select() -> void:
 	for entry in own_rects:
 		check_clear(entry[1], "己方道具格 " + entry[0], blockers)
 
-	# 首局引导条：非模态、不拦截、位置与跳过按钮。
-	var tut := table.layer.get_node_or_null("Tutorial") as Control
-	check(tut != null, "首局引导条存在")
-	if tut != null:
-		check(tut.position == Vector2(80, 580) and tut.size == Vector2(1150, 24), "引导条位于 (80,580,1150,24)")
-		check(tut.mouse_filter == Control.MOUSE_FILTER_IGNORE, "引导条不拦截点击")
-		var ttext := tut.get_node_or_null("TutorialText") as Label
-		check(ttext != null and ttext.text != "", "引导文案非空")
-		if ttext != null:
-			check(ttext.mouse_filter == Control.MOUSE_FILTER_IGNORE, "引导文案不拦截点击")
-			check(ttext.text.contains("封存"), "封存阶段引导文案")
-			check(not rect_overlap(Rect2(tut.position + ttext.position, ttext.size), Rect2(100, 560, 1080, 18)), "引导文案不压候选标签")
-		var tskip := tut.get_node_or_null("TutorialSkip") as Button
-		check(tskip != null, "跳过引导按钮存在")
-		if tskip != null:
-			var sr := Rect2(tut.position + tskip.position, tskip.size)
-			check(tskip.position.x >= 1030.0 and tskip.position.x + tskip.size.x <= 1150.0, "跳过按钮位于引导条右侧")
-			check(not rect_overlap(sr, Rect2(100, 560, 1080, 18)), "跳过按钮不压候选标签")
-			check(not rect_overlap(sr, Rect2(60, 449, 1160, 110)), "跳过按钮不压手牌")
+	# 对局内不再有首局引导条，教学改由独立教学关承担。
+	check(table.layer.get_node_or_null("Tutorial") == null, "对局界面不出现首局引导条")
 	await shot("items_select")
 
 	# 无道具模式：完全不画道具栏与道具按钮，旧布局与 playable 断言不受影响。
@@ -342,7 +325,6 @@ func scenario_select() -> void:
 			if by >= 394.0 and by < 440.0:
 				stray = true
 	check(not stray, "无道具局 y394..440 无按钮")
-	check(table.layer.get_node_or_null("Tutorial") != null, "无道具局仍有首局引导")
 	check(playable().size() == 17, "无道具局封存阶段 17 张可选")
 	check(find_button("确认封存") != null, "无道具局可确认封存")
 	check(find_button("试玩记录") != null, "无道具局仍有试玩记录按钮")
@@ -360,11 +342,6 @@ func scenario_bandage() -> void:
 		if key != Items.BANDAGE:
 			check(item_button(key).disabled, "绷带窗口其他按钮置灰：" + str(key))
 	check(opponent_label().text == "对手 铜镜", "对手道具栏显示 铜镜")
-	var tut_text := ""
-	var tut := table.layer.get_node_or_null("Tutorial")
-	if tut != null:
-		tut_text = (tut.get_node("TutorialText") as Label).text
-	check(tut_text.contains("出牌前可用一件道具"), "出牌窗口引导提示一件道具")
 	check(playable().size() == 14, "使用道具前 14 张手牌可出")
 	await shot("items_play")
 
@@ -382,11 +359,6 @@ func scenario_bandage() -> void:
 	check(intel_label() == null, "无情报时只显示提示")
 	check(notice_label().position.y >= 682.0 and notice_label().position.y + notice_label().size.y <= 718.0, "提示条位于 y682..718")
 	check(playable().size() == 14, "使用道具后仍可出牌（14 张）")
-	# 使用道具会整层重建，需重新取引导节点。
-	tut = table.layer.get_node_or_null("Tutorial")
-	if tut != null:
-		tut_text = (tut.get_node("TutorialText") as Label).text
-	check(tut_text.begins_with("本次已使用道具"), "使用后引导切换为“本次已使用道具”")
 	check(history_has(&"item", 0, Items.BANDAGE), "history 记录 [item, 0, bandage]")
 	await shot("items_notice")
 
@@ -805,7 +777,6 @@ func scenario_carry() -> void:
 	check(item_button(Items.AMULET).disabled, "第 2 局封存阶段道具置灰")
 	check(item_button(Items.BANDAGE).text.begins_with("绷带×"), "第 2 局绷带显示持有数")
 	check(opponent_label().text.contains("铜镜") and opponent_label().text.contains("收音"), "第 2 局对手道具栏含 铜镜、收音")
-	check(table.layer.get_node_or_null("Tutorial") == null, "首局结束后引导条不再出现")
 	check(playable().size() == 17, "第 2 局封存阶段 17 张可点")
 	await shot("items_round2")
 

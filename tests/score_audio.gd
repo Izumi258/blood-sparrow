@@ -74,12 +74,14 @@ func run() -> void:
 			check(scene.sfx.call_voice == voice,"V "+voice)
 		scene.sfx.call_streams.clear()
 		scene.refresh()
-		for node in scene.layer.get_children():
-			if node is Button:
-				check(not node.text.begins_with("语音 "),"试玩包不显示缺失语音包")
+		scene.settings_dialog()
+		var voice: Button = scene.pause_dialog.find_child("VoiceButton", true, false) as Button
+		check(voice != null and voice.disabled, "试玩包不显示缺失语音包")
+		scene.pause_dialog.hide()
+		await process_frame
 		var prior: String = scene.notice_text
 		scene.cycle_call_voice()
-		check(scene.notice_text == prior,"无语音包时 V 不显示虚假切换提示")
+		check(scene.notice_text == prior, "无语音包时 V 不显示虚假切换提示")
 		scene.queue_free()
 		await process_frame
 	print("Score audio failures: ",failures)

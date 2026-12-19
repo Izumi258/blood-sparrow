@@ -13,6 +13,7 @@ const POOL_Y := PLATE_Y + PLATE_THICK
 var compass := preload("res://demo/compass.gd").new()
 var meter := preload("res://demo/meter.gd").new()
 var sockets := []
+var opponent_sockets := []
 var pool := Node3D.new()
 var sticks := []
 const IVORY := Color("d8cba8")
@@ -127,15 +128,20 @@ func _ready() -> void:
 	compass.position.y = PLATE_Y
 	add_child(compass)
 	meter.mount(self)
-	# 沿近侧牌山两端各划三格，和桌面内框同色、同宽。
+	# 沿两侧牌山两端各划三格，和桌面内框同色、同宽；远侧同样一份，摆对手道具。
 	for side in [-1,1]:
-		var center := Vector3(side*0.207,0,0.149)
-		for edge in [-1,1]:
-			box(self,center+Vector3(0,0,edge*0.024),Vector3(0.157,0.0004,0.001),Color("100d09"))
-		for i in 4:
-			box(self,center+Vector3((i-1.5)*0.052,0,0),Vector3(0.001,0.0004,0.048),Color("100d09"))
-		for i in 3:
-			sockets.append(center+Vector3((i-1)*0.052,0,0))
+		for facing in [1,-1]:
+			var center := Vector3(side*0.207,0,facing*0.149)
+			for edge in [-1,1]:
+				box(self,center+Vector3(0,0,edge*0.024),Vector3(0.157,0.0004,0.001),Color("100d09"))
+			for i in 4:
+				box(self,center+Vector3((i-1.5)*0.052,0,0),Vector3(0.001,0.0004,0.048),Color("100d09"))
+			for i in 3:
+				var at3 := center+Vector3((i-1)*0.052,0,0)
+				if facing > 0:
+					sockets.append(at3)
+				else:
+					opponent_sockets.append(at3)
 	add_child(pool)
 	add_child(tiles)
 

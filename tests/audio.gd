@@ -314,23 +314,12 @@ func _test_table() -> void:
 	await process_frame
 
 
-## 三维牌桌顶栏的“语音 <人>”按钮：点击轮换配音者，并给出提示。
+## 语音切换入口收进设置面板：点一次换一位配音者，按钮文字跟随。
 func _test_voice_button() -> void:
 	var table = load("res://demo/table.tscn").instantiate()
 	table.playtest = Playtest.new("")
 	root.add_child(table)
 	await process_frame
-	var label := ""
-	for node in table.layer.get_children():
-		if node is Button and node.text.begins_with("语音 "):
-			label = node.text
-			break
-	check(label != "", "三维牌桌有语音切换按钮")
-	if label == "":
-		silence(table.sfx)
-		table.queue_free()
-		await process_frame
-		return
 	var ceremony: Node3D = table.current_ceremony
 	var tiles: Node3D = table.desk.tiles
 	var dealing_layer: Control = table.layer
@@ -349,18 +338,23 @@ func _test_voice_button() -> void:
 		await create_timer(0.1).timeout
 	check(not table.ceremony_active, "起牌仪式正常结束")
 	var before_voice: String = table.sfx.call_voice
-	for node in table.layer.get_children():
-		if node is Button and node.text.begins_with("语音 "):
-			node.pressed.emit()
-			break
+	table.settings_dialog()
+	var voice: Button = table.pause_dialog.find_child("VoiceButton", true, false) as Button
+	check(voice != null and voice.text.ends_with(before_voice), "设置面板有语音切换入口")
+	if voice == null:
+		table.pause_dialog.hide()
+		await process_frame
+		silence(table.sfx)
+		table.queue_free()
+		await process_frame
+		return
+	voice.pressed.emit()
 	check(table.sfx.call_voice != before_voice, "语音按钮可切换配音者")
+	check(voice.text.ends_with(table.sfx.call_voice), "按钮文字跟随当前配音者")
 	check(table.notice_text.begins_with("吃碰杠语音"), "切换后提示当前语音")
-	var relabel := ""
-	for node in table.layer.get_children():
-		if node is Button and node.text.begins_with("语音 "):
-			relabel = node.text
-			break
-	check(relabel.ends_with(table.sfx.call_voice), "按钮文字跟随当前配音者")
+	table.pause_dialog.hide()
+	await process_frame
+	check(not paused, "关掉设置恢复对局")
 	silence(table.sfx)
 	table.queue_free()
 	await process_frame
