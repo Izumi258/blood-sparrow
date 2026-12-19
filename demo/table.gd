@@ -331,7 +331,7 @@ func draw_walls(v: Dictionary) -> void:
 			var x := 0.154-di*0.024 if reveal else pos.x
 			var skew := sin(2.4*di+0.7) if reveal else 0.0
 			var bottom := desk.flat(bottom_id,x,0.309+0.0005*skew if reveal else pos.z,0.036*skew)
-			var top := desk.flat(top_id,x+0.001*skew,0.2735-0.0005*skew if reveal else pos.z,
+			var top := desk.flat(top_id,x+0.001*skew,0.279-0.0005*skew if reveal else pos.z,
 				-0.048*skew,0.0 if reveal else 0.0165)
 			for part in [top,bottom]:
 				part.set_meta("pile","dead")
