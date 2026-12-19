@@ -1,25 +1,44 @@
 extends MeshInstance3D
 
-# 以瓶底为零，剖面坐标为毫米。白标直接占用瓶身的一圈，避免远景闪面。
+# 以瓶底为零，剖面坐标为毫米。瓶身、瓶盖、拉环分别挂节点，供后续动作直接取用。
 const PROFILE := [
-	Vector2(0,0), Vector2(6,0), Vector2(7,1), Vector2(7,2.3),
-	Vector2(6.7,2.6), Vector2(7,3), Vector2(7,4.6), Vector2(7,17.6),
-	Vector2(7,21), Vector2(6.4,25), Vector2(4,33), Vector2(3.45,35),
-	Vector2(3.45,37.6), Vector2(3.9,38), Vector2(3.55,40),
-	Vector2(4,40.3), Vector2(4,41.6), Vector2(3.55,42), Vector2(0,42)
+	Vector2(0,0), Vector2(7,0), Vector2(7,2), Vector2(7,17.6),
+	Vector2(7,21), Vector2(4,34), Vector2(3.55,40)
 ]
-const SIDES := 12
-static var shared_mesh: ArrayMesh
+const SIDES := 6
+static var shared_body: ArrayMesh
+static var shared_cap: ArrayMesh
+static var shared_ring: ArrayMesh
+static var shared_finish: StandardMaterial3D
+var bottle: MeshInstance3D
+var cap: MeshInstance3D
+var ring: MeshInstance3D
 
 
 func _init() -> void:
-	if shared_mesh == null:
-		shared_mesh = make_mesh()
-	mesh = shared_mesh
+	if shared_finish == null:
+		shared_finish = finish()
+		shared_body = lathe(PROFILE,SIDES,true,false,0.0)
+		shared_cap = lathe([Vector2(4,0),Vector2(4,1.3)],SIDES,false,true,40.3)
+		shared_ring = make_ring()
+	bottle = make_part("Bottle",shared_body)
+	cap = make_part("Cap",shared_cap)
+	cap.position.y = 0.0403
+	ring = make_part("Ring",shared_ring,cap)
+	ring.position.y = -0.0403
 	# 瓶轴斜放，拉环朝上，瓶身平面贴毡。
 	basis = Basis(Vector3.UP,-1.39) * Basis(Vector3.RIGHT,-PI/2)
 	scale = Vector3.ONE * 0.86
 	position = Vector3.UP * (0.007*cos(PI/SIDES)*scale.x + 0.00015) - basis.y * 0.021
+
+
+func make_part(title: String, shape: ArrayMesh, parent: Node3D = null) -> MeshInstance3D:
+	var part := MeshInstance3D.new()
+	part.name = title
+	part.mesh = shape
+	part.material_override = shared_finish
+	(parent if parent != null else self).add_child(part)
+	return part
 
 
 static func finish() -> StandardMaterial3D:
@@ -62,34 +81,41 @@ static func finish() -> StandardMaterial3D:
 	return mat
 
 
-static func make_mesh() -> ArrayMesh:
+static func lathe(profile: Array, sides: int, bottom: bool, top: bool, uv_offset: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	st.set_material(finish())
 	st.set_smooth_group(-1)
-	for row in PROFILE.size()-1:
-		for side in SIDES:
-			var corners := [0,1,2,0,2,3]
-			if row == 0:
-				corners = [0,1,2]
-			elif row == PROFILE.size()-2:
-				corners = [0,2,3]
-			for corner in corners:
-				var p: Vector2 = PROFILE[row + int(corner in [1,2])]
-				var u := float(side + int(corner >= 2))/SIDES
-				var angle := TAU*u - PI/SIDES
-				var v := clampf(roundf(p.y*96/42)/96,0.005,0.98)
+	for row in profile.size()-1:
+		for side in sides:
+			for corner in [0,1,2,0,2,3]:
+				var p: Vector2 = profile[row + int(corner in [1,2])]
+				var u := float(side + int(corner >= 2))/sides
+				var angle := TAU*u - PI/sides
+				var v := clampf(roundf((p.y+uv_offset)*96/42)/96,0.005,0.98)
 				st.set_uv(Vector2(u,v))
 				st.add_vertex(Vector3(sin(angle)*p.x,p.y,cos(angle)*p.x)*0.001)
-	# 盖沿下折的小舌片把拉环接到银盖上。
-	for corner in [0,1,2,0,2,3]:
-		var top: bool = corner in [1,2]
-		st.set_uv(Vector2(0.5,0.995))
-		st.add_vertex(Vector3(1.65 if corner >= 2 else -1.65,40.6 if top else 39.3,3.8 if top else 4.05)*0.001)
-	# 白色开口拉环，随瓶肩向外悬出。
-	for side in 10:
+	for is_top in [false,true]:
+		if (is_top and not top) or (not is_top and not bottom):
+			continue
+		var p: Vector2 = profile.back() if is_top else profile.front()
+		var center := Vector3(0,p.y,0)*0.001
+		for side in sides:
+			var a := TAU*side/sides - PI/sides
+			var b := TAU*(side+1)/sides - PI/sides
+			st.set_uv(Vector2(0.5,0.98 if is_top else 0.005))
+			st.add_vertex(center)
+			st.add_vertex(Vector3(sin(b if is_top else a)*p.x,p.y,cos(b if is_top else a)*p.x)*0.001)
+			st.add_vertex(Vector3(sin(a if is_top else b)*p.x,p.y,cos(a if is_top else b)*p.x)*0.001)
+	st.generate_normals()
+	return st.commit()
+
+
+static func make_ring() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in 4:
 		for corner in [0,1,2,0,2,3]:
-			var a := TAU*(side+int(corner >= 2))/10
+			var a := TAU*(side+int(corner >= 2))/4
 			var radius := 2.95 if corner in [1,2] else 2.23
 			var h := cos(a)*radius
 			st.set_uv(Vector2(0.5,0.995))
