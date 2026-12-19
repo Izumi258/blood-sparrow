@@ -87,11 +87,7 @@ func build(root: Node3D, key: StringName) -> void:
 			for x in [-14,14]:
 				disk(root,Vector3(x,4,0),3,2,BONE)
 		Items.BANDAGE:
-			block(root,Vector3(6,1,0),Vector3(26,2,15),BONE)
-			disk(root,Vector3(-8,5,0),11,10,BONE)
-			disk(root,Vector3(-8,10.3,0),5,0.6,EBONY)
-			block(root,Vector3(11,2.5,0),Vector3(4,1,13),RED)
-			block(root,Vector3(11,2.5,0),Vector3(12,1,4),RED)
+			root.add_child(preload("res://demo/amber_vial.gd").new())
 
 
 func mount(desk) -> void:
@@ -138,7 +134,7 @@ func decorate(node: Button, i: int, view: Dictionary) -> void:
 	for state in ["normal","hover","pressed","disabled"]:
 		var style := StyleBoxFlat.new()
 		style.content_margin_right = 4
-		style.content_margin_top = 24
+		style.content_margin_top = 22
 		style.bg_color = Color("edbb6026") if state in ["hover","pressed"] else Color.TRANSPARENT
 		style.border_color = BRASS
 		style.border_width_bottom = 2 if state in ["hover","pressed"] else 0
