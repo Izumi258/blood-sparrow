@@ -331,7 +331,7 @@ func draw_walls(v: Dictionary) -> void:
 			var x := 0.154-di*0.024 if reveal else pos.x
 			var skew := sin(2.4*di+0.7) if reveal else 0.0
 			var bottom := desk.flat(bottom_id,x,0.309+0.0005*skew if reveal else pos.z,0.036*skew)
-			var top := desk.flat(top_id,x+0.001*skew,0.279-0.0005*skew if reveal else pos.z,
+			var top := desk.flat(top_id,x+0.001*skew,0.2735-0.0005*skew if reveal else pos.z,
 				-0.048*skew,0.0 if reveal else 0.0165)
 			for part in [top,bottom]:
 				part.set_meta("pile","dead")
@@ -387,10 +387,11 @@ func draw_hand_tile(v: Dictionary, id: int, _x: int, callback: Callable, candida
 	# 我方手牌贴近近端桌沿，与近边牌山拉开距离，读牌时不再夹在牌山与托盘之间。
 	var body := desk.upright(id,x,0.240,0.28)
 	# 已封存的牌和鸣牌选中的牌都上提；只有封存才挂「封」字。
+	# lift 由共用刷新逻辑以像素传入，这里按 16px 对应 0.012 米换算，避免候选牌被抬飞。
 	if marked or picked:
 		body.position.y += 0.012
 	elif lift > 0.0:
-		body.position.y += lift
+		body.position.y += lift * 0.00075
 	var node := bind_piece(id,body,callback)
 	desk.hand[node] = body
 	node.set_meta("hand_id",id)
