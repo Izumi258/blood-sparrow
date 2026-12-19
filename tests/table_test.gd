@@ -514,8 +514,8 @@ func check_projection(seed_value: int) -> void:
 		if child.has_meta("item_key"):
 			slots += 1
 			var rect: Rect2 = child.get_rect()
-			check(Rect2(0,540,1280,84).encloses(rect), "道具在手牌行且避开操作按钮")
-			check(rect.end.x < 284 if slots <= 3 else rect.position.x > 996, "左右道具避开 17 张起手牌")
+			check(Rect2(0,460,1280,100).encloses(rect), "道具在手牌上方且避开操作按钮")
+			check(rect.end.x < 440 if slots <= 3 else rect.position.x > 840, "左右道具避开近侧牌山")
 			check(not previous.intersects(child.get_rect()), "相邻道具点击范围不交叠")
 			previous = child.get_rect()
 	check(slots == 6, "六个道具槽")

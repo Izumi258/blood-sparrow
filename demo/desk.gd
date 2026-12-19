@@ -127,14 +127,15 @@ func _ready() -> void:
 	compass.position.y = PLATE_Y
 	add_child(compass)
 	meter.mount(self)
-	for i in 6:
-		# 两组各三格，避开中间 17 张起手牌和前方副露。
-		var x := (-0.310 if i < 3 else 0.218) + (i%3)*0.046
-		var pos := Vector3(x,0.0015,0.222)
-		box(self,pos,Vector3(0.044,0.003,0.042),Color("211711"))
-		for side in [-1,1]:
-			box(self,pos+Vector3(0,0.0016,side*0.019),Vector3(0.038,0.0003,0.0008),Color("855e36"))
-		sockets.append(pos+Vector3.UP*0.002)
+	# 沿近侧牌山两端各划三格，和桌面内框同色、同宽。
+	for side in [-1,1]:
+		var center := Vector3(side*0.207,0,0.149)
+		for edge in [-1,1]:
+			box(self,center+Vector3(0,0,edge*0.024),Vector3(0.157,0.0004,0.001),Color("100d09"))
+		for i in 4:
+			box(self,center+Vector3((i-1.5)*0.052,0,0),Vector3(0.001,0.0004,0.048),Color("100d09"))
+		for i in 3:
+			sockets.append(center+Vector3((i-1)*0.052,0,0))
 	add_child(pool)
 	add_child(tiles)
 

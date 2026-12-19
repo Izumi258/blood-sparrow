@@ -1,6 +1,6 @@
 extends Node3D
 
-# 托盘上的微缩道具。尺寸以毫米书写，模型仅创建一次，库存来自玩家视图。
+# 桌毡上的微缩道具。尺寸以毫米书写，模型仅创建一次，库存来自玩家视图。
 const Items = preload("res://rules/items.gd")
 const BRASS := Color("c99253")
 const EBONY := Color("211919")
@@ -126,5 +126,5 @@ func decorate(node: Button, i: int, view: Dictionary) -> void:
 		style.content_margin_top = 24
 		style.bg_color = Color("edbb6026") if state in ["hover","pressed"] else Color.TRANSPARENT
 		style.border_color = BRASS
-		style.border_width_bottom = 0 if state=="disabled" else 2
+		style.border_width_bottom = 2 if state in ["hover","pressed"] else 0
 		node.add_theme_stylebox_override(state,style)

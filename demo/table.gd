@@ -444,14 +444,14 @@ func draw_groups(groups: Array, seat: int) -> void:
 	var side := 1 if seat==0 else -1
 	for index in groups.size():
 		var group: Dictionary = groups[index]
-		var cursor := 0.234
+		var cursor := 0.305
 		for i in group.tiles.size():
 			var id: int = group.tiles[i]
 			var across: bool = id == group.get("claimed",-1)
 			var hidden: bool = group.action == &"ankan" and i in [0,3]
 			var width := 0.028 if across else 0.021
 			var pose := (PI if seat else 0.0) + (PI/2 if across else 0.0)
-			bind_piece(id,desk.flat(-1 if hidden else id, side*(cursor-width/2), side*(0.179-index*0.032),pose))
+			bind_piece(id,desk.flat(-1 if hidden else id, side*(cursor-width/2), side*(0.289-index*0.0295),pose))
 			cursor -= width+0.001
 
 
@@ -462,7 +462,7 @@ func refresh() -> void:
 	var slot := 0
 	for node in layer.get_children():
 		if node.has_meta("item_key"):
-			node.size = Vector2(80,48)
+			node.size = Vector2(80,44)
 			node.position = desk.camera.unproject_position(desk.sockets[slot])-node.size*0.5
 			node.visible = game.phase != Round.Phase.END
 			tray.decorate(node, slot, view)
