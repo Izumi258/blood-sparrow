@@ -1,6 +1,7 @@
 extends Control
 
-const FLIP := 1.46
+const FLIP := 1.72
+var placed := 0
 const DEPTH := 0.00825
 var moved := 0
 const FIRST := 2.12
@@ -154,13 +155,11 @@ func move_stack(pair: Array, phase: float) -> void:
 	var finish: Transform3D = pair[3]
 	var start: Vector3 = pair[4]
 	var yaw := Basis(Vector3.UP,atan2(-finish.basis.x.z,finish.basis.x.x))
-	var reach := yaw.z*HALF_HEIGHT
 	# 先垂直拔出，再越过邻墩。整墩共用位移，表牌始终贴住里牌。
 	var carry := smoothstep(0.09,0.35,phase)
 	var lift := clampf(phase/0.40,0,1)
-	# 整墩直接落在下框旁，固定靠桌心的短边，抬起靠玩家的一端。
-	var landing := finish.origin-Vector3.BACK*0.030
-	under.position = start.lerp(landing+reach*2,carry)
+	var base := finish.origin-yaw.z*0.002
+	under.position = start.lerp(base,carry)
 	under.position.y += 0.060*4*lift*(1-lift)
 	var facing := Basis.IDENTITY.slerp(yaw,carry)
 	under.basis = facing*Basis(Vector3.RIGHT,HALF)
@@ -168,22 +167,23 @@ func move_stack(pair: Array, phase: float) -> void:
 	top.basis = facing*Basis(Vector3.RIGHT,-HALF)
 	if phase < 0.45:
 		return
-	var pick := clampf((phase-0.45)/0.53,0,1)
+	# 表牌先提离，再沿浅弧放下；同批两张略微错拍。
+	var beat := phase - 0.014*(0.5+0.5*yaw.z.x/0.036)
+	var pick := clampf((beat-0.45)/0.205,0,1)
 	var arc := 4*pick*(1-pick)
-	var slide := smoothstep(0,1,pick)
-	# 表牌先向手牌侧让开，再回收到最终排位，避免和翻转中的里牌重叠。
-	var gap := smoothstep(0.46,0.64,phase)-smoothstep(0.84,0.98,phase)
-	top.position = top.position.lerp(beside.origin,slide)+Vector3(0,0.040*arc,-0.033*gap)
-	top.basis = Basis(Vector3.RIGHT,0.16*arc)*top.basis.slerp(beside.basis,slide)
-	if phase < 0.60:
+	var slide := smoothstep(0.08,0.94,pick)
+	top.position = top.position.lerp(beside.origin,slide)+Vector3(0.002,0.018,-0.002)*arc
+	top.basis = Basis(Vector3.RIGHT,0.13*arc)*top.basis.slerp(beside.basis,slide)
+	if beat < 0.70:
 		return
-	# 短端厚度中线为固定转轴，牌心沿半圆越过支点，不在直立时换轴。
-	var u := clampf((phase-0.60)/0.24,0,1)
-	var bounce := clampf((phase-0.84)/0.045,0,1)
-	var angle := PI*u*(0.65+0.35*u)-0.055*4*bounce*(1-bounce)
+	# 掀起下端，越过直立后加速扣下，牌心走一段短弧，避开表牌和桌框。
+	var u := clampf((beat-0.70)/0.235,0,1)
+	var bounce := clampf((beat-0.935)/0.045,0,1)
+	var angle := PI*u*(0.48+0.52*u)-0.055*4*bounce*(1-bounce)
 	under.basis = yaw*Basis(Vector3.RIGHT,HALF-angle)
-	# 翻完再向下框滑回，给仍在空中的表牌让位。
-	under.position = landing.lerp(finish.origin,smoothstep(0.84,0.95,phase))+reach+under.basis.y*HALF_HEIGHT
+	var turn := smoothstep(0.0,1.0,angle/PI)
+	under.position = base.lerp(finish.origin,turn)
+	under.position += Vector3(0,HALF_HEIGHT+0.005,-0.002)*sin(angle)
 
 
 func sample(t: float) -> void:
@@ -246,6 +246,9 @@ func sample(t: float) -> void:
 		if phase >= 0.40 and moved <= i:
 			tap(0.86)
 			moved = mini(i+2,pairs.size())
+		if phase >= 0.665 and placed <= i:
+			tap(1.16)
+			placed = moved
 		if phase >= 0.95 and flipped <= i:
 			tap(1.0+i*0.055)
 			flipped = moved

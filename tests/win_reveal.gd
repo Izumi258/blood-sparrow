@@ -98,16 +98,18 @@ func run() -> void:
 					check((top.position-under.position).is_equal_approx(Vector3.UP*0.0165),"carry both tiles")
 				if phase >= 0.40 and phase <= 0.44:
 					check(absf(under.position.z-0.307)<0.001,"stack lands by rail")
-				if phase >= 0.60 and phase <= 0.84:
-					var pivot := under.transform*Vector3(0,-0.014,0)
-					check(pivot.is_equal_approx(pair[3]*Vector3(0,-0.014,0)-Vector3.BACK*0.030),"fixed short edge")
+				if phase > 0.52 and phase < 0.59:
+					check(top.position.y>0.027 and top.position.z<under.position.z,"提起表牌移向旁边")
+				if phase <= 0.70:
+					check(under.basis.z.y < -0.999,"表牌放稳前不翻里牌")
+				if phase >= 0.67:
+					check(top.transform.is_equal_approx(pair[2]),"翻里牌时表牌已落定")
+				if phase > 0.73 and phase < 0.93:
+					check(under.basis.z.z>0 and under.position.y>0.009,"里牌下端向上掀起")
+					var extent := 0.014*absf(under.basis.y.z)+0.00825*absf(under.basis.z.z)
+					check(under.position.z-extent>top.position.z+0.014 or under.position.y>0.033,"翻转避开表牌")
 				if phase >= 0.95:
 					check(under.position.z>top.position.z+0.028,"ura settles by rail")
-				if phase >= 0.60 and phase <= 0.95:
-					check(under.position.z-top.position.z>0.026,"表牌在手牌侧让出翻转空间")
-				if phase > 0.64 and phase < 0.76:
-					check(top.position.y>0.045 and top.position.z<0.307,"lift top toward hand")
-					check(under.basis.z.z>0 and under.position.z<0.3075,"flip toward table center")
 				if phase >= 1.0:
 					check(top.transform.is_equal_approx(pair[2]) and under.transform.is_equal_approx(pair[3]),"pair settled")
 			if fx.flipped > seen:
