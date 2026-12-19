@@ -10,6 +10,10 @@ const STEEL := Color("90aba1")
 var models: Array[Node3D] = []
 var opponent_models: Array[Node3D] = []
 var materials := {}
+# 我方侧带格子约 74×48 毫米，模型放大 1.7 倍，占满格子且不碰牌山与封存牌；
+# 对手仍是远端 52 毫米间距的横排，只放大 1.2 倍，避免相邻模型重叠。
+const ITEM_SCALE := 1.7
+const OPPONENT_SCALE := 1.2
 
 
 func part(root: Node3D, mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
@@ -97,6 +101,7 @@ func mount(desk) -> void:
 		add_child(model)
 		model.name = Items.KEYS[i]
 		model.position = desk.sockets[i] + Vector3(0,0,-0.006)
+		model.scale = Vector3.ONE * ITEM_SCALE
 		build(model,Items.KEYS[i])
 		models.append(model)
 		# 对手道具是对称的一份实体，摆在自己那侧的同样三格里，库存公开。
@@ -104,6 +109,7 @@ func mount(desk) -> void:
 		add_child(far)
 		far.name = "Opponent_" + Items.KEYS[i]
 		far.position = desk.opponent_sockets[i] + Vector3(0,0,0.006)
+		far.scale = Vector3.ONE * OPPONENT_SCALE
 		build(far,Items.KEYS[i])
 		opponent_models.append(far)
 
@@ -134,7 +140,7 @@ func decorate(node: Button, i: int, view: Dictionary) -> void:
 	for state in ["normal","hover","pressed","disabled"]:
 		var style := StyleBoxFlat.new()
 		style.content_margin_right = 4
-		style.content_margin_top = 22
+		style.content_margin_top = 18
 		style.bg_color = Color("edbb6026") if state in ["hover","pressed"] else Color.TRANSPARENT
 		style.border_color = BRASS
 		style.border_width_bottom = 2 if state in ["hover","pressed"] else 0

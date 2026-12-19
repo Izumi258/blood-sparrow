@@ -628,8 +628,8 @@ func check_projection(seed_value: int) -> void:
 		if child.has_meta("item_key"):
 			slots += 1
 			var rect: Rect2 = child.get_rect()
-			# 道具移到两侧桌角：落在屏幕下半部，左右各三格，且不压左下角对局信息。
-			check(rect.position.y > 470 and rect.end.y < 665, "道具落在近端桌角")
+			# 道具在牌山与桌框之间的侧带：按钮不压近端手牌（y≥567）与右下角操作按钮（y≥588）。
+			check(rect.position.y > 400 and rect.end.y < 560, "道具在手牌与操作按钮上方")
 			check(not rect.intersects(Rect2(0,660,380,40)), "道具不压左下对局信息")
 			check(rect.end.x < 440 if slots <= 3 else rect.position.x > 840, "左右道具避开近侧牌山")
 			check(not previous.intersects(child.get_rect()), "相邻道具点击范围不交叠")
