@@ -15,30 +15,82 @@ static func play(game: Round, seat := 1) -> void:
 		for i in 4:
 			game.act(seat, &"toggle", choose(game.view(seat)))
 		game.act(seat, &"confirm")
-	elif own.offer.has("action"):
-		game.act(seat, own.offer.action)
-	elif not own.item_options.is_empty():
-		# 一次调用只做一个道具动作并立即返回，让牌桌能展示使用后的中间状态。
-		game.act(seat, &"item", item_choice(own.item_options))
-	elif not own.options.is_empty():
+	elif own.actor == seat and own.phase != Round.Phase.END:
+		var plan := decide(own)
+		game.act(seat,plan.action,plan.id)
+
+
+# 一次只决定一个合法动作。规则模拟和实机共用这条路径，计时与表演不消耗随机数。
+static func move(action: StringName, id, seconds: float, gesture := &"") -> Dictionary:
+	return {"action":action,"id":id,"seconds":seconds,"gesture":gesture}
+
+
+static func decide(own: Dictionary) -> Dictionary:
+	var seat: int = own.actor
+	var other := 1-seat
+	if own.offer.has("action"):
+		return move(own.offer.action,-1,0.38)
+	if not own.item_options.is_empty():
+		return move(&"item",item_choice(own.item_options),0.58)
+	var lead: int = own.life[seat]-own.life[other]
+	var threat: bool = own.riichi[other] or own.declaring == other
+	# 两组公开副露又进入尾巡时也会起疑，可能高估玩家的进度。
+	threat = threat or (own.melds[other].size() >= 2 and own.remaining <= 10)
+	var critical: bool = own.life[seat] <= 3
+	# 已占优时不为吃碰拆掉门清或给立直方多翻一张杠指示。
+	if threat and lead >= 2 and own.can_pass:
+		# 不让过牌耗时泄露是否有可鸣的牌。
+		if own.declaring == other:
+			return move(&"pass",-1,0.72,&"weigh")
+		return move(&"pass",-1,0.35)
+	if not own.options.is_empty():
 		var index := 0
 		for i in own.options.size():
 			if own.options[i].action in [&"kan", &"ankan", &"kakan"]:
 				index = i
 				break
-		game.act(seat, own.options[index].action, index)
-	elif own.can_pass:
-		game.act(seat, &"pass")
-	elif own.can_discard:
-		var id: int = own.drawn if own.riichi[seat] else choose(own)
-		if id < 0:
-			# 兜底：choose 必须返回合法手牌；即便评分异常也不得空转（H-1）。
-			for tile in own.hand:
-				if not (tile in own.marked) and not ((tile >> 2) in own.blocked):
-					id = tile
-					break
-		var declare: bool = own.may_declare and game.can_declare(seat, id)
-		game.act(seat, &"riichi" if declare else &"discard", id)
+		return move(own.options[index].action,index,0.48)
+	if own.can_pass:
+		return move(&"pass",-1,0.35)
+	if own.riichi[seat]:
+		return move(&"discard",own.drawn,0.42)
+
+	var id := choose(own)
+	var groups: Array = own.melds[seat]
+	var ready := leaves_tenpai(own.hand,id,groups)
+	var safe := {}
+	for tile in own.rivers[other]:
+		safe[tile >> 2] = true
+	var exposed: bool = threat and not safe.has(id >> 2)
+	if exposed and not safe.is_empty():
+		var cover := choose(own,safe)
+		if safe.has(cover >> 2):
+			var still_ready := leaves_tenpai(own.hand,cover,groups)
+			# 落后三点以上时保留进攻形。领先两点以上才肯拆听避铳。
+			if still_ready or lead >= 2 or (not ready and lead > -3):
+				id = cover
+				ready = still_ready
+
+	# 同局重试复现表演。听牌更常直视玩家，普通牌也会虚张声势。
+	var roll := hash([own.hand,own.rivers,own.remaining]) % 10
+	var gesture := &""
+	var seconds := 0.60
+	if critical and roll < 5:
+		gesture = &"strain"
+		seconds = 0.96
+	elif exposed or (threat and roll < 3):
+		gesture = &"weigh"
+		seconds = 1.08
+	elif roll < (7 if ready else 2):
+		gesture = &"press"
+		seconds = 0.82
+	return move(&"riichi" if own.may_declare and ready else &"discard",id,seconds,gesture)
+
+
+static func leaves_tenpai(hand: Array, id: int, groups: Array) -> bool:
+	var rest := hand.duplicate()
+	rest.erase(id)
+	return Hand.tenpai(rest,groups)
 
 
 static func item_choice(options: Array) -> StringName:
@@ -82,10 +134,11 @@ static func _intel(view: Dictionary) -> Dictionary:
 
 
 # 原型先舍孤张，保留赤牌、对子和相邻数牌。只使用本人视图。
-static func choose(view: Dictionary) -> int:
+static func choose(view: Dictionary, cover := {}) -> int:
 	var intel := _intel(view)
 	var danger: Dictionary = intel.danger
 	var safe: Dictionary = intel.safe
+	safe.merge(cover)
 	var upcoming: Dictionary = intel.upcoming
 	var choice := -1
 	# 初值必须大于任何可能得分：危险牌加 100 后仍可能 >= 100（H-1：全危险牌时曾返回 -1）。

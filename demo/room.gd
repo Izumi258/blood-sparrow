@@ -28,6 +28,9 @@ var glance_side := 0.0
 var neck_angle := 0.0
 var chin := 0.0
 var lens_sweep := 0.0
+var gesture := &""
+var gesture_age := 0.0
+var gesture_duration := 0.0
 
 ## 头部绕颈部枢轴转动；局内以 640 宽设计。
 const HEAD_PIVOT := Vector2(0, 64)
@@ -184,10 +187,15 @@ func head(dx: float, glint: float) -> void:
 		hbar(x-1+reflection,40,1,1,Color("ffca73",shine))
 	hpoly([0,39,-4,51,1,53,4,51],"381f17")
 	hpoly([0,40,1,50,-3,50],"b67345")
-	hpoly([-8,56,2,54,8,55,-3,57],"201112")
+	var smirk := 3.0*expression(&"press")
+	hpoly([-8,56,2,54,8,55-smirk,-3,57],"201112")
+	if expression(&"strain") > .2:
+		var stress := expression(&"strain")
+		draw_circle(Vector2(0,56)-HEAD_PIVOT,2.3*stress,Color("210e0c"))
+		hbar(14,47+gesture_age*5,1,2.5,Color("f8ce8e",stress*.78))
 	hpoly([-9,58,-5,62,6,62,10,56,5,67,-4,67],"40241c")
 	# 凝视与立直时镜片后浮出一点目光；倒下后熄灭。
-	var focus := maxf(tension, lean) * (1.0 - slump)
+	var focus := maxf(maxf(tension, lean),expression(&"press")) * (1.0 - slump)
 	if focus > 0.25:
 		for x in [-8,8]:
 			draw_circle(Vector2(x+dx*0.7,43)-HEAD_PIVOT,1.15,
@@ -246,7 +254,10 @@ func _draw() -> void:
 
 ## 把躯干与头部按当前表演姿态合成为一帧。
 func character() -> void:
-	var breath := sin(breath_phase)*(1.0-slump)
+	var press := expression(&"press")
+	var strain := expression(&"strain")
+	var weigh := expression(&"weigh")
+	var breath := sin(breath_phase)*(1.0-slump)*(1.0-press)
 	var bob := breath*(1.2-0.5*tension)*(1.0-slump)
 	# 受创是短促后仰，倒毙带一次逐渐消失的抽搐。
 	var recoil := hurt*hurt*(2.6-1.1*hurt)
@@ -257,7 +268,8 @@ func character() -> void:
 	var sink := slump*26.0
 	# 前压要能一眼看出：只露出上半身，纵向位移与轻微放大都放大到可见量级。
 	var body := Vector2(sway+tremor+recoil*1.8, bob+sink-lean*4.2-recoil*1.2-surge*2.4)
-	var grow := 1.0+0.05*lean+0.035*surge
+	body += Vector2(-2.0*weigh,3.8*strain-3.5*press)
+	var grow := 1.0+0.05*lean+0.035*surge+.042*press
 	var squash := (1.0+0.014*breath*(1.0+tension)-0.12*slump)*grow
 	var angle := slump*0.09
 	var body_origin := origin_offset+(Vector2(320,0)+body)*factor
@@ -274,6 +286,11 @@ func character() -> void:
 	var turn := lerpf(gaze*2.8,glance_side*5.0,glance)-hurt*3.6
 	var drop := chin+glance*4.5
 	var tilt := neck_angle+glance*glance_side*.105
+	# 先扫自己的牌，再往玩家的牌河看。施压则抬眼、收下巴、停住呼吸。
+	var scan := sin(gesture_age*TAU)*weigh
+	turn = lerpf(turn,0.0,press)+scan*5.6+strain*3.4
+	tilt = lerpf(tilt,-.045,press)+scan*.10+strain*.14
+	drop += 3.5*weigh-4.4*press+4.0*strain
 	if mood == &"dead":
 		turn = lerpf(turn,-2.4,slump)
 	tilt += hurt*0.10+wound*0.02
@@ -283,6 +300,18 @@ func character() -> void:
 	draw_set_transform(head_origin, angle+tilt, body_scale)
 	head(turn*0.35, turn*.8+tension*0.8)
 	draw_set_transform(Vector2.ZERO)
+
+
+func react(cue: StringName, seconds: float) -> void:
+	gesture = &"" if reduced_effects or mood == &"dead" else cue
+	gesture_age = 0.0
+	gesture_duration = seconds
+
+
+func expression(cue: StringName) -> float:
+	if gesture != cue or reduced_effects:
+		return 0.0
+	return smoothstep(0.0,.28,gesture_age)*(1.0-smoothstep(.70,1.0,gesture_age))
 
 
 func watch_discard(column: int) -> void:
@@ -352,6 +381,7 @@ func set_pose(name: StringName) -> void:
 			# 宣言瞬间向前一顿，比缓慢前压更有压迫感。
 			surge = 1.0
 		&"dead":
+			gesture = &""
 			glance_time = 0.0
 			lens_sweep = 0.0
 			aim_lean = 0.0
@@ -365,6 +395,7 @@ func set_pose(name: StringName) -> void:
 
 ## 失血受创：冲击强度 0..1，随后自行衰减。
 func hit(strength := 0.7) -> void:
+	gesture = &""
 	hurt = clampf(hurt+strength,0.0,1.0)
 	queue_redraw()
 
@@ -374,6 +405,7 @@ func set_wound(value: float) -> void:
 	aim_wound = clampf(value,0.0,1.0)
 
 func reset() -> void:
+	gesture = &""
 	glance_time = 0.0
 	lens_sweep = 0.0
 	neck_angle = 0.0
@@ -394,6 +426,10 @@ func reset() -> void:
 	queue_redraw()
 
 func _process(delta: float) -> void:
+	if gesture != &"":
+		gesture_age += delta/maxf(gesture_duration,.01)
+		if gesture_age >= 1.0 or reduced_effects:
+			gesture = &""
 	move_neck(delta)
 	glance_time = 0.0 if reduced_effects else maxf(0.0,glance_time-delta)
 	lens_sweep = maxf(0.0,lens_sweep-delta*1.65)

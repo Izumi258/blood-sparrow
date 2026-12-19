@@ -34,6 +34,10 @@ func opening_audio() -> void:
 	pass
 
 
+func opponent_thinks(gesture: StringName, seconds: float) -> void:
+	room.react(gesture,seconds)
+
+
 func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary, _tap := -1) -> float:
 	if not a.is_empty():
 		if ceremony_active or not a.has("rivers") or not b.settlement.is_empty():
@@ -47,6 +51,7 @@ func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary
 	if is_instance_valid(blocker):
 		blocker.queue_free()
 	ceremony_active = true
+	room.react(&"",0.0)
 	trace_round("deal.begin")
 	blocker = Control.new()
 	blocker.set_anchors_preset(Control.PRESET_FULL_RECT)

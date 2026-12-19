@@ -449,6 +449,11 @@ func opening_audio() -> void:
 		sfx.play("wall")
 
 
+# 只传表演提示，不把对手的牌或听牌结果交给画面。
+func opponent_thinks(_gesture: StringName, _seconds: float) -> void:
+	pass
+
+
 # id 可能是牌编号（int）或道具键（StringName），不要写成 `id := -1`（会被推断成 int，道具点击会失败）。
 func submit(action: StringName, id = -1) -> void:
 	var before := game.view(0)
@@ -498,12 +503,17 @@ func submit(action: StringName, id = -1) -> void:
 			play_cues(before, own)
 			delay = play_hands(old, pieces, before, own)
 		elif own.actor == 1 and own.phase != Round.Phase.END:
-			await get_tree().create_timer(maxf(delay, 0.35 if own.phase == Round.Phase.RESPONSE else 0.65),false).timeout
-			if current != game:
+			var plan := Opponent.decide(current.view(1))
+			var wait := maxf(delay,plan.seconds)
+			opponent_thinks(plan.gesture,wait)
+			await get_tree().create_timer(wait,false).timeout
+			if current != game or current.actor != 1 or current.phase != own.phase:
 				return
 			old = pieces
 			before = own
-			Opponent.play(current)
+			if not current.act(1,plan.action,plan.id):
+				push_error("对手动作未通过规则检查")
+				return
 			var after_ai := current.view(0)
 			var ai_notice := ItemsUI.notice(before, after_ai, 1)
 			if ai_notice != "":
