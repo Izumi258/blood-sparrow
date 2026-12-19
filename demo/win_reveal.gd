@@ -176,14 +176,15 @@ func move_stack(pair: Array, phase: float) -> void:
 	top.basis = Basis(Vector3.RIGHT,0.13*arc)*top.basis.slerp(beside.basis,slide)
 	if beat < 0.70:
 		return
-	# 掀起下端，越过直立后加速扣下，牌心走一段短弧，避开表牌和桌框。
-	var u := clampf((beat-0.70)/0.235,0,1)
-	var bounce := clampf((beat-0.935)/0.045,0,1)
-	var angle := PI*u*(0.48+0.52*u)-0.055*4*bounce*(1-bounce)
+	# 下端受力后立即离桌，空中保持转速，触桌时反向轻弹。
+	var u := clampf((beat-0.70)/0.16,0,1)
+	var flight := 4*u*(1-u)
+	var bounce := clampf((beat-0.86)/0.055,0,1)
+	var kick := 4*bounce*(1-bounce)
+	var angle := PI*u+0.12*flight-0.115*kick
 	under.basis = yaw*Basis(Vector3.RIGHT,HALF-angle)
-	var turn := smoothstep(0.0,1.0,angle/PI)
-	under.position = base.lerp(finish.origin,turn)
-	under.position += Vector3(0,HALF_HEIGHT+0.005,-0.002)*sin(angle)
+	under.position = base.lerp(finish.origin,u)
+	under.position += Vector3(0,0.034*flight+0.0026*kick,-0.003*flight)
 
 
 func sample(t: float) -> void:
@@ -249,7 +250,7 @@ func sample(t: float) -> void:
 		if phase >= 0.665 and placed <= i:
 			tap(1.16)
 			placed = moved
-		if phase >= 0.95 and flipped <= i:
+		if phase >= 0.874 and flipped <= i:
 			tap(1.0+i*0.055)
 			flipped = moved
 	var counting := t >= count_at

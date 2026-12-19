@@ -104,7 +104,11 @@ func run() -> void:
 					check(under.basis.z.y < -0.999,"表牌放稳前不翻里牌")
 				if phase >= 0.67:
 					check(top.transform.is_equal_approx(pair[2]),"翻里牌时表牌已落定")
-				if phase > 0.73 and phase < 0.93:
+				if phase > 0.75 and phase < 0.81:
+					check(under.position.y>0.031,"弹翻中段明显离桌")
+				if phase >= 0.874:
+					check(under.basis.z.y>0.99,"落桌音响起时里牌已翻正")
+				if phase > 0.73 and phase < 0.86:
 					check(under.basis.z.z>0 and under.position.y>0.009,"里牌下端向上掀起")
 					var extent := 0.014*absf(under.basis.y.z)+0.00825*absf(under.basis.z.z)
 					check(under.position.z-extent>top.position.z+0.014 or under.position.y>0.033,"翻转避开表牌")
