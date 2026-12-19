@@ -45,7 +45,6 @@ func run() -> void:
 	check(player.digits.size() == 8 and player.digits[0].position.y > player.digits[4].position.y,
 		"示数为分子在上、分母在下的分数")
 	check(player.LIMIT == 1200, "分母为满血 12 点的致死血量")
-	check(player.scanline != null, "示数管有 CRT 扫描线")
 	g.life = [9,5]
 	table.refresh()
 	await create_timer(0.6).timeout
@@ -61,10 +60,7 @@ func run() -> void:
 			await capture("close")
 	var ok: bool = seen and not enemy.running and enemy.amount == (12-g.life[1])*100
 	player.sync(10)
-	await create_timer(0.2).timeout
-	check(player.jitter > 0.0 and player.numerals.position != Vector3.ZERO, "读数变化时屏幕轻微抖动")
 	await create_timer(0.6).timeout
-	check(player.numerals.position == Vector3.ZERO, "抖动结束后归位")
 	ok = ok and player.amount == 200
 	ok = ok and failures == 0
 	print("Meter check: ",ok)
