@@ -37,14 +37,14 @@ func play(board, layer: Control, old: Dictionary, now: Dictionary, a: Dictionary
 			if sound:
 				layer.create_tween().tween_callback(sound.play.bind("tile_discard", -5.0)).set_delay(duration)
 	var close_gap := duration
+	# 封牌后首次亮牌和杠后追加指示牌，都只弹翻新出现的一张。
+	if b.indicators.size() > a.indicators.size():
+		var top := body(b.indicators.back())
+		if top:
+			flick_indicator(top, sound)
 	if b.remaining < a.remaining and b.actor >= 0:
 		var key = b.drawn if b.actor == 0 else "back%d" % (b.other_count-1)
 		var origin := "dead_pose" if b.rinshan else "live_pose"
-		if b.rinshan and b.indicators.size() > a.indicators.size():
-			var top := body(b.indicators.back())
-			if top:
-				var covered := Transform3D(Basis(Vector3.RIGHT, PI/2), top.position)
-				fly(top, covered, duration, 0.22, 0.022)
 		var start := duration
 		if previous.has(origin) and body(key):
 			fly(body(key), previous[origin], start, 0.36, 0.063)
@@ -70,6 +70,27 @@ func play(board, layer: Control, old: Dictionary, now: Dictionary, a: Dictionary
 	guard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	guard.create_tween().tween_callback(guard.queue_free).set_delay(duration)
 	return duration
+
+
+func flick_indicator(tile: Node3D, sound) -> void:
+	const AIR := 0.275
+	const REBOUND := 0.095
+	var rest := tile.transform
+	tile.basis = rest.basis * Basis(Vector3.RIGHT, PI)
+	var path := tile.create_tween()
+	path.tween_method(func(t: float):
+		var arc := 4*t*(1-t)
+		tile.basis = rest.basis * Basis(Vector3.RIGHT, PI*(1-t)-0.12*arc)
+		tile.position = rest.origin + Vector3(0,0.034,-0.003)*arc
+	, 0.0, 1.0, AIR).set_delay(duration)
+	if sound:
+		path.tween_callback(sound.play.bind("tile_discard", -3.0, 1.08))
+	path.tween_method(func(t: float):
+		var kick := 4*t*(1-t)
+		tile.basis = rest.basis * Basis(Vector3.RIGHT, 0.115*kick)
+		tile.position = rest.origin + Vector3.UP*0.0026*kick
+	, 0.0, 1.0, REBOUND)
+	duration += AIR + REBOUND
 
 
 func body(key) -> Node3D:
