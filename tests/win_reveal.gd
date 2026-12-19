@@ -103,10 +103,10 @@ func run() -> void:
 					check(pivot.is_equal_approx(pair[3]*Vector3(0,-0.014,0)-Vector3.BACK*0.030),"fixed short edge")
 				if phase >= 0.95:
 					check(under.position.z>top.position.z+0.028,"ura settles by rail")
-				if phase > 0.52 and phase < 0.84:
-					check(top.position.y>0.025 and absf(top.position.z-under.position.z)>0.006,"tiles keep apart")
+				if phase >= 0.60 and phase <= 0.95:
+					check(under.position.z-top.position.z>0.026,"表牌在手牌侧让出翻转空间")
 				if phase > 0.64 and phase < 0.76:
-					check(top.position.y>0.035,"lift top toward hand")
+					check(top.position.y>0.045 and top.position.z<0.307,"lift top toward hand")
 					check(under.basis.z.z>0 and under.position.z<0.3075,"flip toward table center")
 				if phase >= 1.0:
 					check(top.transform.is_equal_approx(pair[2]) and under.transform.is_equal_approx(pair[3]),"pair settled")
