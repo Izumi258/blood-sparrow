@@ -44,6 +44,7 @@ var bottom_hints := false
 # 不需要选择就能推进的动作自动执行：没有吃碰杠和机会时过牌、立直后摸切。
 # 逐帧检查按钮的界面测试可以关掉，规则与 AI 不依赖这个开关。
 const AUTO_WAIT := 0.8
+var turn_timer: Timer
 var auto_actions := true
 # 试玩记录：界面只负责在建立对局/小局、确认封存和小局结束时上报；测试需替换为空路径实例或 null。
 var playtest: Playtest
@@ -262,6 +263,11 @@ func settings_dialog() -> void:
 func _exit_tree() -> void:
 	if pause_dialog != null:
 		get_tree().paused = false
+	# 等待中的 submit 持有 current；销毁时唤醒它，并通过空 game 让它立即返回。
+	if is_instance_valid(turn_timer):
+		game = null
+		turn_timer.stop()
+		turn_timer.timeout.emit()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -309,6 +315,10 @@ func ui_root() -> Node:
 
 
 func _ready() -> void:
+	# 等待属于这张牌桌。离开菜单或销毁牌桌时不留下持有本局引用的全局计时器。
+	turn_timer = Timer.new()
+	turn_timer.one_shot = true
+	add_child(turn_timer)
 	var font := SystemFont.new()
 	font.font_names = PackedStringArray(["Microsoft YaHei", "Noto Sans CJK SC", "SimHei"])
 	theme = Theme.new()
@@ -381,7 +391,8 @@ func confirm_leave_to_menu() -> void:
 	dialog.confirmed.connect(leave_to_menu)
 	dialog.confirmed.connect(dialog.queue_free)
 	dialog.canceled.connect(dialog.queue_free)
-	add_child(dialog)
+	# 暂停窗已经独占主窗口，确认框只能独占暂停窗。
+	pause_dialog.add_child(dialog)
 	dialog.popup_centered()
 
 
@@ -424,6 +435,10 @@ func open_round() -> void:
 	notice_text = ""
 	notice_ms = 0
 	game = duel.current
+	if not turn_timer.is_stopped():
+		turn_timer.stop()
+		# 唤醒旧局，让下方 current != game 检查立即结束旧回合。
+		turn_timer.timeout.emit()
 	selection_started_ms = Time.get_ticks_msec()
 	if playtest != null:
 		playtest.begin_round(duel, selection_started_ms)
@@ -488,7 +503,8 @@ func submit(action: StringName, id = -1) -> void:
 		var forced := _forced_action(own) if auto_actions else &""
 		if forced != &"":
 			# 先让牌桌动画走完，玩家才看得见对手打了什么、自己摸了什么。
-			await get_tree().create_timer(AUTO_WAIT,false).timeout
+			turn_timer.start(AUTO_WAIT)
+			await turn_timer.timeout
 			if current != game or current.phase == Round.Phase.END:
 				return
 			own = current.view(0)
@@ -506,7 +522,8 @@ func submit(action: StringName, id = -1) -> void:
 			var plan := Opponent.decide(current.view(1))
 			var wait := maxf(delay,plan.seconds)
 			opponent_thinks(plan.gesture,wait)
-			await get_tree().create_timer(wait,false).timeout
+			turn_timer.start(wait)
+			await turn_timer.timeout
 			if current != game or current.actor != 1 or current.phase != own.phase:
 				return
 			old = pieces

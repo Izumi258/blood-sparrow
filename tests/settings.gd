@@ -92,13 +92,15 @@ func run() -> void:
 		leave.pressed.emit()
 		await process_frame
 		var ask: ConfirmationDialog = null
-		for node in table.get_children():
+		for node in dialog.get_children():
 			if node is ConfirmationDialog and node.title == "返回开始菜单":
 				ask = node
-		check(ask != null, "返回菜单需要二次确认")
+		check(ask != null and ask.visible and paused, "返回菜单需要二次确认")
 		if ask != null:
-			ask.queue_free()
+			ask.get_cancel_button().pressed.emit()
 			await process_frame
+			await process_frame
+			check(not is_instance_valid(ask) and dialog.visible and paused,"取消离开仍保持暂停")
 	dialog.hide()
 	await process_frame
 	await process_frame
@@ -119,8 +121,11 @@ func run() -> void:
 	table.pause_dialog.hide()
 	await create_timer(1.8).timeout
 	check(table.game.view(0) != before,"恢复后对手继续打牌")
+	var old_round: WeakRef = weakref(table.game)
+	print("Leaving round ",table.game.get_instance_id())
 	table.queue_free()
 	await process_frame
+	check(old_round.get_ref() == null,"销毁牌桌后释放等待中的牌局")
 	var scene = load("res://demo/table.tscn").instantiate()
 	scene.settings_path = PATH
 	scene.playtest = Playtest.new("")
@@ -161,8 +166,14 @@ func run() -> void:
 	scene.pause_dialog.hide()
 	await create_timer(10.0).timeout
 	check(not scene.shots.active and scene.layer.visible,"恢复后结算完成")
+	var last_round: WeakRef = weakref(scene.game)
+	print("Leaving finale ",scene.game.get_instance_id())
 	scene.queue_free()
 	await process_frame
+	check(last_round.get_ref() == null,"终局退出释放牌局")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(PATH))
 	print("Settings checks: %d, failures: %d" % [checks, failures])
-	quit(0 if failures == 0 else 1)
+	if failures:
+		quit(1)
+	else:
+		root.close_requested.emit()
