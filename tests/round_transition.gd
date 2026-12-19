@@ -28,6 +28,11 @@ func run() -> void:
 	for n in 6:
 		if not await ready_for_play(table):
 			return
+		# 上一局结算时淡出的背景音乐应在下一局开局重新响起，并回到常规曲目。
+		if n > 0:
+			check(table.sfx.music != null and table.sfx.music.playing and not table.sfx.music_settled,
+				"下一局继续播放背景音乐")
+			check(table.sfx.music_path == table.sfx.BGM_PATH, "下一局回到常规曲目")
 		var g = table.game
 		if n == 1:
 			var opening_life = g.life.duplicate()
@@ -48,6 +53,7 @@ func run() -> void:
 		g.tenpai = [[false,true],[true,false],[true,true]][n % 3]
 		g._finish()
 		table.refresh()
+		check(table.sfx.music_settled, "结算时背景音乐开始淡出")
 		if not await ready_for_play(table):
 			return
 		var next: Button

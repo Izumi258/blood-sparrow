@@ -29,19 +29,29 @@ func run() -> void:
 	sfx.play_call("ron")
 	check(sfx.last_key == "win","synthesized win")
 	sfx.music_on()
-	for seconds in [60,40,60]:
-		if seconds == 40:
-			sfx.riichi_music()
-		else:
-			sfx.restore_music()
-		if sfx.music == null:
-			push_error("missing soundtrack")
-			quit(1)
-			return
-		var song := sfx.music.stream as AudioStreamOggVorbis
-		check(song != null and song.loop and absf(song.get_length()-seconds)<0.02,"loop length")
-		check(sfx.music.playing and sfx.music.bus == &"Music","playing on Music")
-		check(sfx.riichi_active == (seconds == 40),"round transition")
+	check(sfx.music != null and sfx.music.playing and sfx.music_path == Sfx.BGM_PATH,"start on default soundtrack")
+	# 立直换曲固定用本地旧曲目：先淡出再换流淡入，等淡出结束才真正换成新曲。
+	sfx.riichi_music()
+	await create_timer(Sfx.MUSIC_FADE + 0.35).timeout
+	var stake := sfx.music.stream as AudioStreamMP3
+	check(sfx.riichi_active and sfx.music_path == Sfx.RIICHI_BGM_PATH,"riichi switches to old track")
+	check(stake != null and stake.loop and stake.get_length() > 60.0,"riichi mp3 loops")
+	check(sfx.music.playing and sfx.music.bus == &"Music","playing on Music")
+	sfx.restore_music()
+	await create_timer(Sfx.MUSIC_FADE * 2.0 + 0.35).timeout
+	var felt := sfx.music.stream as AudioStreamOggVorbis
+	check(felt != null and felt.loop and absf(felt.get_length() - 60.0) < 0.02,"loop length")
+	check(not sfx.riichi_active and sfx.music_path == Sfx.BGM_PATH,"round transition")
+	check(sfx.music.playing,"restored music plays")
+	# 和牌：音乐渐渐消失并停住，下一小局开局从原进度接着播。
+	sfx.settle_music()
+	check(sfx.music_settled,"settlement fade starts")
+	await create_timer(Sfx.MUSIC_SETTLE_FADE + 0.35).timeout
+	check(not sfx.music.playing,"settled music stops")
+	sfx.restore_music()
+	await create_timer(Sfx.MUSIC_FADE + 0.35).timeout
+	check(sfx.music.playing and not sfx.music_settled and sfx.music_path == Sfx.BGM_PATH,"resumes next round")
+	check(sfx.music.get_playback_position() > 0.05,"resumes from where it stopped")
 	sfx.set_muted(true)
 	check(AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")),"mute")
 	sfx.set_muted(false)

@@ -24,8 +24,11 @@ func run() -> void:
 	var normal_size: int = sfx.music.stream.data.size()
 	sfx.riichi_music()
 	check(sfx.riichi_active, "立直后进入立直音乐状态")
+	# 换曲先淡出再换流，等淡出结束再看实际曲目。
+	await create_timer(Sfx.MUSIC_FADE + 0.3).timeout
 	check(sfx.music.stream.data.size() != normal_size, "立直后换成 Raise or Fold")
 	sfx.restore_music()
+	await create_timer(Sfx.MUSIC_FADE * 2.0 + 0.3).timeout
 	check(not sfx.riichi_active and sfx.music.stream.data.size() == normal_size, "新小局恢复默认 BGM")
 	var silent := Sfx.new()
 	root.add_child(silent)

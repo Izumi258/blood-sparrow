@@ -12,8 +12,12 @@ const AMBIENT_DUCKED := -22.0
 ## 背景音乐直接读取 mp3 字节，不依赖 Godot 导入缓存；版权说明见同目录 README.txt。
 const BGM_PATH := "res://assets/audio/bgm/jakki_no_sukutsu.mp3"
 const BGM_DB := -9.0
-## 立直后的背景音乐（玩家提供曲目，授权限制同 BGM，见 assets/audio/bgm/README.txt）。
+## 立直后的背景音乐（玩家指定：固定沿用旧立直曲，导出与原创模式也优先本地文件）。
 const RIICHI_BGM_PATH := "res://assets/audio/bgm/raise_or_fold.mp3"
+## 换曲与结算淡出的时长；结算淡出更慢，和牌演出期间音乐渐渐消失。
+const MUSIC_FADE := 0.8
+const MUSIC_SETTLE_FADE := 2.2
+const MUSIC_SILENT_DB := -48.0
 const SCORE := ["res://assets/audio/score/felt.ogg","res://assets/audio/score/stake.ogg"]
 var original_audio := not OS.has_feature("editor") or "--original-audio" in OS.get_cmdline_user_args()
 var riichi_active := false
@@ -80,6 +84,11 @@ var last_take := {}
 var voices: Array = []
 var ambient: AudioStreamPlayer
 var music: AudioStreamPlayer
+## 当前曲目路径、换曲补间、每首曲目上次播到的秒数、结算淡出标记。
+var music_path := ""
+var music_tween: Tween
+var music_positions := {}
+var music_settled := false
 ## 三维定位音池，由三维版牌桌注入；为空时所有声音走二维播放池。
 var spatial: Node = null
 var call_streams := {}
@@ -304,7 +313,7 @@ func set_ducked(state: bool) -> void:
 		ambient.volume_db = AMBIENT_DUCKED if state else AMBIENT_NORMAL
 
 
-## 背景音乐整场循环，不随小局重开；音量与静音跟随 Music 总线。
+## 背景音乐整场播放，不随小局重开；音量与静音跟随 Music 总线。
 func music_on() -> void:
 	if music != null:
 		return
@@ -316,12 +325,14 @@ func music_on() -> void:
 	music.bus = &"Music"
 	music.stream = stream
 	music.volume_db = BGM_DB
+	music_path = BGM_PATH
 	add_child(music)
 	music.play()
 
 
 func _bgm_stream(path: String) -> AudioStream:
-	if not original_audio and FileAccess.file_exists(path):
+	# 立直曲固定用玩家指定的旧曲目：导出包与原创模式也优先本地文件，缺失才回落原创曲。
+	if (path == RIICHI_BGM_PATH or not original_audio) and FileAccess.file_exists(path):
 		var bytes := FileAccess.get_file_as_bytes(path)
 		if not bytes.is_empty():
 			var local := AudioStreamMP3.new()
@@ -340,26 +351,87 @@ func _bgm_stream(path: String) -> AudioStream:
 	return stream
 
 
-## 立直后切换为背景音乐；下一小局 open_round 时恢复默认曲目。
+## 记住当前曲目播到的位置：同一首再次上场时接着放，不从头开始。
+func _remember_music() -> void:
+	if music != null and music.playing and music_path != "":
+		music_positions[music_path] = music.get_playback_position()
+
+
+func _stop_music_tween() -> void:
+	if music_tween != null and music_tween.is_valid():
+		music_tween.kill()
+	music_tween = null
+
+
+## 换曲：正在播时先淡出再换流淡入，已停时直接淡入，不出现硬切。
+func _play_music(path: String) -> bool:
+	if music == null:
+		return false
+	var stream := _bgm_stream(path)
+	if stream == null:
+		return false
+	_remember_music()
+	_stop_music_tween()
+	var from: float = music_positions.get(path, 0.0)
+	if not music.playing:
+		music.stream = stream
+		music_path = path
+		music.volume_db = MUSIC_SILENT_DB
+		music.play(maxf(from, 0.0))
+		music_tween = create_tween()
+		music_tween.tween_property(music, "volume_db", BGM_DB, MUSIC_FADE)
+		return true
+	music_tween = create_tween()
+	music_tween.tween_property(music, "volume_db", MUSIC_SILENT_DB, MUSIC_FADE)
+	music_tween.tween_callback(_swap_music.bind(stream, path, from))
+	music_tween.tween_property(music, "volume_db", BGM_DB, MUSIC_FADE)
+	return true
+
+
+func _swap_music(stream: AudioStream, path: String, from: float) -> void:
+	if music == null:
+		return
+	music.stream = stream
+	music_path = path
+	music.volume_db = MUSIC_SILENT_DB
+	music.play(maxf(from, 0.0))
+
+
+## 立直后切换为立直曲；下一小局 open_round 时恢复默认曲目。
 func riichi_music() -> void:
 	if riichi_active or music == null:
 		return
-	var stream := _bgm_stream(RIICHI_BGM_PATH)
-	if stream == null:
+	if _play_music(RIICHI_BGM_PATH):
+		riichi_active = true
+
+
+## 和牌结算：背景音乐渐渐消失并停住，下一小局开局再接着播。
+func settle_music() -> void:
+	if music == null or music_settled or not music.playing:
 		return
-	music.stream = stream
-	music.play()
-	riichi_active = true
+	music_settled = true
+	_remember_music()
+	_stop_music_tween()
+	music_tween = create_tween()
+	music_tween.tween_property(music, "volume_db", MUSIC_SILENT_DB, MUSIC_SETTLE_FADE)
+	music_tween.tween_callback(_halt_music)
 
 
+func _halt_music() -> void:
+	if music != null:
+		music.stop()
+
+
+## 下一小局开局：回到常规曲目并淡入；结算淡出过的曲目从原进度接着播。
 func restore_music() -> void:
-	if not riichi_active or music == null:
+	if music == null:
 		return
+	var resting := music_settled
+	music_settled = false
 	riichi_active = false
-	var stream := _bgm_stream(BGM_PATH)
-	if stream != null:
-		music.stream = stream
-		music.play()
+	if not resting and music_path == BGM_PATH and music.playing:
+		return
+	_play_music(BGM_PATH)
 
 
 func set_muted(state: bool) -> void:

@@ -1023,6 +1023,9 @@ func refresh() -> void:
 		sfx.ambient_on()
 		# 任一方立直时压低环境声，让牌声与点棒更突出。
 		sfx.set_ducked(bool(v.riichi[0]) or bool(v.riichi[1]))
+		# 和牌结算：背景音乐从这一拍开始渐渐消失，下一局开局再接着播。
+		if not v.settlement.is_empty():
+			sfx.settle_music()
 	draw_board(v)
 	var candidates := []
 	var can_arm: bool = v.may_declare and v.can_discard and forced == &""
