@@ -128,15 +128,16 @@ func _ready() -> void:
 	compass.position.y = PLATE_Y
 	add_child(compass)
 	meter.mount(self)
-	# 双方道具同构：两侧桌角各一条纵向三格的侧带，我方靠近端、对手在远端镜像，
-	# 每格用正方形白色线框标出位置，空槽也一眼可见，便于核对双方库存。
+	# 双方道具同构：两侧桌角各一条纵向三格的侧带，我方靠近端、对手在远端镜像。
+	# 侧带在牌山外缘 0.214 与桌框内缘 0.325 之间取中 0.2695；格边长 64 毫米，
+	# 道具放大后也落在框内；黑线标位，空槽同样一眼可见。
 	for side in [-1,1]:
 		for facing in [1,-1]:
 			for i in 3:
-				var at3 := Vector3(side*0.2525,0,facing*(0.06+i*0.05))
+				var at3 := Vector3(side*0.2695,0,facing*(0.033+i*0.066))
 				for edge in [-1,1]:
-					box(self,at3+Vector3(edge*0.024,0,0),Vector3(0.001,0.0004,0.048),Color("f4f2ea"))
-					box(self,at3+Vector3(0,0,edge*0.024),Vector3(0.049,0.0004,0.001),Color("f4f2ea"))
+					box(self,at3+Vector3(edge*0.032,0,0),Vector3(0.0012,0.0004,0.064),Color("100d09"))
+					box(self,at3+Vector3(0,0,edge*0.032),Vector3(0.0652,0.0004,0.0012),Color("100d09"))
 				if facing > 0:
 					sockets.append(at3)
 				else:
