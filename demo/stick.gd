@@ -154,7 +154,7 @@ func _step(dt: float) -> void:
 	if position.y <= rest_y:
 		position.y = rest_y
 		position.x = clampf(position.x, -LIMIT, LIMIT)
-		position.z = clampf(position.z, -LIMIT, LIMIT)
+		position.z = clampf(position.z, 0.026, LIMIT)
 		if _velocity.y < 0.0:
 			_velocity.y = -_velocity.y * BOUNCE
 			_velocity.x *= 0.38
@@ -255,9 +255,9 @@ static func _tenbou_mesh(value: int) -> ArrayMesh:
 			ink.emission_enabled = true
 			ink.emission = Color("fff1de")
 			ink.emission_energy_multiplier = 0.45
-		# 3mf 的表面绕着打印机的朝外方向，和 Godot 的顺时针正面相反；关掉剔除，
-		# 否则顶面被当背面剔掉，低机位会看穿到棒子内壁，像一根空心槽钢。
-		ink.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# 3mf 的表面绕序与 Godot 相反，外表面被判定为“背面”：剔掉正面只画外表面。
+		# 双面渲染会让内外壁在同一处叠画，低机位看穿棒身、像半透明。
+		ink.cull_mode = BaseMaterial3D.CULL_FRONT
 		mesh.surface_set_material(mesh.get_surface_count() - 1, ink)
 	_cache[value] = mesh
 	return mesh

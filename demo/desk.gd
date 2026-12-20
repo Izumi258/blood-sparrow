@@ -146,9 +146,11 @@ func _ready() -> void:
 	add_child(tiles)
 
 
-# 立直注落在盘心附近，位置与朝向都随机，但整根棒必须留在盘面内、且不压到已有的棒。
-# 盘面 140 毫米见方、棒长 69 毫米：中心横向 ±28、纵向 ±30 毫米，任意角度下棒尖都不出盘。
-const POOL_SPREAD := Vector2(0.028, 0.030)
+# 立直注落在盘心偏玩家一侧，位置与朝向都随机，但整根棒必须留在盘面内、且不压到已有的棒。
+# 计数器表盘立在盘的后半（z 为负），落点避开那一侧，避免棒与表盘穿插、看起来像透光。
+# 盘面 140 毫米见方、棒长 69 毫米：中心横向 ±28、纵向 8–32 毫米，任意角度下棒尖都不出盘。
+const POOL_SPREAD := Vector2(0.028, 0.003)
+const POOL_FRONT := 0.030
 const STICK_GAP := 0.010
 
 
@@ -157,7 +159,7 @@ func stick_slot() -> Array:
 	var rest := POOL_Y + Stick.THICK * 0.5
 	for attempt in 48:
 		var spot := Vector3(randf_range(-POOL_SPREAD.x, POOL_SPREAD.x), rest,
-			randf_range(-POOL_SPREAD.y, POOL_SPREAD.y))
+			POOL_FRONT + randf_range(-POOL_SPREAD.y, POOL_SPREAD.y))
 		var angle := randf_range(0.0, TAU)
 		var clear := true
 		for other in sticks:
@@ -167,8 +169,8 @@ func stick_slot() -> Array:
 				break
 		if clear:
 			return [spot, angle]
-	# 盘上挤不下时退回盘心、随机朝向，至少不会完全重合。
-	return [Vector3(0, rest, 0), randf_range(0.0, TAU)]
+	# 盘上挤不下时退回盘心偏前处、随机朝向，至少不会完全重合。
+	return [Vector3(0, rest, POOL_FRONT), randf_range(0.0, TAU)]
 
 
 # 两根棒在盘面上的最短距离：把棒当成线段取线段间距，相交记 0。
