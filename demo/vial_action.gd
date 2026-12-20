@@ -85,7 +85,7 @@ func _run() -> void:
 	var scale3 := actor.global_basis.get_scale()
 	var bottle_pose := func(at: Vector3, tilt: float) -> Transform3D:
 		return Transform3D(Basis(Vector3.RIGHT,tilt).scaled(scale3),table.desk.to_global(at))
-	var mouth: Vector3 = table.desk.to_global(Vector3(0,0.215,0.29*side))
+	var mouth: Vector3 = table.desk.to_global(Vector3(0,0.20,0.275*side))
 	# 对家也只从玩家一侧拍摄，避免镜头绕到对手手牌背面泄露信息。
 	var close_at: Vector3 = table.desk.to_global(Vector3(0,0.285,0.49))
 	var close := Transform3D(Basis.IDENTITY,close_at).looking_at(mouth,Vector3.UP)
@@ -96,7 +96,7 @@ func _run() -> void:
 	timeline.set_parallel(true)
 	timeline.tween_property(actor,"global_transform",present,0.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	timeline.tween_property(camera,"global_transform",close,0.85).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	timeline.tween_property(camera,"fov",34.0,0.85)
+	timeline.tween_property(camera,"fov",30.0,0.85)
 	timeline.set_parallel(false)
 	timeline.tween_interval(0.12)
 	# 拉环先向外翘，再带瓶盖脱离瓶口；Ring 始终是 Cap 的子节点。

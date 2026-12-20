@@ -2,17 +2,20 @@ extends MeshInstance3D
 
 # 以瓶底为零，剖面坐标为毫米。瓶身、瓶盖、拉环分别挂节点，供后续动作直接取用。
 const PROFILE := [
-	Vector2(0,0), Vector2(7,0), Vector2(7,2), Vector2(7,17.6),
+	Vector2(0,0), Vector2(7,0), Vector2(7,2),
 	Vector2(7,21), Vector2(4,34), Vector2(3.55,40)
 ]
 const SIDES := 6
 static var shared_body: ArrayMesh
 static var shared_cap: ArrayMesh
 static var shared_ring: ArrayMesh
+static var shared_mouth: ArrayMesh
 static var shared_finish: StandardMaterial3D
+static var shared_mouth_finish: StandardMaterial3D
 var bottle: MeshInstance3D
 var cap: MeshInstance3D
 var ring: MeshInstance3D
+var mouth: MeshInstance3D
 
 
 func _init() -> void:
@@ -21,11 +24,15 @@ func _init() -> void:
 		shared_body = lathe(PROFILE,SIDES,true,false,0.0)
 		shared_cap = lathe([Vector2(4,0),Vector2(4,1.3)],SIDES,false,true,40.3)
 		shared_ring = make_ring()
+		shared_mouth = make_mouth()
+		shared_mouth_finish = mouth_finish()
 	bottle = make_part("Bottle",shared_body)
 	cap = make_part("Cap",shared_cap)
 	cap.position.y = 0.0403
 	ring = make_part("Ring",shared_ring,cap)
 	ring.position.y = -0.0403
+	mouth = make_part("Mouth",shared_mouth,bottle)
+	mouth.material_override = shared_mouth_finish
 	# 瓶轴斜放，拉环朝上，瓶身平面贴毡。
 	basis = Basis(Vector3.UP,-1.39) * Basis(Vector3.RIGHT,-PI/2)
 	scale = Vector3.ONE * 0.86
@@ -122,6 +129,46 @@ static func lathe(profile: Array, sides: int, bottom: bool, top: bool, uv_offset
 			st.add_vertex(center)
 			st.add_vertex(Vector3(sin(b if is_top else a)*p.x,p.y,cos(b if is_top else a)*p.x)*0.001)
 			st.add_vertex(Vector3(sin(a if is_top else b)*p.x,p.y,cos(a if is_top else b)*p.x)*0.001)
+	st.generate_normals()
+	return st.commit()
+
+
+static func mouth_finish() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.roughness = 0.58
+	return mat
+
+
+static func mouth_vertex(st: SurfaceTool, point: Vector3, color: Color) -> void:
+	st.set_color(color)
+	st.set_uv(Vector2.ZERO)
+	st.add_vertex(point)
+
+
+static func make_mouth() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var rim := Color("b07b4d")
+	var inside := Color("17110f")
+	for side in SIDES:
+		var a := TAU*side/SIDES - PI/SIDES
+		var b := TAU*(side+1)/SIDES - PI/SIDES
+		var outer_a := Vector3(sin(a)*3.65,40,cos(a)*3.65)*0.001
+		var outer_b := Vector3(sin(b)*3.65,40,cos(b)*3.65)*0.001
+		var inner_a := Vector3(sin(a)*2.55,40,cos(a)*2.55)*0.001
+		var inner_b := Vector3(sin(b)*2.55,40,cos(b)*2.55)*0.001
+		# 六边形瓶口沿，明确区分外轮廓和喝入口。
+		for point in [outer_a,inner_b,outer_b,outer_a,inner_a,inner_b]:
+			mouth_vertex(st,point,rim)
+		# 内腔略微下沉，避免瓶口被看成实心黑色截面。
+		var floor_a := Vector3(sin(a)*2.55,38.5,cos(a)*2.55)*0.001
+		var floor_b := Vector3(sin(b)*2.55,38.5,cos(b)*2.55)*0.001
+		mouth_vertex(st,Vector3(0,38.5,0)*0.001,inside)
+		mouth_vertex(st,floor_b,inside)
+		mouth_vertex(st,floor_a,inside)
 	st.generate_normals()
 	return st.commit()
 
