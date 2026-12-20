@@ -91,8 +91,8 @@ func run() -> void:
 	check(table.desk.sockets[2].z > 0.10 and table.desk.sockets[2].z < 0.20, "己方道具槽落在近端侧带")
 	check(table.desk.opponent_sockets[2].z < -0.10 and table.desk.opponent_sockets[2].z > -0.20,
 		"对手道具槽留在远端两侧")
-	check(absf(tray.opponent_models[0].position.z - table.desk.opponent_sockets[0].z - 0.006) < 0.0001,
-		"对手道具摆在自己的槽位")
+	check(absf(tray.opponent_models[0].position.z - table.desk.opponent_sockets[0].z + 0.004) < 0.0001,
+		"对手道具摆在自己的槽位（镜像偏移）")
 	table.game.items[1] = [1,0,2,0,0,0]
 	table.game.amulet = [false,true]
 	table.refresh()

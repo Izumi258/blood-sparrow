@@ -128,27 +128,19 @@ func _ready() -> void:
 	compass.position.y = PLATE_Y
 	add_child(compass)
 	meter.mount(self)
-	# 我方道具摆在牌山与左右桌框之间的侧带：牌山外缘约 0.214、左侧封存牌占 x≈0.291 以外，
-	# 格子中心 0.2525、宽 74 毫米；每侧纵向三格，z=0.06/0.11/0.16，间距 50 毫米，
-	# 既避开右侧计数器底座（z≤0.012），也不压近端手牌与右下角操作按钮。
+	# 双方道具同构：两侧桌角各一条纵向三格的侧带，我方靠近端、对手在远端镜像，
+	# 每格用正方形白色线框标出位置，空槽也一眼可见，便于核对双方库存。
 	for side in [-1,1]:
-		for i in 3:
-			var at3 := Vector3(side*0.2525,0,0.06+i*0.05)
-			# 托盘顶面高出划格线，避免与桌面共面闪烁；空槽也能辨出库存位置。
-			box(self,at3+Vector3(0,0.00025,0),Vector3(0.066,0.0003,0.040),Color("07100e"))
-			for edge in [-1,1]:
-				box(self,at3+Vector3(edge*0.037,0,0),Vector3(0.0012,0.0005,0.049),Color("2f4f45"))
-				box(self,at3+Vector3(0,0,edge*0.024),Vector3(0.075,0.0005,0.0012),Color("2f4f45"))
-			sockets.append(at3)
-	# 对手道具留在远端两侧原三格：右侧带中远端被计数器底座占住，镜像过去会穿模。
-	for side in [-1,1]:
-		var center := Vector3(side*0.207,0,-0.149)
-		for edge in [-1,1]:
-			box(self,center+Vector3(0,0,edge*0.024),Vector3(0.157,0.0004,0.001),Color("100d09"))
-		for i in 4:
-			box(self,center+Vector3((i-1.5)*0.052,0,0),Vector3(0.001,0.0004,0.048),Color("100d09"))
-		for i in 3:
-			opponent_sockets.append(center+Vector3((i-1)*0.052,0,0))
+		for facing in [1,-1]:
+			for i in 3:
+				var at3 := Vector3(side*0.2525,0,facing*(0.06+i*0.05))
+				for edge in [-1,1]:
+					box(self,at3+Vector3(edge*0.024,0,0),Vector3(0.001,0.0004,0.048),Color("f4f2ea"))
+					box(self,at3+Vector3(0,0,edge*0.024),Vector3(0.049,0.0004,0.001),Color("f4f2ea"))
+				if facing > 0:
+					sockets.append(at3)
+				else:
+					opponent_sockets.append(at3)
 	add_child(pool)
 	add_child(tiles)
 

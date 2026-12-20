@@ -10,10 +10,9 @@ const STEEL := Color("90aba1")
 var models: Array[Node3D] = []
 var opponent_models: Array[Node3D] = []
 var materials := {}
-# 我方侧带格子约 74×48 毫米，模型放大 1.7 倍，占满格子且不碰牌山与封存牌；
-# 对手仍是远端 52 毫米间距的横排，只放大 1.2 倍，避免相邻模型重叠。
+# 双方格子同为 48 毫米见方，模型统一放大 1.7 倍，占满格子且不碰牌山与封存牌。
 const ITEM_SCALE := 1.7
-const OPPONENT_SCALE := 1.2
+const OPPONENT_SCALE := 1.7
 
 
 func part(root: Node3D, mesh: Mesh, at: Vector3, color: Color) -> MeshInstance3D:
@@ -100,15 +99,16 @@ func mount(desk) -> void:
 		var model := Node3D.new()
 		add_child(model)
 		model.name = Items.KEYS[i]
-		model.position = desk.sockets[i] + Vector3(0,0,-0.006)
+		model.position = desk.sockets[i] + Vector3(0,0,0.004)
 		model.scale = Vector3.ONE * ITEM_SCALE
 		build(model,Items.KEYS[i])
 		models.append(model)
-		# 对手道具是对称的一份实体，摆在自己那侧的同样三格里，库存公开。
+		# 对手道具是对称的一份实体：转 180° 面向对手，偏移取镜像值，视觉上与本方完全一致。
 		var far := Node3D.new()
 		add_child(far)
 		far.name = "Opponent_" + Items.KEYS[i]
-		far.position = desk.opponent_sockets[i] + Vector3(0,0,0.006)
+		far.rotation.y = PI
+		far.position = desk.opponent_sockets[i] + Vector3(0,0,-0.004)
 		far.scale = Vector3.ONE * OPPONENT_SCALE
 		build(far,Items.KEYS[i])
 		opponent_models.append(far)
