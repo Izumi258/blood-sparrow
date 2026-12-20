@@ -247,7 +247,7 @@ func _resolve_response() -> void:
 		if first_riichi[declaring] < 0:
 			first_riichi[declaring] = discards[declaring].size()
 		ippatsu[declaring] = true
-		life[declaring] -= 1
+		life[declaring] -= Score.STICK
 		pool += 1
 		declaring = -1
 
@@ -259,7 +259,7 @@ func _uninterrupted() -> bool:
 func can_declare(seat: int, id: int) -> bool:
 	if phase != Phase.DISCARD or actor != seat or drawn < 0 or riichi[seat]:
 		return false
-	if wall.live.size() < 4 or life[seat] < 2 or not Yaku.closed(melds[seat]):
+	if wall.live.size() < 4 or life[seat] < Score.MIN_DECLARE or not Yaku.closed(melds[seat]):
 		return false
 	var rest: Array = hands[seat].duplicate()
 	rest.erase(id)
@@ -312,9 +312,13 @@ func _offer(seat: int) -> Dictionary:
 	# 护身符由受伤一方（1 - seat）持有；预计伤害为抵消后的值，但无役仍按原始伤害判断。
 	var raw: int = score.damage
 	var guard: int = Items.GUARD if amulet[1 - seat] else 0
+	var effective := maxi(0, raw - guard)
+	# 与结算一致：倍满以上最多抽到对手剩 KEEP cc。
+	if score.get("limit", &"") in [&"baiman", &"sanbaiman", &"yakuman"]:
+		effective = mini(effective, maxi(0, life[1 - seat] - Score.KEEP))
 	score.action = &"tsumo" if phase == Phase.DISCARD else (&"chankan" if phase == Phase.KAN_RESPONSE else &"ron")
 	score["raw_damage"] = raw
-	score["damage"] = maxi(0, raw - guard)
+	score["damage"] = effective
 	score["guard"] = guard
 	return score
 
@@ -480,7 +484,7 @@ func view(seat: int) -> Dictionary:
 		"double_riichi": double_riichi.duplicate(),
 		"first_uninterrupted": discards[seat].is_empty() and _uninterrupted(),
 		"may_declare": seat == actor and phase == Phase.DISCARD and drawn >= 0 and not riichi[seat]
-			and life[seat] >= 2 and wall.live.size() >= 4 and Yaku.closed(melds[seat]),
+			and life[seat] >= Score.MIN_DECLARE and wall.live.size() >= 4 and Yaku.closed(melds[seat]),
 		"indicator": -1 if phase == Phase.SELECT else wall.dead[4],
 		"indicators": [] if phase == Phase.SELECT else wall.indicators(),
 		"melds": melds.duplicate(true), "options": _options(seat),

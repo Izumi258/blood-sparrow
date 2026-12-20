@@ -36,7 +36,7 @@ func fixture(hand: Array, life: Array, threat: bool) -> Round:
 
 
 func decisions() -> void:
-	var g := fixture(READY,[5,10],true)
+	var g := fixture(READY,[500,1000],true)
 	var guard := AI.decide(g.view(1))
 	check(guard.id == 8 and guard.action == &"discard","领先时拆听打现物")
 	check(guard.gesture == &"weigh" and guard.seconds > 1,"危险舍牌前犹豫")
@@ -47,7 +47,7 @@ func decisions() -> void:
 	g.blocked = [2]
 	check(AI.decide(g.view(1)).id != 8,"防守也遵守食替限制")
 	g.blocked.clear()
-	g.life = [10,5]
+	g.life = [1000,500]
 	var chase := AI.decide(g.view(1))
 	check(chase.id == 0 and chase.action == &"riichi","落后时保留听牌追立")
 	AI.play(g)
@@ -55,7 +55,7 @@ func decisions() -> void:
 	var presses := [0,0]
 	var strains := 0
 	for i in 2:
-		g = fixture(READY if i else FAR,[10,10],false)
+		g = fixture(READY if i else FAR,[1000,1000],false)
 		for n in 28:
 			var view := g.view(1)
 			var plan := AI.decide(view)
@@ -63,7 +63,7 @@ func decisions() -> void:
 			check((plan.action == &"riichi") == (i == 1),"听牌与非听牌夹具")
 			if plan.gesture == &"press":
 				presses[i] += 1
-			view.life[1] = 2
+			view.life[1] = 200
 			if AI.decide(view).gesture == &"strain":
 				strains += 1
 			g.wall.live.pop_back()
@@ -141,7 +141,7 @@ func run() -> void:
 			root.close_requested.emit()
 		return
 	var room = table.room
-	var g := fixture(READY,[5,10],true)
+	var g := fixture(READY,[500,1000],true)
 	begin_turn(table,g)
 	table.submit(&"discard",9)
 	await create_timer(.80).timeout

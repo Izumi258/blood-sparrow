@@ -4,8 +4,8 @@ extends Node3D
 const CC := 100
 const NAMES := ["REI","KURO"]
 const AMBER := Color("ff922e")
-# 满血 12 点，每点 100 cc；分母为抽到该量即判负的致死血量。
-const LIMIT := 12*CC
+# 满血 2000 cc，分母为抽到该量即判负的致死血量。
+const LIMIT := 2000
 # 屏幕内布局：名字缩到左上角，名字与示数之间压一道横线，示数按分数上下排。
 const NAME_WIDTH := 0.0092
 const NAME_PITCH := 0.0116
@@ -104,11 +104,11 @@ func setup(index: int) -> void:
 		digits.append(letter(str(LIMIT)[i],(i-1.5)*DIGIT_PITCH,DENOMINATOR_Y,DIGIT_WIDTH))
 	for i in 2:
 		letter("c",0.0428+i*0.0080,DENOMINATOR_Y,0.0064)
-	sync(12,true)
+	sync(LIMIT,true)
 
 
 func sync(life: int, snap := false) -> void:
-	var drawn := clampi(12-life,0,12)
+	var drawn := clampi(LIMIT-life,0,LIMIT)
 	if target == drawn and not snap:
 		return
 	target = drawn
@@ -123,7 +123,7 @@ func sync(life: int, snap := false) -> void:
 
 func fill(value: float) -> void:
 	level = value
-	var cc := roundi(value*CC)
+	var cc := roundi(value)
 	if cc == amount:
 		return
 	amount = cc

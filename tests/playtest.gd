@@ -298,7 +298,7 @@ func _test_abandoned_match_report() -> void:
 	_clear(ABANDON_PATH)
 	var p = Playtest.new(ABANDON_PATH)
 	var first = _new_duel(7, true)
-	first.current.life = [12, 12]
+	first.current.life = [2000, 2000]
 	p.begin_match(first)
 	p.begin_round(first, 1000)
 	var first_ok := _play_round(first.current)

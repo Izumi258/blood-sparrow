@@ -180,20 +180,23 @@ func drive() -> void:
 	table.reduced_effects = false
 	game.riichi[1] = false
 	# 对手失血：受创冲击。
-	game.life = [12,8]
+	game.life = [2000,800]
 	table.refresh()
 	check(room.hurt > 0.5, "对手失血：受创反应")
-	check(absf(room.aim_wound-(12.0-8.0)/12.0) < 0.01, "伤势随生命变化")
+	check(absf(room.aim_wound-(2000.0-800.0)/2000.0) < 0.01, "伤势随生命变化")
 	# 生命归零：倒毙。
-	game.life = [12,0]
+	game.life = [2000,0]
 	table.refresh()
 	check(room.mood == &"dead", "对手生命归零：倒毙")
 	check(table.desk.lamp_target < 0.5,"终幕压低桌心照明")
-	for i in 90:
+	# headless 帧间隔可能远小于 16ms，按帧数等待直到塌落完成。
+	for i in 300:
 		await process_frame
+		if room.slump > 0.3:
+			break
 	check(room.slump > 0.3, "倒毙持续塌落")
 	# 重新开场后恢复站姿。
-	game.life = [12,12]
+	game.life = [2000,2000]
 	table.refresh()
 	check(room.mood != &"dead", "重新开场：对手复活站姿")
 	check(table.desk.lamp_target == 1.0,"重新开场恢复照明")

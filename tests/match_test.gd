@@ -17,25 +17,25 @@ func check(ok: bool, title: String) -> void:
 
 
 func fixed() -> void:
-	var win := {"winner": 0, "damage": 3}
-	var s := Score.settle([5, 12], 1, 1, win, [])
-	check(s.after == [6, 9] and s.pool == 0 and s.next_dealer == 0, "闲家和牌回收押注并换庄")
-	s = Score.settle([11, 2], 4, 0, win, [])
-	check(s.after == [12, 0] and s.paid == 4 and s.recovered == 1 and s.outcome == &"win", "溢出舍弃与致命伤")
-	s = Score.settle([4, 5], 2, 0, {}, [true, true])
-	check(s.after == [4, 5] and s.pool == 2 and s.next_dealer == 0, "双方听牌无损连庄")
-	s = Score.settle([4, 5], 2, 0, {}, [true, false])
-	check(s.after == [4, 3] and s.next_dealer == 0, "闲家独未听")
-	s = Score.settle([1, 5], 2, 0, {}, [false, true])
-	check(s.after == [0, 5] and s.next_dealer == 1 and s.outcome == &"loss", "庄家独未听出局")
-	s = Score.settle([4, 5], 2, 1, {}, [false, false])
-	check(s.after == [3, 4] and s.pool == 2 and s.next_dealer == 0, "双方未听换庄")
+	var win := {"winner": 0, "damage": 300}
+	var s := Score.settle([500, 2000], 1, 1, win, [])
+	check(s.after == [600, 1700] and s.pool == 0 and s.next_dealer == 0, "闲家和牌回收押注并换庄")
+	s = Score.settle([1100, 200], 4, 0, win, [])
+	check(s.after == [1500, 0] and s.paid == 400 and s.recovered == 400 and s.outcome == &"win", "溢出舍弃与致命伤")
+	s = Score.settle([400, 500], 2, 0, {}, [true, true])
+	check(s.after == [400, 500] and s.pool == 2 and s.next_dealer == 0, "双方听牌无损连庄")
+	s = Score.settle([400, 500], 2, 0, {}, [true, false])
+	check(s.after == [400, 300] and s.next_dealer == 0, "闲家独未听罚 200cc")
+	s = Score.settle([100, 500], 2, 0, {}, [false, true])
+	check(s.after == [0, 500] and s.next_dealer == 1 and s.outcome == &"loss", "庄家独未听出局")
+	s = Score.settle([400, 500], 2, 1, {}, [false, false])
+	check(s.after == [300, 400] and s.pool == 2 and s.next_dealer == 0, "双方未听各罚 100cc 换庄")
 	# 旧测试显式关闭道具，保持无道具基线。
 	var duel := Duel.new(7, false)
 	check(not duel.items_enabled and not duel.current.items_enabled, "Duel.new(value, false) 关闭道具")
 	check(not duel.advance(), "未结算禁止下一局")
 	var g := duel.current
-	g.life = [1, 1]
+	g.life = [100, 100]
 	g.pool = 2
 	g.phase = Round.Phase.RESPONSE
 	g.actor = 0
@@ -46,7 +46,7 @@ func fixed() -> void:
 	check(g.act(0, &"pass") and g.settlement.outcome == &"tie" and not duel.advance(), "同时归零只能重赛")
 	check(not g.act(0, &"pass") and g.life == [0, 0], "不能重复结算")
 	duel = Duel.new(8, false)
-	check(duel.current.life == [12, 12] and duel.current.pool == 0 and duel.number == 1, "重赛清零")
+	check(duel.current.life == [2000, 2000] and duel.current.pool == 0 and duel.number == 1, "重赛清零")
 
 
 func simulate(value: int) -> void:
@@ -54,7 +54,7 @@ func simulate(value: int) -> void:
 	for index in 100:
 		var g := duel.current
 		var opening := g.life.duplicate()
-		var carried := g.pool
+		var carried := g.pool * Score.STICK
 		Opponent.play(g, 0)
 		Opponent.play(g, 1)
 		for step in 110:
@@ -70,10 +70,10 @@ func simulate(value: int) -> void:
 			return
 		rounds += 1
 		var end := g.settlement
-		var remaining: int = g.life[0] + g.life[1] + g.pool
+		var remaining: int = g.life[0] + g.life[1] + g.pool * Score.STICK
 		var lost: int = end.paid - end.recovered
 		for seat in 2:
-			check(g.life[seat] >= 0 and g.life[seat] <= 12, "生命边界")
+			check(g.life[seat] >= 0 and g.life[seat] <= Score.MAX_LIFE, "生命边界")
 			lost += maxi(0, end.before[seat] - g.life[seat])
 		check(remaining + lost == opening[0] + opening[1] + carried, "生命与押注守恒")
 		var view := g.view(0)

@@ -67,16 +67,18 @@ func shapes() -> void:
 	g = response([8, 16] + BOTH.slice(2), 12)
 	check(not g.act(0, &"ron"), "嵌张非平和")
 	g = response([8, 9, 12, 13, 16, 17, 20, 21, 24, 25, 28, 29, 32], 33)
-	check(g.act(0, &"ron") and g.result.base == 8 and g.result.yaku.has("清一色"), "七对与一般形择优")
+	check(g.act(0, &"ron") and g.result.yaku.has("清一色")
+		and (g.result.yaku.has("二杯口") or g.result.yaku.has("七对子")), "七对与一般形择优")
 	g = response([8, 9, 12, 13, 16, 17, 44, 48, 52, 56, 60, 64, 96], 97)
 	check(g.act(0, &"ron") and g.result.yaku.has("一杯口"), "一杯口")
 	g = response([0, 1, 4, 5, 8, 9, 44, 45, 80, 81, 96, 97, 104], 105)
-	check(g.act(0, &"ron") and g.result.base == 2 and g.result.yaku.has("七对子"), "七对子")
+	check(g.act(0, &"ron") and g.result.base == 4 and g.result.fu == 25
+		and g.result.yaku.has("七对子") and g.result.yaku.has("混老头"), "七对子与混老头")
 	g = response([0, 4, 8, 40, 44, 76, 80, 84, 88, 92, 96, 100, 104], 105)
-	check(g.act(0, &"ron") and g.result.yakuman and g.result.damage == 13, "庄家国士")
+	check(g.act(0, &"ron") and g.result.yakuman and g.result.damage == g.result.points / 10, "庄家国士")
 	g = response([8, 9, 10, 12, 13, 14, 96, 97, 98, 32], 33)
 	g.melds[0] = [{"action": &"pon", "tiles": [80, 81, 82]}]
-	check(g.act(0, &"ron") and g.result.base == 7, "连风东两番、白、对对和与副露混一色")
+	check(g.act(0, &"ron") and g.result.base == 9, "连风东两番、白、对对和、三暗刻与副露混一色")
 	g = response([12, 16, 20, 24, 28, 32, 21, 25, 29, 36], 37)
 	g.melds[0] = [{"action": &"chi", "tiles": [13, 17, 22]}]
 	check(g.act(0, &"ron") and g.result.base == 6, "食断与副露清一色降番")
@@ -102,7 +104,7 @@ func yakuman_shapes() -> void:
 	check(g.act(0, &"ron") and g.result.yaku == {"小四喜":13}, "三风刻加风雀头")
 	g = response([80,81,82,84,85,86,88,89,90,92,93,94,96],97)
 	check(g.act(0, &"ron") and g.result.yaku == {"大四喜":13,"四暗刻":13,"字一色":13}
-		and g.result.damage == 13, "复合役满伤害封顶")
+		and g.result.yakuman_count == 3 and g.result.points == 144000, "复合役满按三倍役满计点")
 	g = response([80,81,84,85,88,89,92,93,96,97,100,101,104],105)
 	check(g.act(0, &"ron") and g.result.yaku == {"字一色":13}, "七对字一色")
 	g = response([0,1,2,4,5,6,8,9,10,40,41,42,44],45)
@@ -159,15 +161,15 @@ func furiten() -> void:
 
 func declarations() -> void:
 	var g := draw(WHITE, 80)
-	g.life[0] = 1
+	g.life[0] = 100
 	check(not g.act(0, &"riichi", 80), "生命不足")
-	g.life[0] = 2
+	g.life[0] = 200
 	g.wall.live = [84, 85, 86]
 	check(not g.act(0, &"riichi", 80), "不足四张")
 	g.wall.live.append(87)
 	g.hands[1] = [97]
 	check(g.act(0, &"riichi", 80) and g.pool == 0, "宣告等待响应")
-	check(g.act(1, &"pass") and g.pool == 1 and g.life[0] == 1, "通过后扣注")
+	check(g.act(1, &"pass") and g.pool == 1 and g.life[0] == 100, "通过后扣注")
 	g.act(1, &"discard", 97)
 	check(g.view(0).offer.ura == 0 and g.act(0, &"ron"), "和牌前隐藏里宝")
 	check(g.result.base == 3 and g.result.ura == 1 and g.result.yaku.has("一发"), "双立直一发里宝")

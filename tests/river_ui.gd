@@ -291,8 +291,8 @@ func scenario_riichi() -> void:
 	# 真实流程：立直舍东 → AI 过 → AI 摸打五索 → 己方响应（可过）。
 	var ok := await wait_until(func(): return g.riichi[0] and g.actor == 0 and g.phase == Round.Phase.RESPONSE and g.rivers[0] == [80])
 	check(ok, "立直宣言后进入己方响应（AI 过、摸打五索）")
-	check(g.riichi[0] and g.double_riichi[0] and g.life[0] == 11 and g.pool == 1 and g.declaring == -1,
-		"立直成立：首舍双立直、扣注 1（life 11、pool 1）")
+	check(g.riichi[0] and g.double_riichi[0] and g.life[0] == 1900 and g.pool == 1 and g.declaring == -1,
+		"立直成立：首舍双立直、扣注 100cc（life 1900、pool 1）")
 	check(g.rivers[0] == [80] and g.sideways[0] == [80] and g.sideways[1] == [], "未鸣：宣言牌东在 rivers 与 sideways")
 	check(g.drawn == -1 and g.view(0).can_pass and not g.view(0).can_discard, "响应阶段：不可舍牌、可过")
 	check(g.view(0).sideways == [[80], []] and g.view(1).sideways == [[80], []], "view.sideways 两座位一致 [[80],[]]")
@@ -374,7 +374,7 @@ func scenario_called() -> void:
 	check(ok, "AI 碰宣言牌东后进入己方响应")
 	check(g.melds[1][0].get("action", &"") == &"pon" and g.melds[1][0].get("tiles", []) == [80, 81, 82] and g.melds[1][0].get("claimed", -1) == 80,
 		"对手副露：碰 [80,81,82]，claimed=80（实际 %s）" % str(g.melds[1]))
-	check(g.riichi[0] and g.double_riichi[0] and g.life[0] == 11 and g.pool == 1 and g.declaring == -1, "被鸣后立直仍成立（双立直、扣注 1）")
+	check(g.riichi[0] and g.double_riichi[0] and g.life[0] == 1900 and g.pool == 1 and g.declaring == -1, "被鸣后立直仍成立（双立直、扣注 100cc）")
 	check(g.rivers[0] == [] and g.sideways[0] == [] and g.sideways[1] == [], "被鸣：宣言牌东已从 rivers 与 sideways 移除")
 	check(g.riichi_tile[0] == 80 and g.riichi_called[0] == true, "被鸣：riichi_tile=80、riichi_called=true（内部）")
 	check(g.view(0).sideways == [[], []] and g.view(1).sideways == [[], []], "view.sideways 两座位均为 [[],[]]")

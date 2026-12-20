@@ -50,7 +50,7 @@ func run() -> void:
 		if film:
 			var before := g.view(0)
 			before.riichi = [false,false]
-			before.life = [12,12]
+			before.life = [2000,2000]
 			table.play_cues(before,g.view(0))
 		table.refresh()
 		check(shots.stamp.visible == (n != 2),"accepted riichi")
@@ -154,7 +154,7 @@ func run() -> void:
 		var loss := false
 		while shots.active:
 			if shots.vital.visible:
-				loss = shots.vital.text.contains("%02d   /   12" % g.life[1-seat])
+				loss = shots.vital.text.contains("%04d   /   2000" % g.life[1-seat])
 			await process_frame
 		check(loss and not shots.vital.visible,"remaining life and reset")
 		check(table.layer.visible and not shots.focus.visible,"return")

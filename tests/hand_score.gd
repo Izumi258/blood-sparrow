@@ -35,11 +35,29 @@ func _init() -> void:
 	check(not Hand.complete([36, 40, 44, 96, 97], 3), "筒索不相连")
 	check(not Hand.complete([0, 4, 8, 96, 97], 3), "万子无顺子")
 	check(not Hand.complete([80, 84, 88, 96, 97], 3), "字牌无顺子")
-	var expected := [0, 1, 2, 3, 4, 5, 6, 6, 8, 8, 8, 10, 10, 12, 12]
-	for han in expected.size():
-		check(Score.damage(han, 0, false) == expected[han], "伤害 %d 番" % han)
-	check(Score.damage(0, 13, true) == 0, "仅宝牌不可和")
-	check(Score.damage(1, 7, true) == 9, "先合计再加庄家伤害")
-	check(Score.damage(0, 0, true, true) == 13, "庄家役满")
+	# 符×2^(2+番) 的基本点，支付时向上取整到 100 点；每 10 点抽 1cc。
+	check(Score.points(30, 1, false, false) == 1000 and Score.cc(1000) == 100, "1 番 30 符闲家荣和")
+	check(Score.points(30, 2, false, false) == 2000 and Score.cc(2000) == 200, "2 番 30 符")
+	check(Score.points(30, 3, false, false) == 3900 and Score.cc(3900) == 390, "3 番 30 符")
+	check(Score.points(40, 3, false, true) == 2600 and Score.cc(2600) == 260, "自摸由对手付 ×2")
+	check(Score.points(40, 3, true, false) == 7700, "庄家荣和 ×6")
+	check(Score.points(40, 4, false, false) == 8000, "4 番 40 符满贯封顶")
+	check(Score.points(20, 2, false, true) == 700, "平和自摸 20 符")
+	check(Score.points(25, 2, false, false) == 1600, "七对子 25 符")
+	check(Score.points(30, 0, false, false) == 0, "无役不计点")
+	check(Score.points(0, 13, false, false) == 32000 and Score.cc(32000) == 3200, "闲家役满荣和")
+	check(Score.points(0, 13, true, true) == 16000, "庄家役满自摸")
+	check(Score.points(0, 13, false, false, 2) == 64000, "两倍役满叠加点数")
+	check(Score.limit_name(30, 4) == &"" and Score.limit_name(40, 4) == &"mangan", "满贯边界")
+	check(Score.limit_name(30, 5) == &"mangan" and Score.limit_name(30, 6) == &"haneman", "跳满")
+	check(Score.limit_name(30, 8) == &"baiman" and Score.limit_name(30, 11) == &"sanbaiman", "倍满与三倍满")
+	check(Score.limit_name(30, 13) == &"yakuman", "累计役满")
+	# 倍满以上保底：已抽 1200cc 时，1800cc 的倍满只抽到剩 100cc。
+	var cap := Score.settle([2000, 800], 0, 0,
+		{"winner": 0, "damage": 1800, "limit": &"baiman"}, [])
+	check(cap.damage == 700 and cap.after == [2000, 100], "倍满保底 100cc")
+	var plain := Score.settle([2000, 800], 0, 0,
+		{"winner": 0, "damage": 800, "limit": &""}, [])
+	check(plain.damage == 800 and plain.after == [2000, 0], "满贯以下不保底")
 	print("Hand and damage failures: ", failures)
 	quit(int(failures > 0))

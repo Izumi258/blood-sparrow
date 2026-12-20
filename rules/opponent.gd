@@ -36,7 +36,7 @@ static func decide(own: Dictionary) -> Dictionary:
 	var threat: bool = own.riichi[other] or own.declaring == other
 	# 两组公开副露又进入尾巡时也会起疑，可能高估玩家的进度。
 	threat = threat or (own.melds[other].size() >= 2 and own.remaining <= 10)
-	var critical: bool = own.life[seat] <= 3
+	var critical: bool = own.life[seat] <= 300
 	# 已占优时不为吃碰拆掉门清或给立直方多翻一张杠指示。
 	if threat and lead >= 2 and own.can_pass:
 		# 不让过牌耗时泄露是否有可鸣的牌。
@@ -67,7 +67,7 @@ static func decide(own: Dictionary) -> Dictionary:
 		if safe.has(cover >> 2):
 			var still_ready := leaves_tenpai(own.hand,cover,groups)
 			# 落后三点以上时保留进攻形。领先两点以上才肯拆听避铳。
-			if still_ready or lead >= 2 or (not ready and lead > -3):
+			if still_ready or lead >= 200 or (not ready and lead > -300):
 				id = cover
 				ready = still_ready
 

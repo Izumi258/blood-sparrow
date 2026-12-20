@@ -20,7 +20,7 @@ func check(ok: bool, message: String) -> void:
 func fake(state := {}) -> Dictionary:
 	var view := {
 		"rivers": [[], []], "melds": [[], []], "remaining": 36, "actor": 0,
-		"result": {}, "riichi": [false, false], "life": [12, 12],
+		"result": {}, "riichi": [false, false], "life": [2000, 2000],
 		"phase": Round.Phase.SELECT,
 	}
 	view.merge(state, true)

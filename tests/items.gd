@@ -93,7 +93,7 @@ func item_uses(history: Array) -> Array:
 func fixed_items() -> void:
 	check(Items.KEYS == [&"glasses", &"bronze", &"radio", &"magnet", &"amulet", &"bandage"], "KEYS 顺序")
 	check(Items.KEYS.size() == 6 and Items.MAX_ITEMS == 6 and Items.MAX_COPIES == 2
-		and Items.DEAL_COUNT == 2 and Items.MAX_LIFE == 12 and Items.HEAL == 1 and Items.GUARD == 2,
+		and Items.DEAL_COUNT == 2 and Items.MAX_LIFE == 2000 and Items.HEAL == 200 and Items.GUARD == 300,
 		"常量数值")
 	var names := ["老花镜", "铜镜", "收音机", "磁铁", "护身符", "绷带"]
 	var shorts := ["花镜", "铜镜", "收音", "磁铁", "护符", "绷带"]
@@ -133,7 +133,7 @@ func defaults() -> void:
 	# 只有 with_items 的 opening（Duel 首局形态）也能构造。
 	var bare := Round.new(5, {"with_items": true})
 	check(bare.items_enabled and _total(bare.items[0]) == 2 and _total(bare.items[1]) == 2
-		and bare.life == [12, 12] and bare.pool == 0, "仅 with_items 的 opening")
+		and bare.life == [2000, 2000] and bare.pool == 0, "仅 with_items 的 opening")
 	check(bare.wall.dealer == base.wall.dealer, "opening 缺省沿用发牌庄家")
 
 
@@ -188,7 +188,7 @@ func granting() -> void:
 func window() -> void:
 	# 正常摸牌后、无和牌机会：窗口开启，按 KEYS 顺序给出合法道具。
 	var g := make_round(5, [inv(1, 1, 1, 0, 1, 1), inv(1, 1, 1, 1, 1, 1)])
-	g.life = [5, 12]
+	g.life = [500, 2000]
 	draw_state(g, 0, JUNK_A14, 52, JUNK_B13)
 	var v0 := g.view(0)
 	check(v0.item_window and v0.item_options == [&"glasses", &"bronze", &"radio", &"amulet", &"bandage"],
@@ -207,7 +207,7 @@ func window() -> void:
 	check(str_key.act(0, &"item", "glasses") and not str_key.glimpse.is_empty(), "字符串 key 容错")
 	# 使用一件后：库存扣 1、item_used、本巡不能再使用；棋盘/actor/drawn 不变。
 	check(g.act(0, &"item", &"bandage"), "使用绷带")
-	check(g.life == [6, 12] and g.items[0] == inv(1, 1, 1, 0, 1, 0), "绷带回血与扣库存")
+	check(g.life == [700, 2000] and g.items[0] == inv(1, 1, 1, 0, 1, 0), "绷带回血与扣库存")
 	check(g.item_used and g.phase == Round.Phase.DISCARD and g.actor == 0 and g.drawn == 52, "使用不改棋盘")
 	check(g.history.back() == [&"item", 0, &"bandage"], "history 记录道具")
 	check(g.view(0).item_used and not g.view(0).item_window and g.view(0).item_options == [], "使用后关闭窗口")
@@ -230,14 +230,14 @@ func window() -> void:
 	check(not empty.act(0, &"item", &"bandage"), "无道具不可用")
 	# 有和牌机会：和牌优先，窗口关闭。
 	var win := make_round(5, [inv(1, 1, 1, 0, 1, 1), inv(0, 0, 0, 0, 0, 0)])
-	win.life = [5, 12]
+	win.life = [500, 2000]
 	win.wall.dealer = 0
 	win.wall.dead[4] = INDICATOR
 	draw_state(win, 0, WIN14, 17, JUNK_B13)
 	check(win.view(0).offer.get("action") == &"tsumo", "和牌机会存在")
 	check(not win.view(0).item_window and win.view(0).item_options == [], "和牌优先关闭道具")
 	check(not win.act(0, &"item", &"bandage") and not win.act(0, &"item", &"glasses"), "和牌机会不可用道具")
-	check(win.life == [5, 12] and win.items[0] == inv(1, 1, 1, 0, 1, 1), "失败不扣库存")
+	check(win.life == [500, 2000] and win.items[0] == inv(1, 1, 1, 0, 1, 1), "失败不扣库存")
 	# 立直后不可主动使用。
 	var riichi := make_round(5, [inv(1, 1, 1, 0, 1, 1), inv(1, 1, 1, 1, 1, 1)])
 	draw_state(riichi, 0, JUNK_A14, 52, JUNK_B13)
@@ -437,19 +437,19 @@ func usages() -> void:
 	check(&"amulet" not in stacked.view(0).item_options, "已激活护身符不可叠加")
 	check(not stacked.act(0, &"item", &"amulet") and stacked.items[0][4] == 1, "叠加 act 拒绝")
 
-	# 绷带：回 1、不超过 12、满血非法。
+	# 绷带：回 200cc、不超过 2000cc、满血非法。
 	var h := make_round(5, [inv(0, 0, 0, 0, 0, 1), inv(0, 0, 0, 0, 0, 1)])
-	h.life = [5, 12]
+	h.life = [500, 2000]
 	draw_state(h, 0, JUNK_A14, 52, JUNK_B13)
 	check(h.view(0).item_options == [&"bandage"], "绷带可用")
-	check(h.act(0, &"item", &"bandage") and h.life == [6, 12] and h.view(1).life == [6, 12], "绷带回 1 公开")
+	check(h.act(0, &"item", &"bandage") and h.life == [700, 2000] and h.view(1).life == [700, 2000], "绷带回 200cc 公开")
 	check(h.items[0][5] == 0, "绷带扣库存")
 	check(h.act(0, &"discard", 52) and h.act(1, &"pass"), "绷带后继续")
-	# 11 → 12 封顶；再次摸牌后满血不可用。
+	# 1800 → 2000 封顶；再次摸牌后满血不可用。
 	var h2 := make_round(5, [inv(0, 0, 0, 0, 0, 2), inv(0, 0, 0, 0, 0, 0)])
-	h2.life = [11, 12]
+	h2.life = [1800, 2000]
 	draw_state(h2, 0, JUNK_A14, 52, JUNK_B13)
-	check(h2.act(0, &"item", &"bandage") and h2.life == [12, 12], "绷带封顶 12")
+	check(h2.act(0, &"item", &"bandage") and h2.life == [2000, 2000], "绷带封顶 2000")
 	check(h2.act(0, &"discard", 52) and h2.act(1, &"pass"), "封顶后继续")
 	check(h2.act(1, &"discard", 54) and h2.act(0, &"pass"), "满血后换巡")
 	check(h2.phase == Round.Phase.DISCARD and h2.actor == 0 and h2.drawn == 55, "回到自己摸牌")
@@ -458,90 +458,91 @@ func usages() -> void:
 	var full_life := make_round(5, [inv(0, 0, 0, 0, 0, 1), inv(0, 0, 0, 0, 0, 0)])
 	draw_state(full_life, 0, JUNK_A14, 52, JUNK_B13)
 	check(&"bandage" not in full_life.view(0).item_options and not full_life.act(0, &"item", &"bandage"),
-		"12 血绷带非法")
+		"满血绷带非法")
 
 
 func guard_and_settle() -> void:
 	# Score.settle 直接测试：guard 抵消、原始/有效伤害、封顶与回收。
-	var won := {"winner": 0, "damage": 3}
-	var s := Score.settle([12, 12], 0, 0, won, [], 2)
-	check(s.raw_damage == 3 and s.damage == 1 and s.guard == 2 and s.after == [12, 11], "settle guard 3→1")
+	var won := {"winner": 0, "damage": 500}
+	var s := Score.settle([2000, 2000], 0, 0, won, [], 300)
+	check(s.raw_damage == 500 and s.damage == 200 and s.guard == 300 and s.after == [2000, 1800],
+		"settle guard 500→200")
 	check(not s.has("guard_used"), "settle 不写 guard_used（Round 负责）")
-	var s0 := Score.settle([5, 12], 0, 0, {"winner": 1, "damage": 2}, [], 0)
-	check(s0.raw_damage == 2 and s0.damage == 2 and s0.after == [3, 12], "settle 无 guard")
-	var s1 := Score.settle([1, 12], 0, 0, {"winner": 1, "damage": 2}, [], 2)
-	check(s1.after == [1, 12] and s1.outcome == &"continue" and s1.damage == 0, "settle 抵消致命伤害")
-	var s2 := Score.settle([1, 12], 0, 0, {"winner": 1, "damage": 2}, [], 0)
-	check(s2.after == [0, 12] and s2.outcome == &"loss" and s2.raw_damage == 2 and s2.damage == 2, "settle 无 guard 致死")
-	var s3 := Score.settle([12, 12], 3, 1, {"winner": 0, "damage": 4}, [], 2)
-	check(s3.raw_damage == 4 and s3.damage == 2 and s3.after == [12, 10] and s3.paid == 3 and s3.recovered == 0,
-		"settle 押注与 guard 同用")
-	var sd := Score.settle([4, 5], 2, 0, {}, [true, true], 2)
-	check(sd.raw_damage == 0 and sd.damage == 0 and sd.guard == 0 and sd.after == [4, 5] and sd.pool == 2,
+	var s0 := Score.settle([500, 2000], 0, 0, {"winner": 1, "damage": 200}, [], 0)
+	check(s0.raw_damage == 200 and s0.damage == 200 and s0.after == [300, 2000], "settle 无 guard")
+	var s1 := Score.settle([100, 2000], 0, 0, {"winner": 1, "damage": 200}, [], 300)
+	check(s1.after == [100, 2000] and s1.outcome == &"continue" and s1.damage == 0, "settle 抵消致命伤害")
+	var s2 := Score.settle([100, 2000], 0, 0, {"winner": 1, "damage": 200}, [], 0)
+	check(s2.after == [0, 2000] and s2.outcome == &"loss" and s2.raw_damage == 200 and s2.damage == 200, "settle 无 guard 致死")
+	var s3 := Score.settle([2000, 2000], 3, 1, {"winner": 0, "damage": 400}, [], 300)
+	check(s3.raw_damage == 400 and s3.damage == 100 and s3.after == [2000, 1900]
+		and s3.paid == 300 and s3.recovered == 0, "settle 押注与 guard 同用")
+	var sd := Score.settle([400, 500], 2, 0, {}, [true, true], 300)
+	check(sd.raw_damage == 0 and sd.damage == 0 and sd.guard == 0 and sd.after == [400, 500] and sd.pool == 2,
 		"settle 流局不计 guard")
 
-	# 庄家自摸（白、中 2 + 门前清自摸和 1 = 3 番 → 原始 4），对方护身符：有效 2。
+	# 庄家自摸（白、中、三暗刻、门前清自摸和 = 5 番满贯 → 原始 400cc），对方护身符：有效 100cc。
 	var g := make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)], [false, true])
 	g.wall.dealer = 0
 	g.wall.dead[4] = INDICATOR
-	g.life = [12, 12]
+	g.life = [2000, 2000]
 	g.pool = 0
 	draw_state(g, 0, WIN14, 17, JUNK_B13)
 	var offer: Dictionary = g.view(0).offer
-	check(offer.get("action") == &"tsumo" and offer.get("raw_damage") == 4 and offer.get("damage") == 2
-		and offer.get("guard") == 2 and offer.get("tile") == 17, "offer 预计伤害含护身符抵消")
+	check(offer.get("action") == &"tsumo" and offer.get("raw_damage") == 400 and offer.get("damage") == 100
+		and offer.get("guard") == 300 and offer.get("tile") == 17, "offer 预计伤害含护身符抵消")
 	check(g.view(1).offer == {}, "offer 不泄露给对手")
 	check(g.act(0, &"tsumo"), "和牌成功")
 	check(g.phase == Round.Phase.END and not g.result.is_empty() and g.result.winner == 0, "和牌结束本局")
-	check(g.result.damage == 4 and g.result.action == &"tsumo" and g.result.tile == 17, "result.damage 保持原始")
-	check(g.settlement.raw_damage == 4 and g.settlement.damage == 2 and g.settlement.guard == 2
+	check(g.result.damage == 400 and g.result.action == &"tsumo" and g.result.tile == 17, "result.damage 保持原始")
+	check(g.settlement.raw_damage == 400 and g.settlement.damage == 100 and g.settlement.guard == 300
 		and g.settlement.guard_used == true, "settlement 有效伤害与 guard_used")
-	check(g.life == [12, 10] and g.amulet == [false, false], "护身符抵消并消失")
-	check(g.view(0).settlement.damage == 2 and g.view(0).settlement.guard_used == true, "视图结算有效伤害")
-	check(g.view(0).result.damage == 4 and g.view(0).result.winner == 0, "视图 result 原始伤害")
+	check(g.life == [2000, 1900] and g.amulet == [false, false], "护身符抵消并消失")
+	check(g.view(0).settlement.damage == 100 and g.view(0).settlement.guard_used == true, "视图结算有效伤害")
+	check(g.view(0).result.damage == 400 and g.view(0).result.winner == 0, "视图 result 原始伤害")
 	check(g.history.back() == [&"tsumo", 0, 17], "和牌 history")
 
-	# 闲家自摸（断幺九 1 + 门前清自摸和 1 = 2 番 → 原始 2），庄家护身符：有效 0，仍算和牌结束本局，生命不变。
+	# 闲家自摸（断幺九 1 + 门前清自摸和 1 = 2 番 → 原始 100cc），庄家护身符：有效 0，仍算和牌结束本局，生命不变。
 	var z := make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)], [true, false])
 	z.wall.dealer = 0
 	z.wall.dead[4] = INDICATOR
-	z.life = [12, 12]
+	z.life = [2000, 2000]
 	draw_state(z, 1, SIMPLE14, 16, JUNK_A13)
 	var offer_z: Dictionary = z.view(1).offer
-	check(offer_z.get("action") == &"tsumo" and offer_z.get("raw_damage") == 2 and offer_z.get("damage") == 0
-		and offer_z.get("guard") == 2 and offer_z.get("tile") == 16, "有效伤害 0 仍可和牌")
+	check(offer_z.get("action") == &"tsumo" and offer_z.get("raw_damage") == 100 and offer_z.get("damage") == 0
+		and offer_z.get("guard") == 300 and offer_z.get("tile") == 16, "有效伤害 0 仍可和牌")
 	check(z.act(1, &"tsumo"), "有效伤害 0 仍可和牌")
-	check(z.phase == Round.Phase.END and z.result.winner == 1 and z.result.damage == 2, "有效 0 仍和牌结束")
-	check(z.settlement.raw_damage == 2 and z.settlement.damage == 0 and z.settlement.guard_used == true
-		and z.settlement.guard == 2, "有效 0 的 settlement")
-	check(z.life == [12, 12] and z.amulet == [false, false] and z.settlement.outcome == &"continue", "有效 0 不扣血且护身符消失")
+	check(z.phase == Round.Phase.END and z.result.winner == 1 and z.result.damage == 100, "有效 0 仍和牌结束")
+	check(z.settlement.raw_damage == 100 and z.settlement.damage == 0 and z.settlement.guard_used == true
+		and z.settlement.guard == 300, "有效 0 的 settlement")
+	check(z.life == [2000, 2000] and z.amulet == [false, false] and z.settlement.outcome == &"continue", "有效 0 不扣血且护身符消失")
 	check(Hand.complete(z.hands[1]) and z.tenpai.is_empty(), "和牌后旧 tenpai 不被覆盖")
 
-	# 无护身符：闲家自摸（原始 3）→ 有效 3。
+	# 无护身符：闲家自摸满贯（原始 400）→ 有效 400。
 	var plain := make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)])
 	plain.wall.dealer = 0
 	plain.wall.dead[4] = INDICATOR
-	plain.life = [12, 12]
+	plain.life = [2000, 2000]
 	draw_state(plain, 1, WIN14, 17, JUNK_A13)
-	check(plain.view(1).offer.get("damage") == 3 and plain.view(1).offer.get("guard") == 0, "无护身符预计伤害")
+	check(plain.view(1).offer.get("damage") == 400 and plain.view(1).offer.get("guard") == 0, "无护身符预计伤害")
 	check(plain.act(1, &"tsumo"), "无护身符和牌")
-	check(plain.result.damage == 3 and plain.settlement.raw_damage == 3 and plain.settlement.damage == 3
+	check(plain.result.damage == 400 and plain.settlement.raw_damage == 400 and plain.settlement.damage == 400
 		and plain.settlement.guard == 0 and plain.settlement.guard_used == false, "无护身符结算")
-	check(plain.life == [9, 12] and plain.amulet == [false, false], "无护身符扣血")
+	check(plain.life == [1600, 2000] and plain.amulet == [false, false], "无护身符扣血")
 
 	# 荣和 + 护身符（固定牌局：闲家荣和 2 番 → 原始 2；庄家荣和 → 原始 3）。
-	check(ron_guard(2, 0, [12, 12], [12, 12], &"continue"), "荣和 guard 2→0")
-	check(ron_guard(2, 0, [1, 12], [1, 12], &"continue"), "荣和抵消致命伤害存活")
-	check(ron_guard(0, 0, [12, 12], [10, 12], &"continue"), "荣和无护身符扣 2")
-	check(ron_guard(2, 1, [12, 12], [11, 12], &"continue"), "庄家荣和 guard 3→1")
-	check(ron_guard(2, 1, [2, 12], [1, 12], &"continue"), "庄家荣和抵消致命伤害存活")
-	check(ron_guard(0, 1, [12, 12], [9, 12], &"continue"), "庄家荣和无护身符扣 3")
-	check(ron_guard(0, 0, [1, 12], [0, 12], &"loss"), "无护身符致命")
-	check(ron_guard(2, 1, [1, 12], [0, 12], &"loss"), "庄家荣和 guard 后仍致死")
+	check(ron_guard(300, 0, [2000, 2000], [1500, 2000], &"continue"), "荣和 guard 800→500")
+	check(ron_guard(300, 0, [800, 2000], [300, 2000], &"continue"), "荣和抵消部分伤害存活")
+	check(ron_guard(0, 0, [2000, 2000], [1200, 2000], &"continue"), "荣和无护身符扣 800")
+	check(ron_guard(300, 1, [2000, 2000], [1100, 2000], &"continue"), "庄家荣和 guard 1200→900")
+	check(ron_guard(300, 1, [1000, 2000], [100, 2000], &"continue"), "庄家荣和护身符后剩 100")
+	check(ron_guard(0, 1, [2000, 2000], [800, 2000], &"continue"), "庄家荣和无护身符扣 1200")
+	check(ron_guard(0, 0, [800, 2000], [0, 2000], &"loss"), "无护身符致命")
+	check(ron_guard(300, 1, [800, 2000], [0, 2000], &"loss"), "庄家荣和 guard 后仍致死")
 
 	# 流局不消耗护身符；有护身符时押注回收仍按旧逻辑。
 	var draw := make_round(5, [inv(), inv()], [true, true])
-	draw.life = [12, 12]
+	draw.life = [2000, 2000]
 	draw.actor = 0
 	draw.phase = Round.Phase.RESPONSE
 	draw.last_discard = 10
@@ -553,11 +554,11 @@ func guard_and_settle() -> void:
 	check(draw.settlement.raw_damage == 0 and draw.settlement.damage == 0 and draw.settlement.guard == 0
 		and draw.settlement.guard_used == false, "流局不计伤害")
 	check(draw.amulet == [true, true], "流局不消耗护身符")
-	# 双方同为未听：罚 1 点。
-	check(draw.life == [11, 11] and draw.settlement.outcome == &"continue", "双方未听各罚 1")
+	# 双方同为未听：各罚 100cc。
+	check(draw.life == [1900, 1900] and draw.settlement.outcome == &"continue", "双方未听各罚 100cc")
 
 	var draw_tenpai := make_round(5, [inv(), inv()], [true, false])
-	draw_tenpai.life = [10, 12]
+	draw_tenpai.life = [1000, 2000]
 	draw_tenpai.pool = 2
 	draw_tenpai.wall.dealer = 0
 	draw_tenpai.actor = 0
@@ -567,24 +568,25 @@ func guard_and_settle() -> void:
 	draw_tenpai.wall.live.clear()
 	check(draw_tenpai.act(0, &"pass"), "听牌流局")
 	check(draw_tenpai.settlement.outcome == &"continue" and draw_tenpai.amulet == [true, false], "听牌流局连庄")
-	check(draw_tenpai.life == [10, 10], "闲家未听罚 2（庄家听牌）")
+	check(draw_tenpai.life == [1000, 1800], "闲家未听罚 200cc（庄家听牌）")
 
-	# 护身符 + 押注回收：庄家 10 血、押注 2，和牌后回收 2；有效伤害 2。
+	# 护身符 + 押注回收：庄家 1000cc、押注 2 根（200cc），和牌后回收 200；有效伤害 100cc。
 	var rec := make_round(5, [inv(), inv()], [false, true])
 	rec.wall.dealer = 0
 	rec.wall.dead[4] = INDICATOR
-	rec.life = [10, 12]
+	rec.life = [1000, 2000]
 	rec.pool = 2
 	draw_state(rec, 0, WIN14, 17, JUNK_B13)
 	check(rec.act(0, &"tsumo"), "押注回收和牌")
-	check(rec.settlement.raw_damage == 4 and rec.settlement.damage == 2 and rec.settlement.paid == 2
-		and rec.settlement.recovered == 2 and rec.life == [12, 10] and rec.pool == 0, "押注回收与 guard")
+	check(rec.settlement.raw_damage == 400 and rec.settlement.damage == 100 and rec.settlement.paid == 200
+		and rec.settlement.recovered == 200 and rec.life == [1200, 1900] and rec.pool == 0, "押注回收与 guard")
 
 
 # 固定牌局荣和：seat 1 用双碰（三索补刻，九筒作雀头）荣和 seat 0 打出的 52。
-# guard 传 0 或 2；dealer 传 0/1；expected 为期望 after。返回是否全部断言通过。
+# 4 番 50 符满贯：闲家 8000 点、庄家 12000 点，即 800/1200cc。
+# guard 传 0 或 300；dealer 传 0/1；expected 为期望 after。返回是否全部断言通过。
 func ron_guard(guard: int, dealer: int, before: Array, expected_after: Array, expected_outcome: StringName) -> bool:
-	var g := make_round(5, [inv(), inv()], [guard == 2, false])
+	var g := make_round(5, [inv(), inv()], [guard > 0, false])
 	g.wall.dealer = dealer
 	g.wall.dead[4] = INDICATOR
 	g.life = before.duplicate()
@@ -593,7 +595,7 @@ func ron_guard(guard: int, dealer: int, before: Array, expected_after: Array, ex
 		[8, 9, 10, 32, 33, 34, 36, 37, 38, 40, 41, 53, 54])
 	var ok := g.act(0, &"discard", 52)
 	check(ok and g.phase == Round.Phase.RESPONSE and g.actor == 1 and g.last_discard == 52, "荣和夹具出牌")
-	var raw := 2 + dealer
+	var raw := 800 if dealer == 0 else 1200
 	var effective := maxi(0, raw - guard)
 	var offer: Dictionary = g.view(1).offer
 	var tagged: bool = offer.get("action") == &"ron" and offer.get("raw_damage") == raw \
@@ -602,7 +604,7 @@ func ron_guard(guard: int, dealer: int, before: Array, expected_after: Array, ex
 	check(g.act(1, &"ron"), "荣和成功")
 	check(g.result.winner == 1 and g.result.damage == raw and g.result.action == &"ron", "荣和 result 原始伤害")
 	check(g.settlement.raw_damage == raw and g.settlement.damage == effective
-		and g.settlement.guard == guard and g.settlement.guard_used == (guard == 2), "荣和 settlement")
+		and g.settlement.guard == guard and g.settlement.guard_used == (guard > 0), "荣和 settlement")
 	check(g.life == expected_after and g.settlement.outcome == expected_outcome, "荣和生命/结果 guard=%d dealer=%d" % [guard, dealer])
 	check(g.life == g.settlement.after, "life 与结算一致")
 	check(g.amulet == [false, false], "荣和后护身符清空")
@@ -635,7 +637,7 @@ func timing() -> void:
 	var r := make_round(5, [inv(1, 1, 1, 0, 1, 1), inv(1, 1, 1, 1, 1, 1)])
 	r.wall.live = range(54, 90)
 	r.wall.dealer = 0
-	r.life = [12, 12]
+	r.life = [2000, 2000]
 	draw_state(r, 0, TEN13 + [52], 52, [20, 21, 22, 24, 25, 26, 28, 29, 30, 32, 33, 34, 36], range(54, 90))
 	# 第一巡：正常舍牌（不立直），不能是 52 之外？手牌 52 为刚摸的杂牌。
 	check(r.act(0, &"discard", 52), "第一巡舍牌")
@@ -651,7 +653,7 @@ func timing() -> void:
 	check(r.act(1, &"pass"), "对家过立直牌")
 	check(r.riichi == [true, false] and r.double_riichi == [false, false], "立直生效且非双立直")
 	check(r.first_riichi == [2, -1], "first_riichi 记第二张舍牌")
-	check(r.life == [11, 12] and r.pool == 1, "立直扣血与押注")
+	check(r.life == [1900, 2000] and r.pool == 1, "立直扣 100cc 与押注")
 	check(r.discards[0] == [13, 13], "立直舍牌序号夹具")
 	check(r.phase == Round.Phase.DISCARD and r.actor == 1 and r.drawn == 56, "立直后对家摸牌")
 	check(r.act(1, &"discard", 56), "对家舍牌")
@@ -669,7 +671,7 @@ func timing() -> void:
 	var d := make_round(5, [inv(1, 0, 0, 0, 0, 1), inv(0, 0, 0, 0, 0, 0)])
 	d.wall.live = range(54, 90)
 	d.wall.dealer = 0
-	d.life = [12, 12]
+	d.life = [2000, 2000]
 	draw_state(d, 0, TEN13 + [52], 52, [20, 21, 22, 24, 25, 26, 28, 29, 30, 32, 33, 34, 36], range(54, 90))
 	check(d.act(0, &"riichi", 52), "第一巡立直")
 	check(d.act(1, &"pass"), "对家过牌")
@@ -684,15 +686,15 @@ func timing() -> void:
 	d2.wall.live = range(54, 90)
 	d2.wall.dealer = 0
 	d2.wall.dead[4] = INDICATOR
-	d2.life = [12, 12]
+	d2.life = [2000, 2000]
 	draw_state(d2, 0, WIN14, 17, JUNK_B13)
-	check(d2.view(0).offer.get("damage") == 2 and d2.view(0).offer.get("raw_damage") == 4, "护身符计入预计伤害")
+	check(d2.view(0).offer.get("damage") == 100 and d2.view(0).offer.get("raw_damage") == 400, "护身符计入预计伤害")
 
 
 func visibility() -> void:
 	# 隐藏信息：peek/radio 仅 owner；glimpse 公开；对手手牌与 drawn 仍隐藏。
 	var g := make_round(5, [inv(0, 1, 0, 0, 0, 1), inv(0, 0, 1, 0, 0, 0)])
-	g.life = [5, 12]
+	g.life = [500, 2000]
 	draw_state(g, 0, JUNK_A14, 52, JUNK_B13, [60, 61, 62, 63, 64, 65])
 	check(g.act(0, &"item", &"bronze"), "visibility 铜镜")
 	var v0 := g.view(0)
@@ -709,12 +711,12 @@ func visibility() -> void:
 		and not v0.has("peek_by_seat") and not v0.has("radio_by_seat"), "单槽/开关不进视图")
 	# 使用绷带后对手可见库存/生命变化。
 	var band := make_round(5, [inv(0, 1, 0, 0, 0, 1), inv(0, 0, 1, 0, 0, 0)])
-	band.life = [5, 12]
+	band.life = [500, 2000]
 	draw_state(band, 0, JUNK_A14, 52, JUNK_B13, [60, 61, 62, 63, 64, 65])
 	check(band.act(0, &"item", &"bandage"), "visibility 绷带")
 	var bv0 := band.view(0)
 	var bv1 := band.view(1)
-	check(band.life == [6, 12] and bv0.life == [6, 12] and bv1.life == [6, 12], "生命公开")
+	check(band.life == [700, 2000] and bv0.life == [700, 2000] and bv1.life == [700, 2000], "生命公开")
 	check(bv1.other_items == inv(0, 1, 0, 0, 0, 0) and bv0.items == inv(0, 1, 0, 0, 0, 0), "库存公开同步")
 	# 收音机仅 owner；对手用收音机时本人不可见。
 	var r := make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 1, 0, 0, 0)])

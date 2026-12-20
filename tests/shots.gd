@@ -28,18 +28,18 @@ func run() -> void:
 		Engine.time_scale = 1
 		var g = table.game
 		if n == 0:
-			g.life = [5,4]
+			g.life = [500,400]
 		if n == 4:
 			g.hands[0] = [8,12,16,20,24,28,48,52,56,68,72,76,96,97]
 			g.actor = 0
 			g.drawn = 97
 			g.phase = preload("res://rules/round.gd").Phase.DISCARD
 			g.wall.dead[4] = 21
-			g.life = [9,4]
+			g.life = [900,400]
 			g.pool = 2
 			table.refresh()
 			table.submit(&"tsumo")
-			check(g.life == [11,0], "lethal win and recovery")
+			check(g.life == [1100,200], "lethal win and recovery")
 		else:
 			g.tenpai = cases[n]
 			g._finish()
@@ -77,7 +77,7 @@ func run() -> void:
 		check(cam.transform == shots.home and cam.fov == shots.fov and not shots.focus.visible, "restore")
 		check(table.layer.visible, "controls")
 		for i in 2:
-			check(shots.displays[i].level == 12-g.life[i], "wrong level")
+			check(shots.displays[i].level == 2000-g.life[i], "wrong level")
 		print("Round ", n+1, " seats ", seen, " life ", g.life)
 		if n == 3:
 			table.start(2, false)

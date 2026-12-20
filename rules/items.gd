@@ -6,15 +6,15 @@ const GLASSES := &"glasses"   # 老花镜：查看对手手牌，持续到本次
 const BRONZE := &"bronze"     # 铜镜：查看牌墙顶接下来两张常规牌
 const RADIO := &"radio"       # 收音机：得知对手当前向听数
 const MAGNET := &"magnet"     # 磁铁：从对手道具栏随机夺取一件
-const AMULET := &"amulet"     # 护身符：下一次和牌伤害抵消 2 点并消失
-const BANDAGE := &"bandage"   # 绷带：回复 1 点生命，不超过上限 12
+const AMULET := &"amulet"     # 护身符：下一次和牌伤害抵消 300cc 并消失
+const BANDAGE := &"bandage"   # 绷带：回复 200cc 生命，不超过上限 2000cc
 const KEYS: Array[StringName] = [GLASSES, BRONZE, RADIO, MAGNET, AMULET, BANDAGE]
 const MAX_ITEMS := 6          # 每方最多持有 6 件
 const MAX_COPIES := 2         # 每种最多持有 2 件
 const DEAL_COUNT := 2         # 每小局每方补 2 件
-const MAX_LIFE := 12          # 生命上限
-const HEAL := 1               # 绷带回血
-const GUARD := 2              # 护身符抵消伤害
+const MAX_LIFE := 2000        # 生命上限（cc）
+const HEAL := 200             # 绷带回血
+const GUARD := 300            # 护身符抵消伤害
 
 
 static func index_of(key: StringName) -> int:
@@ -66,7 +66,7 @@ static func hint(key: StringName) -> String:
 		MAGNET:
 			return "从对手道具栏随机夺取一件（己方每种最多 2 件、最多 6 件）"
 		AMULET:
-			return "下一次受到的和牌伤害抵消 2 点并消失"
+			return "下一次受到的和牌伤害抵消 300cc 并消失"
 		BANDAGE:
-			return "回复 1 点生命，不超过上限 12"
+			return "回复 200cc 生命，不超过上限 2000cc"
 	return ""

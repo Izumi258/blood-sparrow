@@ -14,11 +14,16 @@ static func _two_sided(start: int, win: int) -> bool:
 	return (win == start and rank != 7) or (win == start + 2 and rank != 1)
 
 
-static func _shape(form: Dictionary, melds: Array, win: int, dealer: bool) -> Dictionary:
-	if form.has("special"):
-		return {"七对子": 2}
+# 面子型役种。日麻副露按组传入，和牌张只影响平和与符数。
+static func _shape(form: Dictionary, melds: Array, win: int, dealer: bool, tsumo: bool) -> Dictionary:
 	var y := {}
+	if form.get("special", "") == "七对子":
+		y["七对子"] = 2
+		return y
+	if form.get("special", "") != "":
+		return y
 	var seat := 20 if dealer else 21
+	var menzen := closed(melds)
 	var sets: Array = form.sets.duplicate()
 	var runs: Array = form.runs.duplicate()
 	for m in melds:
@@ -35,15 +40,79 @@ static func _shape(form: Dictionary, melds: Array, win: int, dealer: bool) -> Di
 			y["役牌" + Tiles.FACES[kind]] = 1
 	if sets.size() == 4:
 		y["对对和"] = 2
-	if closed(melds):
-		if runs.size() == 4 and form.pair < 24 and form.pair not in [20, seat]:
-			if runs.any(func(start): return _two_sided(start, win)):
-				y["平和"] = 1
-		if runs.any(func(start): return runs.count(start) >= 2):
+	# 三暗刻：荣和补成的刻子不算暗刻，四暗刻由役满处理。
+	# 和牌张同时能并入顺子时，按保留暗刻的拆法计。
+	var in_run: bool = form.runs.any(func(start): return win >= start and win <= start + 2)
+	var dark := 0
+	for kind in form.sets:
+		if kind != win or tsumo or in_run:
+			dark += 1
+	for m in melds:
+		if m.action == &"ankan":
+			dark += 1
+	if dark == 3:
+		y["三暗刻"] = 2
+	if menzen and runs.size() == 4 and form.pair < 24 and form.pair != 20 and form.pair != seat:
+		if runs.any(func(start): return _two_sided(start, win)):
+			y["平和"] = 1
+	if menzen:
+		var seen := {}
+		var pairs := 0
+		for start in runs:
+			seen[start] = seen.get(start, 0) + 1
+		for start in seen:
+			if seen[start] >= 2:
+				pairs += 1
+		if pairs >= 2:
+			y["二杯口"] = 3
+		elif pairs == 1:
 			y["一杯口"] = 1
+	for start in range(0, 7):
+		if runs.has(start) and runs.has(start + 9) and runs.has(start + 18):
+			y["三色同顺"] = 2 if menzen else 1
+			break
+	for start in [0, 9, 18]:
+		if runs.has(start) and runs.has(start + 3) and runs.has(start + 6):
+			y["一气通贯"] = 2 if menzen else 1
+			break
+	for kind in range(0, 7):
+		if sets.has(kind) and sets.has(kind + 9) and sets.has(kind + 18):
+			y["三色同刻"] = 2
+			break
+	var dragons := 0
+	for kind in [24, 25, 26]:
+		if sets.has(kind):
+			dragons += 1
+	if dragons == 2 and form.pair >= 24:
+		y["小三元"] = 2
+	if melds.filter(func(m): return m.tiles.size() == 4).size() == 3:
+		y["三杠子"] = 2
+	# 全带幺九：每个面子和雀头都含幺九。只有刻子和雀头的全幺九是混老头，不叠全带。
+	var chanta: bool = not runs.is_empty()
+	for start in runs:
+		var rank: int = (start - 2) % 9
+		if rank != 0 and rank != 6:
+			chanta = false
+			break
+	if chanta:
+		for kind in sets:
+			if kind not in Hand.ORPHANS:
+				chanta = false
+				break
+	if chanta and form.pair not in Hand.ORPHANS:
+		chanta = false
+	if chanta:
+		var honors: bool = form.pair >= 20
+		for kind in sets:
+			honors = honors or kind >= 20
+		if honors:
+			y["混全带幺九"] = 2 if menzen else 1
+		else:
+			y["纯全带幺九"] = 3 if menzen else 2
 	return y
 
 
+# 所有拆法共用的役种：立直、自摸、断幺九、染手、混老头。
 static func _common(tiles: Array, menzen: bool, context: Dictionary) -> Dictionary:
 	var y := {}
 	if menzen and context.tsumo:
@@ -79,6 +148,8 @@ static func _common(tiles: Array, menzen: bool, context: Dictionary) -> Dictiona
 			y["混一色"] = 3 if menzen else 2
 		else:
 			y["清一色"] = 6 if menzen else 5
+	if tiles.all(func(id): return (id >> 2) in Hand.ORPHANS) and honors:
+		y["混老头"] = 2
 	return y
 
 
@@ -124,6 +195,59 @@ static func _yakuman(tiles: Array, forms: Array, melds: Array, win: int, tsumo: 
 	return y
 
 
+# 符数：底符 20，按门清荣和、自摸、雀头、待ち形、刻子/杠和特殊牌型累加。
+# 平和自摸固定 20 符、平和荣和 30 符；无其他加符的荣和按 30 符（食平和）。
+static func _fu(form: Dictionary, melds: Array, win: int, context: Dictionary, y: Dictionary) -> int:
+	if form.get("special", "") == "七对子":
+		return 25
+	if form.get("special", "") != "":
+		return 0
+	var fu := 20
+	if context.tsumo:
+		fu += 2
+	elif closed(melds):
+		fu += 10
+	var pair: int = form.pair
+	if pair >= 24:
+		fu += 2
+	if pair == 20:
+		fu += 2
+	if pair == (20 if context.dealer else 21):
+		fu += 2
+	if win == pair:
+		fu += 2
+	else:
+		for start in form.runs:
+			if win >= start and win <= start + 2:
+				var rank: int = (start - 2) % 9 + 1
+				if win == start + 1 or (win == start and rank == 7) or (win == start + 2 and rank == 1):
+					fu += 2
+				break
+	var in_run: bool = form.runs.any(func(start): return win >= start and win <= start + 2)
+	for kind in form.sets:
+		var value := 8 if kind in Hand.ORPHANS else 4
+		# 荣和补成的刻子按明刻计符；能和入顺子时保留暗刻。
+		if kind == win and not context.tsumo and not in_run:
+			value /= 2
+		fu += value
+	for m in melds:
+		if m.action == &"chi":
+			continue
+		var kind: int = m.tiles[0] >> 2
+		var terminal: bool = kind in Hand.ORPHANS
+		if m.action == &"ankan":
+			fu += 32 if terminal else 16
+		elif m.tiles.size() == 4:
+			fu += 16 if terminal else 8
+		else:
+			fu += 4 if terminal else 2
+	if y.has("平和"):
+		fu = 20 if context.tsumo else 30
+	elif fu == 20:
+		fu = 30
+	return ceili(fu / 10.0) * 10
+
+
 static func _bonus(tiles: Array, indicators: Array) -> int:
 	var count := 0
 	for indicator in indicators:
@@ -142,28 +266,41 @@ static func evaluate(ids: Array, melds: Array, win: int, context: Dictionary) ->
 	var tiles := ids.duplicate()
 	for m in melds:
 		tiles.append_array(m.tiles)
-	var best := _yakuman(tiles, forms, melds, win >> 2, context.tsumo)
-	var yakuman := not best.is_empty()
-	var value := 13 if yakuman else -1
-	var dora := 0
-	var red := 0
+	var yakuman := _yakuman(tiles, forms, melds, win >> 2, context.tsumo)
+	if not yakuman.is_empty():
+		var limit_points := Score.points(0, 13, context.dealer, context.tsumo, yakuman.size())
+		return {"yaku": yakuman, "base": 13, "dora": 0, "red": 0, "ura": 0, "han": 13,
+			"fu": 0, "yakuman": true, "yakuman_count": yakuman.size(), "points": limit_points,
+			"limit": &"yakuman", "damage": Score.cc(limit_points), "tile": win}
+	var dora := _bonus(tiles, context.indicators)
+	var red := tiles.filter(Tiles.red).size()
 	var ura := 0
-	if not yakuman:
-		for form in forms:
-			var y := _shape(form, melds, win >> 2, context.dealer)
-			var han: int = y.values().reduce(func(a, b): return a + b, 0)
-			if han > value:
-				best = y
-				value = han
-		var common := _common(tiles, closed(melds), context)
-		best.merge(common)
-		for n in common.values():
-			value += n
-		dora = _bonus(tiles, context.indicators)
-		red = tiles.filter(Tiles.red).size()
-		if context.riichi:
-			ura = _bonus(tiles, context.ura)
+	if context.riichi:
+		ura = _bonus(tiles, context.ura)
 	var bonus := dora + red + ura
-	return {"yaku": best, "base": value, "dora": dora, "red": red, "ura": ura,
-		"han": value + bonus, "yakuman": yakuman, "tile": win,
-		"damage": Score.damage(value, bonus, context.dealer, yakuman)}
+	var best := {}
+	var best_fu := 30
+	var best_han := 0
+	var best_points := -1
+	for form in forms:
+		var shape := _shape(form, melds, win >> 2, context.dealer, context.tsumo)
+		var fu := _fu(form, melds, win >> 2, context, shape)
+		var han := 0
+		for value in shape.values():
+			han += value
+		var points := Score.points(fu, han + bonus, context.dealer, context.tsumo)
+		if points > best_points:
+			best = shape
+			best_fu = fu
+			best_han = han
+			best_points = points
+	var common := _common(tiles, closed(melds), context)
+	best.merge(common)
+	for value in common.values():
+		best_han += value
+	var han := best_han + bonus
+	var points := Score.points(best_fu, han, context.dealer, context.tsumo) if best_han > 0 else 0
+	return {"yaku": best, "base": best_han, "dora": dora, "red": red, "ura": ura,
+		"han": han, "fu": best_fu, "yakuman": false, "yakuman_count": 0,
+		"points": points, "limit": Score.limit_name(best_fu, han) if best_han > 0 else &"",
+		"tile": win, "damage": Score.cc(points)}

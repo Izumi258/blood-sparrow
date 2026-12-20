@@ -2,9 +2,9 @@ extends SceneTree
 
 # 256 场平衡对照：无道具 vs 带道具，各跑 17 选 13（择牌）与首 13（对照组不择牌）两种口径。
 # 无道具口径与 tests/balance.gd 完全一致，用于核对基线：
-#   selected: rounds=1941 ready=108/3882 dealer=558 draws=803 first_riichi_sum=1177 declared_rounds=352
-#   control : rounds=1941 ready=1/3882   dealer=465 draws=1025 first_riichi_sum=1248 declared_rounds=178
-#   matches=256 first_dealer_wins=128 rounds_per_match=7.582
+#   selected: rounds=2888 ready=161/5776 dealer=802 draws=1290 first_riichi_sum=1730 declared_rounds=490
+#   control : rounds=2888 ready=2/5776   dealer=654 draws=1647 first_riichi_sum=1725 declared_rounds=255
+#   matches=256 first_dealer_wins=129 rounds_per_match=11.281
 # 带道具口径用相同 seed 的独立对局；对照组与择牌组共用同一开局（同 round_seed / 发牌 / 道具 / 护身符 / 生命 / 奖池 / 庄家）。
 
 const Duel = preload("res://rules/match.gd")

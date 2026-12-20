@@ -20,7 +20,7 @@ const RON_JUNK := [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52]
 var failures := 0
 var checks := 0
 var _prev_amulet := [false, false]
-var _prev_after := [12, 12]
+var _prev_after := [2000, 2000]
 var _prev_pool := 0
 var _prev_dealer := 0
 
@@ -59,6 +59,7 @@ func play_round_tracked(g: Round, ev: Dictionary, max_steps := 900) -> bool:
 			return false
 		var before := g.history.size()
 		var before_items := [g.items[0].duplicate(), g.items[1].duplicate()]
+		var pre_life := g.life.duplicate()
 		if g.phase == Round.Phase.SELECT:
 			if not g.picks[0].locked:
 				Opponent.play(g, 0)
@@ -81,7 +82,7 @@ func play_round_tracked(g: Round, ev: Dictionary, max_steps := 900) -> bool:
 				return false
 			ev.used[seat][k] += 1
 			if key == Items.BANDAGE:
-				ev.heals[seat] += 1
+				ev.heals[seat] += maxi(0, g.life[seat] - pre_life[seat])
 			if key == Items.MAGNET:
 				# 被夺 key 由对手库存的减少唯一确定（磁铁本身也可能被夺）。
 				for j in KEY_COUNT:
@@ -271,69 +272,69 @@ func ron_setup(duel: Duel, dealer: int, life: Array, pool: int, amulet: Array) -
 
 
 func guard_cross_round() -> void:
-	# 4.1 致命伤害被护身符完全抵消（2 伤 → 有效 0）：life 6 保住，仍算和牌并结束本局，可继续下一局。
+	# 4.1 四暗刻役满 3200cc，被护身符与“倍满以上留 100cc”封顶：输家 600cc 只扣到 100cc。
 	var duel := Duel.new(3)
-	var g := ron_setup(duel, 1, [11, 6], 5, [false, true])
+	var g := ron_setup(duel, 1, [1100, 600], 5, [false, true])
 	var offer: Dictionary = g.view(0).offer
 	check(offer.get("action") == &"ron", "护身符夹具 offer 为 ron")
-	check(offer.get("raw_damage") == 2 and offer.get("damage") == 0 and offer.get("guard") == 2, "offer 预计伤害为抵消后 0，原始 2")
+	check(offer.get("raw_damage") == 3200 and offer.get("damage") == 500 and offer.get("guard") == 300, "offer 预计伤害为封顶后 500，原始 3200")
 	check(g.view(0).item_options == [] and not g.view(0).item_window, "响应时无道具窗口")
 	check(g.view(1).offer == {}, "非 actor 无 offer")
 	var items_at_end := [g.items[0].duplicate(), g.items[1].duplicate()]
 	check(g.act(0, &"ron"), "seat0 荣和")
 	var s := g.settlement
 	check(g.phase == Round.Phase.END and g.result.winner == 0 and g.result.action == &"ron", "和牌结束本局")
-	check(g.result.damage == 2, "result.damage 保持原始 2")
-	check(s.raw_damage == 2 and s.damage == 0 and s.guard == 2 and s.guard_used == true, "settlement 原始 2/有效 0/guard 2/guard_used")
-	check(g.life == [12, 6], "有效伤害 0：输家生命不变 %s" % str(g.life))
-	check(s.after == [12, 6] and s.recovered == 1 and s.paid == 5 and s.pool == 0, "赢家奖池回复 1（上限 12），输家不扣血")
-	check(s.outcome == &"continue", "有效 0 仍按 after 判 continue（双方 >0）")
+	check(g.result.damage == 3200, "result.damage 保持原始 3200")
+	check(s.raw_damage == 3200 and s.damage == 500 and s.guard == 300 and s.guard_used == true, "settlement 原始 3200/有效 500/guard 300")
+	check(g.life == [1600, 100], "役满封顶后输家留 100cc %s" % str(g.life))
+	check(s.after == [1600, 100] and s.recovered == 500 and s.paid == 500 and s.pool == 0, "赢家回收 500cc，输家扣到 100cc")
+	check(s.outcome == &"continue", "留 100cc 仍判 continue")
 	check(g.amulet == [false, false], "护身符消耗")
-	check(g.view(0).settlement.get("guard_used") == true and g.view(0).settlement.get("damage") == 0 and g.view(0).settlement.get("raw_damage") == 2, "view.settlement 字段")
-	check(g.view(0).result.damage == 2, "view.result.damage 为原始伤害")
+	check(g.view(0).settlement.get("guard_used") == true and g.view(0).settlement.get("damage") == 500 and g.view(0).settlement.get("raw_damage") == 3200, "view.settlement 字段")
+	check(g.view(0).result.damage == 3200, "view.result.damage 为原始伤害")
 	check(g.view(0).amulet == [false, false], "view.amulet 公开且已消耗")
 	check(g.glimpse == {} and g.peek == [[], []] and g.radio == [{}, {}], "_finish 清空情报")
 	# 跨局：有效伤害为 0 仍算和牌结束（guard_used 记录），护身符不继承、生命/奖池/庄家按 settlement 继承。
 	check(duel.advance(), "有效 0 仍可 advance 到下一局")
 	check(duel.number == 2, "进入第 2 局")
 	check(duel.current.wall.dealer == s.next_dealer and duel.current.wall.dealer == 0, "下一局庄家 = 和牌者 seat0")
-	check(duel.current.life == [12, 6] and duel.current.pool == 0, "下一局生命/奖池继承")
+	check(duel.current.life == [1600, 100] and duel.current.pool == 0, "下一局生命/奖池继承")
 	check(duel.current.amulet == [false, false], "已消耗护身符不跨局")
 	for seat in 2:
 		check(total(duel.current.items[seat]) == mini(Items.MAX_ITEMS, total(items_at_end[seat]) + Items.DEAL_COUNT), "下一局补发 2 件")
 		check(duel.current.items[seat] != items_at_end[seat] or total(items_at_end[seat]) == Items.MAX_ITEMS, "下一局补发变化")
 
-	# 4.2 无护身符：同局面 2 伤直接击倒 life=2 → loss，不可 advance，guard 0。
+	# 4.2 无护身符：役满 3200cc 仍受保底限制，输家 200cc 只扣到 100cc，不会出局。
 	duel = Duel.new(3)
-	g = ron_setup(duel, 1, [11, 2], 5, [false, false])
-	check(g.view(0).offer.get("damage") == 2 and g.view(0).offer.get("raw_damage") == 2 and g.view(0).offer.get("guard") == 0, "无护身符预计伤害 2")
+	g = ron_setup(duel, 1, [1100, 200], 5, [false, false])
+	check(g.view(0).offer.get("damage") == 100 and g.view(0).offer.get("raw_damage") == 3200 and g.view(0).offer.get("guard") == 0, "无护身符役满留 100cc")
 	check(g.act(0, &"ron"), "无护身符荣和")
 	s = g.settlement
-	check(g.life == [12, 0] and s.damage == 2 and s.raw_damage == 2 and s.guard == 0 and not s.guard_used, "无护身符 2 伤击倒")
-	check(s.outcome == &"win" and g.result.damage == 2, "无护身符击倒 seat1 → outcome=win")
-	check(not duel.advance(), "loss 不可 advance")
+	check(g.life == [1600, 100] and s.damage == 100 and s.raw_damage == 3200 and s.guard == 0 and not s.guard_used, "役满保底后输家留 100cc")
+	check(s.outcome == &"continue" and g.result.damage == 3200, "留 100cc 不出局")
+	check(duel.advance() and duel.current.life == [1600, 100], "幸存后进入下一局")
 	check(g.amulet == [false, false], "无护身符保持 false")
 
-	# 4.3 非致命伤害：life=6 有护身符 → 有效 0；不扣血不触发死亡；生命 6 保持；guard_used 仍记录。
+	# 4.3 已到 100cc：护身符与保底叠加后有效伤害 0，不扣血。
 	duel = Duel.new(3)
-	g = ron_setup(duel, 1, [11, 1], 1, [false, true])
-	check(g.view(0).offer.get("damage") == 0 and g.view(0).offer.get("raw_damage") == 2, "1 血 + 护身符预计 0 伤")
-	check(g.act(0, &"ron"), "1 血荣和")
+	g = ron_setup(duel, 1, [1100, 100], 1, [false, true])
+	check(g.view(0).offer.get("damage") == 0 and g.view(0).offer.get("raw_damage") == 3200, "100cc + 护身符预计 0 伤")
+	check(g.act(0, &"ron"), "100cc 荣和")
 	s = g.settlement
-	check(g.life == [12, 1] and s.damage == 0 and s.guard_used and s.outcome == &"continue", "护身符全额抵消，1 血幸存")
-	check(g.result.damage == 2 and s.raw_damage == 2 and s.recovered == 1 and s.paid == 1 and s.pool == 0, "原始伤害保留，奖池回复 1")
-	check(duel.advance() and duel.current.life == [12, 1] and duel.current.amulet == [false, false], "幸存后进入下一局")
+	check(g.life == [1200, 100] and s.damage == 0 and s.guard_used and s.outcome == &"continue", "护身符与保底叠加，100cc 幸存")
+	check(g.result.damage == 3200 and s.raw_damage == 3200 and s.recovered == 100 and s.paid == 100 and s.pool == 0, "原始伤害保留，奖池回收 100cc")
+	check(duel.advance() and duel.current.life == [1200, 100] and duel.current.amulet == [false, false], "幸存后进入下一局")
 
-	# 4.4 庄家荣和 3 伤被抵消 2 → 有效 1：life=2 剩 1，护身符消耗，不死亡。
+	# 4.4 庄家四暗刻 4800cc，护身符抵消后仍按保底只扣到 100cc。
 	duel = Duel.new(3)
-	g = ron_setup(duel, 0, [11, 2], 1, [false, true])
-	check(g.view(0).offer.get("raw_damage") == 3 and g.view(0).offer.get("damage") == 1 and g.view(0).offer.get("guard") == 2, "庄家 3 伤 → 预计 1")
+	g = ron_setup(duel, 0, [1100, 200], 1, [false, true])
+	check(g.view(0).offer.get("raw_damage") == 4800 and g.view(0).offer.get("damage") == 100 and g.view(0).offer.get("guard") == 300, "庄家役满 → 预计 100cc")
 	check(g.act(0, &"ron"), "庄家荣和")
 	s = g.settlement
-	check(s.raw_damage == 3 and s.damage == 1 and s.guard == 2 and s.guard_used, "3-2=1 有效伤害")
-	check(g.life == [12, 1] and g.result.damage == 3 and s.recovered == 1 and s.paid == 1, "输家 2-1=1，赢家 11+1=12，result.damage 仍 3")
-	check(s.outcome == &"continue", "有效 1 未击倒")
-	check(duel.advance() and duel.current.life == [12, 1], "下一局生命 1")
+	check(s.raw_damage == 4800 and s.damage == 100 and s.guard == 300 and s.guard_used, "役满保底后有效 100cc")
+	check(g.life == [1200, 100] and g.result.damage == 4800 and s.recovered == 100 and s.paid == 100, "输家留 100cc，赢家回收 100cc")
+	check(s.outcome == &"continue", "留 100cc 未击倒")
+	check(duel.advance() and duel.current.life == [1200, 100], "下一局生命 100cc")
 	check(duel.current.amulet == [false, false], "护身符已消耗")
 
 	# 4.5 流局不消耗护身符，跨局保留。
@@ -341,7 +342,7 @@ func guard_cross_round() -> void:
 	g = duel.current
 	# 走完选牌后强制流局：牌墙摸空路径由真实对局覆盖；此处直接调用 _finish 验证不消耗。
 	g.amulet = [true, true]
-	g.life = [1, 1]
+	g.life = [100, 100]
 	g.tenpai = [false, false]
 	g.phase = Round.Phase.DISCARD
 	g.actor = 0
@@ -358,13 +359,13 @@ func guard_cross_round() -> void:
 	g.phase = Round.Phase.DISCARD
 	g.actor = 0
 	g.amulet = [false, true]
-	g.life = [9, 8]
+	g.life = [900, 800]
 	g.tenpai = [true, false]
 	g._finish()
-	check(g.settlement.after == [9, 6] and g.settlement.outcome == &"continue", "流局非听方 -2")
+	check(g.settlement.after == [900, 600] and g.settlement.outcome == &"continue", "流局非听方 -200cc")
 	check(g.amulet == [false, true], "非平局流局护身符保留")
 	check(duel.advance() and duel.current.amulet == [false, true], "流局后护身符跨局保留")
-	check(duel.current.life == [9, 6], "流局后生命继承")
+	check(duel.current.life == [900, 600], "流局后生命继承")
 	for seat in 2:
 		check(total(duel.current.items[seat]) == mini(Items.MAX_ITEMS, total(g.items[seat]) + Items.DEAL_COUNT), "流局后库存继承+补发 seat=%d" % seat)
 
@@ -421,8 +422,9 @@ func conservation() -> void:
 		var first_round := true
 		while true:
 			match_rounds += 1
-			if match_rounds > 100:
-				check(false, "对局超过 100 局 seed=%d" % value)
+			# 2000cc 下小牌与护身符会拉长对局，保留上限防止死循环。
+			if match_rounds > 200:
+				check(false, "对局超过 200 局 seed=%d" % value)
 				break
 			var g := duel.current
 			# 跨局继承：第 2 局起 opening = 上局末库存 + 补发、护身符/生命/奖池/庄家继承。
@@ -464,7 +466,7 @@ func conservation() -> void:
 	check(agg.matches == CONSERVATION_MATCHES, "保存场次 %d" % agg.matches)
 	for k in KEY_COUNT:
 		check(agg.used[k] > 0, "AI 在真实对局中用过道具 %s（%d 次）" % [Items.display(Items.KEYS[k]), agg.used[k]])
-	check(agg.heals > 0, "绷带治疗发生 %d 次" % agg.heals)
+	check(agg.heals > 0, "绷带治疗共 %d cc" % agg.heals)
 	check(agg.guard_events > 0, "护身符触发 %d 次" % agg.guard_events)
 	check(agg.magnet > 0, "磁铁使用 %d 次" % agg.magnet)
 	print("conservation matches=", agg.matches, " rounds=", agg.rounds,
@@ -530,19 +532,20 @@ func verify_round(g: Round, ev: Dictionary, i0: Array, a0: Array, l0: Array, p0:
 		check(guard == (Items.GUARD if guard_used else 0), "settlement.guard 值 %s" % tag)
 		check(not a1[loser], "触发后输家护身符消失 %s" % tag)
 
-	# 生命守恒（含回血；绷带每次实际 +1，因仅 life<12 时合法）。
+	# 生命守恒（含回血；绷带每次实际 +200cc，因仅 life<2000 时合法）。
 	var heals := [ev.heals[0], ev.heals[1]]
+	var cost := [riichi_count[0] * Score.STICK, riichi_count[1] * Score.STICK]
 	for seat in 2:
-		check(ev.used[seat][bandage_index] == ev.heals[seat], "绷带次数=治疗次数 %s seat=%d" % [tag, seat])
-		check(l0[seat] >= 1 and l0[seat] <= Items.MAX_LIFE, "期初生命 1..12 %s seat=%d got %d" % [tag, seat, l0[seat]])
-		check(l1[seat] >= 0 and l1[seat] <= Items.MAX_LIFE, "期末生命 0..12 %s seat=%d got %d" % [tag, seat, l1[seat]])
+		check(heals[seat] <= ev.used[seat][bandage_index] * Items.HEAL, "绷带治疗量不超过次数×200 %s seat=%d" % [tag, seat])
+		check(l0[seat] >= 1 and l0[seat] <= Items.MAX_LIFE, "期初生命 1..2000 %s seat=%d got %d" % [tag, seat, l0[seat]])
+		check(l1[seat] >= 0 and l1[seat] <= Items.MAX_LIFE, "期末生命 0..2000 %s seat=%d got %d" % [tag, seat, l1[seat]])
 	var expected := [0, 0]
 	if g.result.is_empty():
-		var penalty := 1 if g.tenpai[0] == g.tenpai[1] else 2
+		var penalty := Score.PENALTY if g.tenpai[0] == g.tenpai[1] else Score.PENALTY_OPEN
 		for seat in 2:
 			var dmg := 0 if g.tenpai[seat] else penalty
-			expected[seat] = maxi(0, l0[seat] - riichi_count[seat] + heals[seat] - dmg)
-			check(l1[seat] == expected[seat], "流局生命守恒 %s seat=%d: %d-%d+%d-%d != %d" % [tag, seat, l0[seat], riichi_count[seat], heals[seat], dmg, l1[seat]])
+			expected[seat] = maxi(0, s.before[seat] - dmg)
+			check(l1[seat] == expected[seat], "流局生命守恒 %s seat=%d: %d-%d != %d" % [tag, seat, s.before[seat], dmg, l1[seat]])
 		check(s.raw_damage == 0 and s.damage == 0 and guard == 0 and not guard_used, "流局无伤害/不消耗护身符 %s" % tag)
 		check(g.pool == p0 + riichi_sum and s.paid == 0 and s.recovered == 0 and s.pool == p0 + riichi_sum, "流局 pool 只增立直注 %s" % tag)
 		check(s.next_dealer == (g.wall.dealer if g.tenpai[g.wall.dealer] else 1 - g.wall.dealer), "流局庄家规则 %s" % tag)
@@ -550,18 +553,22 @@ func verify_round(g: Round, ev: Dictionary, i0: Array, a0: Array, l0: Array, p0:
 	else:
 		var raw: int = g.result.damage
 		var effective: int = s.damage
-		var pool_at_win: int = p0 + riichi_sum
+		var pool_at_win: int = (p0 + riichi_sum) * Score.STICK
+		var loser_before: int = s.before[loser]
 		check(s.raw_damage == raw, "settlement.raw_damage == result.damage %s" % tag)
-		check(effective == maxi(0, raw - guard), "有效伤害 = max(0, 原始 - guard) %s" % tag)
+		var expect_effective := maxi(0, raw - guard)
+		if g.result.get("limit", &"") in [&"baiman", &"sanbaiman", &"yakuman"]:
+			expect_effective = mini(expect_effective, maxi(0, loser_before - Score.KEEP))
+		check(effective == expect_effective, "有效伤害 = 抵消并按倍满保底 %s" % tag)
 		check(g.phase == Round.Phase.END, "和牌结束本局 %s" % tag)
 		var recovered: int = s.recovered
-		var win_before: int = l0[winner] - riichi_count[winner] + heals[winner]
-		check(recovered == mini(pool_at_win, Items.MAX_LIFE - win_before), "赢家回复 = min(pool, 12-赢家生命) %s: pool=%d win_before=%d got=%d" % [tag, pool_at_win, win_before, recovered])
+		var win_before: int = s.before[winner]
+		check(recovered == mini(pool_at_win, Items.MAX_LIFE - win_before), "赢家回复 = min(pool, 2000-赢家生命) %s: pool=%d win_before=%d got=%d" % [tag, pool_at_win, win_before, recovered])
 		check(s.paid == pool_at_win and s.pool == 0, "和牌支付全部奖池 %s" % tag)
 		expected[winner] = win_before + recovered
-		expected[loser] = maxi(0, l0[loser] - riichi_count[loser] + heals[loser] - effective)
-		check(l1[winner] == expected[winner], "赢家生命 = 期初-立直注+治疗+回复 %s: %d-%d+%d+%d != %d" % [tag, l0[winner], riichi_count[winner], heals[winner], recovered, l1[winner]])
-		check(l1[loser] == expected[loser], "输家生命 = 期初-立直注+治疗-有效伤害 %s: %d-%d+%d-%d != %d" % [tag, l0[loser], riichi_count[loser], heals[loser], effective, l1[loser]])
+		expected[loser] = maxi(0, loser_before - effective)
+		check(l1[winner] == expected[winner], "赢家生命 = 结算前+回复 %s: %d+%d != %d" % [tag, win_before, recovered, l1[winner]])
+		check(l1[loser] == expected[loser], "输家生命 = 结算前-有效伤害 %s: %d-%d != %d" % [tag, loser_before, effective, l1[loser]])
 		var want_outcome := &"continue"
 		if l1[0] == 0 and l1[1] == 0:
 			want_outcome = &"tie"
@@ -579,7 +586,7 @@ func verify_round(g: Round, ev: Dictionary, i0: Array, a0: Array, l0: Array, p0:
 			agg.guard_damage += guard
 			if effective == 0:
 				agg.guard_zero += 1
-			if l0[loser] - riichi_count[loser] + heals[loser] <= raw:
+			if loser_before <= raw:
 				agg.guard_saved += 1
 
 	# 情报清空与统计。

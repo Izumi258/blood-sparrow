@@ -7,8 +7,10 @@ const Round = preload("res://rules/round.gd")
 const Playtest = preload("res://rules/playtest.gd")
 
 const LOG_PATH := "user://playtest.jsonl"
-# 我方 123p 456p 234s 789s 白白 + 摸白（97）：门清自摸 + 宝牌 + 赤五，3 番，庄家自摸伤害 4。
-const TSUMO_PLAYER := [8, 12, 16, 20, 24, 28, 48, 52, 56, 68, 72, 76, 96, 97]
+# 清一色 111p 222p 333p 456p 99p，摸 9p：清一色 6 + 三暗刻 2 + 自摸 1 + 宝牌 1 = 10 番倍满，800cc。
+const TSUMO_BAIMAN := [8, 9, 10, 13, 14, 15, 17, 18, 19, 25, 28, 32, 41, 42]
+# 混一色 123p 456p 789p 111p 中中，摸中：混一色 3 + 一气通贯 2 + 自摸 1 = 6 番跳满，600cc。
+const TSUMO_HANEMAN := [8, 9, 10, 12, 16, 20, 24, 28, 32, 33, 36, 40, 104, 105]
 # 对手固定一手不会和牌/鸣牌的闲牌，避免随机和牌干扰记录。
 const STD_AI := [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48]
 
@@ -199,7 +201,7 @@ func override_hands(player: Array, drawn: int, ai: Array, dead4 := 21) -> void:
 
 
 # 用固定 seed 2（玩家庄）打一小局：选满 4 张封存 → 确认 → 覆写自摸牌 → 点自摸 → END。
-func play_tsumo_round() -> void:
+func play_tsumo_round(hand: Array, drawn: int) -> void:
 	for node in playable():
 		(node as Button).pressed.emit()
 	var confirm := find_button("确认封存")
@@ -207,7 +209,7 @@ func play_tsumo_round() -> void:
 	if confirm != null:
 		confirm.pressed.emit()
 	await process_frame
-	await override_hands(TSUMO_PLAYER, 97, STD_AI, 21)
+	await override_hands(hand, drawn, STD_AI, 21)
 	var g: Round = table.game
 	check(g.view(0).offer.get("action", &"") == &"tsumo", "构造自摸和牌机会")
 	if g.view(0).offer.get("action", &"") != &"tsumo":
@@ -299,7 +301,7 @@ func scenario_topbar_and_empty_report() -> void:
 	check(cd != null, "点击“重新开场”弹出确认框")
 	if cd != null:
 		same(cd.title, "重新开场", "确认框标题")
-		check(cd.dialog_text.contains("生命恢复 12"), "确认框文案含“生命恢复 12”")
+		check(cd.dialog_text.contains("生命恢复 2000cc"), "确认框文案含“生命恢复 2000cc”")
 		check(cd.dialog_text.contains("立直注清零"), "确认框文案含“立直注清零”")
 		check(cd.dialog_text.contains("道具重置") and cd.dialog_text.contains("重新定庄"), "确认框文案含“道具重置并重新定庄”")
 		same(cd.ok_button_text, "重新开场", "确认框确认按钮文案")
@@ -326,11 +328,11 @@ func scenario_records_and_reports() -> void:
 	await process_frame
 	same(seed_labels(), 0, "对局中也不显示“种子”标签")
 
-	# —— 第 1 局：自摸，12→8，对局继续；1 局 / 0 场，1 局未计入场次 ——
-	await play_tsumo_round()
+	# —— 第 1 局：倍满自摸，2000→1200，对局继续；1 局 / 0 场，1 局未计入场次 ——
+	await play_tsumo_round(TSUMO_BAIMAN, 42)
 	var g: Round = table.game
 	check(g.phase == Round.Phase.END, "第 1 局结束进入结算")
-	same(g.life, [12, 8], "第 1 局后生命 [12,8]")
+	same(g.life, [2000, 1200], "第 1 局后生命 [2000,1200]")
 	check(find_button("下一局") != null, "第 1 局后显示“下一局”")
 	same(seed_labels(), 0, "结算阶段同样不显示“种子”标签")
 	var d := await open_report()
@@ -357,13 +359,13 @@ func scenario_records_and_reports() -> void:
 	await close_report(d)
 	check(not is_instance_valid(d), "第 1 局报告关闭后销毁")
 
-	# —— 第 2 局：自摸，8→4，对局继续；2 局 / 0 场，2 局未计入场次 ——
+	# —— 第 2 局：倍满自摸，1200→400，对局继续；2 局 / 0 场，2 局未计入场次 ——
 	await advance_next_round()
 	check(table.duel.number == 2, "进入第 2 局")
-	await play_tsumo_round()
+	await play_tsumo_round(TSUMO_BAIMAN, 42)
 	g = table.game
 	check(g.phase == Round.Phase.END, "第 2 局结束进入结算")
-	same(g.life, [12, 4], "第 2 局后生命 [12,4]")
+	same(g.life, [2000, 400], "第 2 局后生命 [2000,400]")
 	check(find_button("下一局") != null, "第 2 局后仍显示“下一局”")
 	d = await open_report()
 	check(d != null, "第 2 局后可打开报告")
@@ -387,13 +389,13 @@ func scenario_records_and_reports() -> void:
 	await close_report(d)
 	check(not is_instance_valid(d), "第 2 局报告关闭后销毁")
 
-	# —— 第 3 局：自摸，4→0，本场胜利，场次完成；3 局 / 1 场，无未计入场次小局 ——
+	# —— 第 3 局：跳满自摸，400→0，本场胜利，场次完成；3 局 / 1 场，无未计入场次小局 ——
 	await advance_next_round()
 	check(table.duel.number == 3, "进入第 3 局")
-	await play_tsumo_round()
+	await play_tsumo_round(TSUMO_HANEMAN, 105)
 	g = table.game
 	check(g.phase == Round.Phase.END, "第 3 局结束进入结算")
-	same(g.life, [12, 0], "第 3 局后生命 [12,0]")
+	same(g.life, [2000, 0], "第 3 局后生命 [2000,0]")
 	same(g.view(0).settlement.get("outcome", &""), &"win", "第 3 局后本场胜利")
 	check(find_button("下一局") == null, "场次结束后不再显示“下一局”")
 	check(find_button("再来一场") != null, "场次结束后显示“再来一场”")
@@ -431,10 +433,10 @@ func scenario_records_and_reports() -> void:
 	await process_frame
 	same(table.duel.round_seed, 778, "固定新场次种子 778")
 	same(table.game.wall.dealer, 0, "778 场由玩家坐庄（保证自摸夹具成立）")
-	await play_tsumo_round()
+	await play_tsumo_round(TSUMO_BAIMAN, 42)
 	g = table.game
 	check(g.phase == Round.Phase.END, "778 场第 1 局结束")
-	same(g.life, [12, 8], "新场次第 1 局后生命 [12,8]")
+	same(g.life, [2000, 1200], "新场次第 1 局后生命 [2000,1200]")
 	d = await open_report()
 	check(d != null, "新场次第 1 局后可打开报告")
 	if d == null:

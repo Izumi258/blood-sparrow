@@ -44,8 +44,8 @@ func run() -> void:
 		and player.rules[0].position.y > player.digits[0].position.y, "名字与示数之间有分隔线")
 	check(player.digits.size() == 8 and player.digits[0].position.y > player.digits[4].position.y,
 		"示数为分子在上、分母在下的分数")
-	check(player.LIMIT == 1200, "分母为满血 12 点的致死血量")
-	g.life = [9,5]
+	check(player.LIMIT == 2000, "分母为满血 2000cc 的致死血量")
+	g.life = [900, 500]
 	table.refresh()
 	await create_timer(0.6).timeout
 	await capture("desk")
@@ -55,11 +55,11 @@ func run() -> void:
 	var seen := false
 	while shots.active:
 		await process_frame
-		if not seen and enemy.running and enemy.amount > 735:
-			seen = enemy.lamp.visible and not player.running and player.amount == 300
+		if not seen and enemy.running and enemy.amount > 1550:
+			seen = enemy.lamp.visible and not player.running and player.amount == 1100
 			await capture("close")
-	var ok: bool = seen and not enemy.running and enemy.amount == (12-g.life[1])*100
-	player.sync(10)
+	var ok: bool = seen and not enemy.running and enemy.amount == 2000-g.life[1]
+	player.sync(1800)
 	await create_timer(0.6).timeout
 	ok = ok and player.amount == 200
 	ok = ok and failures == 0

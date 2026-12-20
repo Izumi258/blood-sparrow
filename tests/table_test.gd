@@ -426,7 +426,7 @@ func check_win() -> void:
 	game.drawn = 97
 	game.phase = Round.Phase.DISCARD
 	game.wall.dead[4] = 21
-	game.life = [9, 4]
+	game.life = [900, 400]
 	game.pool = 2
 	table.refresh()
 	check(stick_button().visible and candidates().size() > 0, "和牌机会前仍可点棒")
@@ -439,13 +439,13 @@ func check_win() -> void:
 		"自摸与鸣牌共用右下操作区")
 	tsumo.pressed.emit()
 	check(game.result.action == &"tsumo" and playable().is_empty(), "自摸终局")
-	check(game.life == [11, 0] and game.pool == 0 and game.settlement.outcome == &"win", "胜利与取注")
+	check(game.life == [1100, 200] and game.pool == 0 and game.settlement.outcome == &"continue", "胜利与取注")
 	check(find_button("返回开始菜单") != null, "终局可返回开始菜单")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("user://win.png")
 	find_button("再来一场").pressed.emit()
-	check(table.game.life == [12, 12] and table.game.pool == 0 and table.duel.number == 1, "胜利后重开")
+	check(table.game.life == [2000, 2000] and table.game.pool == 0 and table.duel.number == 1, "胜利后重开")
 	for rob in [false, true]:
 		table.start(2, false)
 		game = table.game
@@ -489,7 +489,7 @@ func check_auto_mochikiri() -> void:
 
 
 func check_match_end() -> void:
-	for life in [[1, 1], [1, 3], [6, 4]]:
+	for life in [[100, 100], [100, 300], [600, 400]]:
 		table.start(2, false)
 		var g := table.game
 		g.life = life.duplicate()
@@ -504,14 +504,14 @@ func check_match_end() -> void:
 		# 末巡且没有吃碰杠和机会：过牌由界面自动完成，不再有「过」按钮；这里触发同一次动作。
 		check(find_button("过 · 流局") == null, "末巡无机会不显示过牌按钮")
 		table.submit(&"pass", -1)
-		if life[0] == 1:
-			var tie: bool = life[1] == 1
+		if life[0] == 100:
+			var tie: bool = life[1] == 100
 			check(g.settlement.outcome == (&"tie" if tie else &"loss"), "平局与落败")
 			find_button("平局重赛" if tie else "再来一场").pressed.emit()
-			check(table.game.life == [12, 12] and table.game.pool == 0, "重赛重置")
+			check(table.game.life == [2000, 2000] and table.game.pool == 0, "重赛重置")
 		else:
 			find_button("下一局").pressed.emit()
-			check(table.game.life == [5, 3] and table.game.pool == 2, "流局留注")
+			check(table.game.life == [500, 300] and table.game.pool == 2, "流局留注")
 			check(table.game.wall.dealer == 1 - g.wall.dealer, "未听换庄")
 
 
@@ -658,10 +658,10 @@ func check_projection(seed_value: int) -> void:
 	check(near.global_position.z > far.global_position.z and near.name == "REI" and far.name == "KURO", "表盘左敌右我")
 	for channel in meter.displays:
 		check(channel.hoses.size() == 2 and channel.compressor.global_position.x > channel.global_position.x, "双管与后置泵")
-	for life in [12,6,1,0]:
+	for life in [2000,600,100,0]:
 		near.sync(life,true)
-		var drawn: int = 12 - life
-		check(near.amount == drawn*100, "每点生命对应 100 cc")
+		var drawn: int = 2000 - life
+		check(near.amount == drawn, "血量按 cc 显示")
 	near.sync(view.life[0],true)
 	var slots := 0
 	var previous := Rect2()

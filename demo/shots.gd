@@ -83,7 +83,7 @@ func announce(seat: int, double: bool) -> void:
 	if strike:
 		strike.kill()
 	stamp.theme = get_parent().theme
-	stamp.text = "%s   ·   %s\n押注  1  生命" % ["我方" if seat == 0 else "对手", "双立直" if double else "立直"]
+	stamp.text = "%s   ·   %s\n押注  100cc" % ["我方" if seat == 0 else "对手", "双立直" if double else "立直"]
 	stamp.position = Vector2(312,336 if seat == 0 else 214)
 	stamp.modulate.a = 1
 	stamp.scale = Vector2.ONE * 1.35
@@ -121,7 +121,7 @@ func sync(game, v: Dictionary, controls: Control) -> void:
 	if settled:
 		hud.visible = not active
 		return
-	tension = clampf((12 - v.life.min()) / 18.0 + (36 - v.remaining) / 108.0
+	tension = clampf((2000 - v.life.min()) / 3000.0 + (36 - v.remaining) / 108.0
 		+ (0.25 if true in v.riichi else 0.0), 0.0, 1.0)
 	var s: Dictionary = v.settlement
 	if s.is_empty():
@@ -192,8 +192,8 @@ func restore() -> void:
 
 
 func queue_shot(display, before: int, after: int, start: Transform3D, last: Dictionary) -> void:
-	var risk := 0.65 * (1.0 - after / 12.0) + 0.35 * minf((before - after) / 6.0, 1.0)
-	var duration := drain_base + per_unit * (before - after)
+	var risk := 0.65 * (1.0 - after / 2000.0) + 0.35 * minf((before - after) / 1000.0, 1.0)
+	var duration := drain_base + per_unit * (before - after) / 100.0
 	var period := lerpf(0.84, 0.48, risk)
 	var audio := preload("res://demo/pump.gd").sound(duration, period)
 	timeline.tween_method(frame.bind(start, 0.0, risk), 0.0, 1.0, approach - 0.28 * risk)
@@ -216,12 +216,12 @@ func draw_blood(t: float, display, before: int, after: int, duration: float, per
 	var beat := fmod(t * duration, period)
 	var pulse := preload("res://demo/pump.gd").heartbeat(beat)
 	var ramp := smoothstep(0.0, 0.11, t) * smoothstep(0.0, 0.09, 1.0 - t)
-	var level := lerpf(12 - before, 12 - after, smoothstep(0.06, 1.0, t))
+	var level := lerpf(2000 - before, 2000 - after, smoothstep(0.06, 1.0, t))
 	display.fill(level)
 	display.flow(ramp * (0.76 + pulse * 0.55), t)
-	var life := maxi(after,12-floori(level))
-	vital.text = "%s   +%d cc\n剩余生命   %02d   /   12" % [display.name,(before-after)*display.CC,life]
-	vital.modulate = Color("ff674f") if life <= 3 else Color("ffdbab")
+	var life := maxi(after,2000-floori(level))
+	vital.text = "%s   +%d cc\n剩余生命   %04d   /   2000" % [display.name,before-after,life]
+	vital.modulate = Color("ff674f") if life <= 300 else Color("ffdbab")
 	vital.modulate.a = smoothstep(0,0.09,t)
 	vital.scale = Vector2.ONE * (1.0 + 0.045*pulse*ramp)
 	frame(1.0, home, smoothstep(0.0, 1.0, t), risk, pulse * ramp)

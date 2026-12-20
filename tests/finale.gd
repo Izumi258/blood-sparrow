@@ -29,13 +29,13 @@ func run() -> void:
 		var g = table.game
 		check(not fx.visible and not fx.is_processing(),"clean deal")
 		if not film and n == 0:
-			g.life = [3,4]
+			g.life = [300,400]
 			table.refresh()
 			check(fx.visible,"three life threshold")
-			g.life = [4,4]
+			g.life = [400,400]
 			table.refresh()
 			check(not fx.visible and not fx.is_processing(),"recovery")
-		g.life = [[2,7],[7,1],[1,1],[1,5]][n]
+		g.life = [[200,700],[700,100],[100,100],[100,500]][n]
 		table.refresh()
 		# 双心音之间有静默，不能只在计时结束的单帧判断播放状态。
 		var heard := false
@@ -57,7 +57,7 @@ func run() -> void:
 			shown = true
 			check(fx.outcome == expected and not table.layer.visible,"verdict")
 			for seat in 2:
-				check(shots.displays[seat].level == 12-g.life[seat],"all drains complete")
+				check(shots.displays[seat].level == 2000-g.life[seat],"all drains complete")
 			table.refresh()
 			check(fx.outcome == expected,"redraw")
 			if n == 3:
@@ -74,6 +74,6 @@ func run() -> void:
 				if button is Button and button.text in ["再来一场","平局重赛"]:
 					button.pressed.emit()
 					break
-			check(table.game != g and table.game.life == [12,12],"restart")
+			check(table.game != g and table.game.life == [2000,2000],"restart")
 	print("Finale failures: ",failures)
 	quit(failures)

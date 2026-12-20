@@ -5,7 +5,7 @@ const DURATION := 3.1
 const TITLES := {&"win":"胜  利", &"loss":"败  北", &"tie":"平  局"}
 const INKS := {&"win":"ffda91", &"loss":"ff7059", &"tie":"bcced0"}
 var displays: Array
-var life := [12,12]
+var life := [2000,2000]
 var beat := 0.0
 var sound := AudioStreamPlayer.new()
 var heart: AudioStreamWAV
@@ -35,7 +35,7 @@ func reset() -> void:
 	sound.stop()
 	hide()
 	set_process(false)
-	life = [12,12]
+	life = [2000,2000]
 	outcome = &""
 	beat = 0
 	for display in displays:
@@ -47,8 +47,8 @@ func watch(values: Array) -> void:
 		return
 	reset()
 	life = values.duplicate()
-	if life.min() <= 3:
-		visible = life[0] <= 3
+	if life.min() <= 300:
+		visible = life[0] <= 300
 		set_process(true)
 		sound.stream = heart
 		beat = 1.0
@@ -56,17 +56,17 @@ func watch(values: Array) -> void:
 
 func _process(delta: float) -> void:
 	beat += delta
-	if beat >= 0.48 + 0.12*(life[0] if visible else life[1]):
+	if beat >= 0.48 + 1.44*(life[0] if visible else life[1]) / 2000.0:
 		beat = 0
-		if life[0] <= 3:
-			sound.volume_db = -10 - 2*life[0]
+		if life[0] <= 300:
+			sound.volume_db = -10 - 24.0*life[0] / 2000.0
 			sound.play()
 	var pulse := Pump.heartbeat(beat)
 	for i in displays.size():
-		if life[i] <= 3:
+		if life[i] <= 300:
 			displays[i].pulse(pulse)
 	if visible:
-		modulate.a = 0.0 if get_parent().get_parent().reduced_effects else (0.54 + 0.39*pulse) * (1.12 - 0.17*life[0])
+		modulate.a = 0.0 if get_parent().get_parent().reduced_effects else (0.54 + 0.39*pulse) * (1.12 - 0.17*life[0] / 100.0)
 
 
 # 只在最后一个抽血镜头排入终幕，双方同时归零时不提前宣布胜负。
@@ -75,7 +75,7 @@ func enqueue(timeline: Tween, settlement: Dictionary, number: int, font_theme: T
 	timeline.tween_callback(func():
 		theme = font_theme
 		outcome = settlement.outcome
-		record = "共 %d 局    /    剩余生命    我方  %02d     对手  %02d" % [number,settlement.after[0],settlement.after[1]]
+		record = "共 %d 局    /    剩余生命    我方  %04d     对手  %04d" % [number,settlement.after[0],settlement.after[1]]
 		sound.volume_db = -5
 		sound.stream = note
 		sound.play()

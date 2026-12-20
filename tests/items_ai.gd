@@ -36,7 +36,7 @@ func inv(glasses := 0, bronze := 0, radio := 0, magnet := 0, amulet := 0, bandag
 	return [glasses, bronze, radio, magnet, amulet, bandage]
 
 
-func make_round(seed: int, inventories: Array, amulet := [false, false], life := [12, 12]) -> Round:
+func make_round(seed: int, inventories: Array, amulet := [false, false], life := [2000, 2000]) -> Round:
 	var g := Round.new(seed, {"with_items": true, "grant_items": false,
 		"items": inventories, "amulet": amulet})
 	g.life = life.duplicate()
@@ -58,7 +58,7 @@ func draw_state(g: Round, seat: int, hand: Array, drawn: int, other: Array, live
 
 
 # 让 seat 处于 AI 可行动的正常摸牌出牌阶段：seat=1 用 JUNK_A14/JUNK_B13，seat=0 反之。
-func ai_state(seat: int, inventories: Array, life := [12, 12], amulet := [false, false], seed := 5) -> Round:
+func ai_state(seat: int, inventories: Array, life := [2000, 2000], amulet := [false, false], seed := 5) -> Round:
 	var g := make_round(seed, inventories, amulet, life)
 	if seat == 1:
 		draw_state(g, 1, JUNK_A14, 56, JUNK_B13)
@@ -84,11 +84,11 @@ func _total(counts: Array) -> int:
 
 # 六件道具各构造固定局面，AI（seat=1）都能合法使用并产生对应效果。
 func six_items() -> void:
-	# 绷带：5 血 → 6 血。
-	var g := ai_state(1, [inv(), inv(0, 0, 0, 0, 0, 1)], [12, 5])
+	# 绷带：500cc → 700cc。
+	var g := ai_state(1, [inv(), inv(0, 0, 0, 0, 0, 1)], [2000, 500])
 	Opponent.play(g, 1)
 	check(actions(g) == [[&"item", 1, &"bandage"]], "AI 用绷带")
-	check(g.life == [12, 6] and g.items[1] == inv() and g.item_used, "绷带效果")
+	check(g.life == [2000, 700] and g.items[1] == inv() and g.item_used, "绷带效果")
 	check(g.phase == Round.Phase.DISCARD and g.actor == 1 and g.drawn == 56, "AI 用绷带后仍可出牌")
 	# 下一次调用完成出牌。
 	Opponent.play(g, 1)
@@ -120,7 +120,7 @@ func six_items() -> void:
 	check(g.view(1).radio == g.radio[1] and g.view(0).radio == {}, "AI 收音机仅己方可见")
 
 	# 铜镜：看牌墙顶两张；仅 AI 可见。
-	g = ai_state(1, [inv(0, 0, 0, 0, 0, 0), inv(0, 1, 0, 0, 0, 0)], [12, 12], [false, false], 5)
+	g = ai_state(1, [inv(0, 0, 0, 0, 0, 0), inv(0, 1, 0, 0, 0, 0)], [2000, 2000], [false, false], 5)
 	g.wall.live = [60, 61, 62, 63, 64, 65]
 	Opponent.play(g, 1)
 	var live_before := [60, 61, 62, 63, 64, 65]
@@ -129,10 +129,10 @@ func six_items() -> void:
 	check(g.view(1).peek == [60, 61] and g.view(0).peek == [], "AI 铜镜仅己方可见")
 
 	# seat=0 的 AI 同样会用道具（用绷带）。
-	g = make_round(5, [inv(0, 0, 0, 0, 0, 1), inv()], [false, false], [6, 12])
+	g = make_round(5, [inv(0, 0, 0, 0, 0, 1), inv()], [false, false], [600, 2000])
 	draw_state(g, 0, JUNK_A14, 56, JUNK_B13, [60, 61, 62, 63, 64, 65])
 	Opponent.play(g, 0)
-	check(actions(g) == [[&"item", 0, &"bandage"]] and g.life == [7, 12] and g.items[0] == inv(), "seat0 AI 用绷带")
+	check(actions(g) == [[&"item", 0, &"bandage"]] and g.life == [800, 2000] and g.items[0] == inv(), "seat0 AI 用绷带")
 
 
 # 一次 Opponent.play 只做一个 item 动作并立即返回；不同局面下按优先级选道具；用尽后出牌。
@@ -155,18 +155,18 @@ func one_action_and_order() -> void:
 	# [标题, 己方库存, 对手库存, 生命, 护身符, 期望 key]
 	var cases := [
 		["绷带优先", inv(1, 1, 1, 0, 1, 1), inv(1, 1, 1, 1, 1, 1), [12, 5], [false, false], &"bandage"],
-		["护身符优先", inv(1, 1, 1, 0, 1, 1), inv(1, 1, 1, 1, 1, 1), [12, 12], [false, false], &"amulet"],
+		["护身符优先", inv(1, 1, 1, 0, 1, 1), inv(1, 1, 1, 1, 1, 1), [2000, 2000], [false, false], &"amulet"],
 		# 磁铁：己方总数 4，对手有可夺的眼镜/铜镜/收音机（己方均未满 2）。
-		["磁铁优先", inv(1, 1, 1, 1, 0, 0), inv(2, 2, 2, 0, 0, 0), [12, 12], [false, false], &"magnet"],
-		["老花镜优先", inv(1, 0, 1, 0, 0, 0), inv(1, 0, 1, 0, 0, 0), [12, 12], [false, false], &"glasses"],
-		["收音机优先", inv(0, 0, 1, 0, 0, 0), inv(), [12, 12], [false, false], &"radio"],
-		["铜镜优先", inv(0, 1, 0, 0, 0, 0), inv(), [12, 12], [false, false], &"bronze"],
+		["磁铁优先", inv(1, 1, 1, 1, 0, 0), inv(2, 2, 2, 0, 0, 0), [2000, 2000], [false, false], &"magnet"],
+		["老花镜优先", inv(1, 0, 1, 0, 0, 0), inv(1, 0, 1, 0, 0, 0), [2000, 2000], [false, false], &"glasses"],
+		["收音机优先", inv(0, 0, 1, 0, 0, 0), inv(), [2000, 2000], [false, false], &"radio"],
+		["铜镜优先", inv(0, 1, 0, 0, 0, 0), inv(), [2000, 2000], [false, false], &"bronze"],
 		# 已满 6 件：磁铁非法；护身符已激活；选老花镜。
-		["满 6 不选磁铁", inv(2, 1, 1, 1, 1, 0), inv(2, 2, 2, 0, 0, 0), [12, 12], [false, true], &"glasses"],
+		["满 6 不选磁铁", inv(2, 1, 1, 1, 1, 0), inv(2, 2, 2, 0, 0, 0), [2000, 2000], [false, true], &"glasses"],
 		# 对手没货：磁铁非法；选铜镜。
-		["无目标不选磁铁", inv(0, 1, 0, 1, 0, 0), inv(), [12, 12], [false, false], &"bronze"],
+		["无目标不选磁铁", inv(0, 1, 0, 1, 0, 0), inv(), [2000, 2000], [false, false], &"bronze"],
 		# 只有已激活的护身符：无合法道具，直接行动。
-		["已激活护身符不选", inv(0, 0, 0, 0, 1, 0), inv(), [12, 12], [false, true], &""],
+		["已激活护身符不选", inv(0, 0, 0, 0, 1, 0), inv(), [2000, 2000], [false, true], &""],
 	]
 	for c in cases:
 		var cg := ai_state(1, [c[2], c[1]], c[3], c[4])
@@ -193,7 +193,7 @@ func one_action_and_order() -> void:
 		check(mg.items[0][k] <= 2 and mg.items[1][k] <= 2, "磁铁后每种≤2")
 
 	# 有和牌机会时先和牌，不使用道具。
-	g = make_round(5, [inv(), inv(1, 1, 1, 1, 1, 1)], [false, false], [5, 5])
+	g = make_round(5, [inv(), inv(1, 1, 1, 1, 1, 1)], [false, false], [500, 500])
 	g.wall.dealer = 0
 	g.wall.dead[4] = INDICATOR
 	draw_state(g, 1, WIN14, 17, JUNK_A13)
@@ -201,7 +201,7 @@ func one_action_and_order() -> void:
 	Opponent.play(g, 1)
 	check(g.phase == Round.Phase.END and g.result.winner == 1 and g.result.action == &"tsumo", "AI 和牌优先")
 	check(actions(g) == [[&"tsumo", 1, 17]], "AI 和牌不夹带道具")
-	check(g.items[1] == inv(1, 1, 1, 1, 1, 1) and g.life == [2, 5] and g.amulet == [false, false], "AI 和牌前未用道具")
+	check(g.items[1] == inv(1, 1, 1, 1, 1, 1) and g.life == [100, 500] and g.amulet == [false, false], "AI 和牌前未用道具")
 	check(not g.result.has("item"), "无道具 history")
 
 	# 选牌阶段 AI 不会用道具（窗口未开），只封存 4 张。
@@ -277,7 +277,7 @@ func choose_intel() -> void:
 	var opp_wait := [80, 81, 82, 84, 85, 86, 88, 89, 90, 92, 93, 94, 53]
 	var own := [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 52]
 	check(Hand.complete(opp_wait + [52], 0), "老花镜避铳夹具：对手和 52（三索）")
-	var g := make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)], [false, false], [12, 12])
+	var g := make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)], [false, false], [2000, 2000])
 	draw_state(g, 0, own, 52, opp_wait, [60, 61, 62, 63, 64, 65])
 	check(Opponent.choose(g.view(0)) == 52, "无情报时按旧评分选 52（孤张三索）")
 	g.glimpse = {"seat": 1, "hand": opp_wait.duplicate()}
@@ -290,7 +290,7 @@ func choose_intel() -> void:
 
 	# 收音机：对手听牌且舍过一万（3），己方手里有 0,1,2 一万；无情报时选孤张 52。
 	var own2 := [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 52]
-	g = make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)], [false, false], [12, 12])
+	g = make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)], [false, false], [2000, 2000])
 	draw_state(g, 0, own2, 52, JUNK_B13, [60, 61, 62, 63, 64, 65])
 	g.rivers = [[], [3]]
 	check(Opponent.choose(g.view(0)) == 52, "无收音机时选孤张 52")
@@ -306,7 +306,7 @@ func choose_intel() -> void:
 
 	# 铜镜：已知顶牌是同种 3（一万第四张），己方持 0,1,2 一万与 4,5,6 九万，原本平手取 0。
 	var own3 := [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 52, 53, 54]
-	g = make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)], [false, false], [12, 12])
+	g = make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)], [false, false], [2000, 2000])
 	draw_state(g, 0, own3, 54, JUNK_B13, [3, 60, 61, 62, 63, 64])
 	check(Opponent.choose(g.view(0)) == 0, "无铜镜时取 0（一万）")
 	g.peek[0] = [3]
@@ -318,7 +318,7 @@ func choose_intel() -> void:
 	check(Opponent.choose(g.view(0)) == 0, "对方铜镜不影响 choose")
 
 	# AI 用老花镜后的一次调用只做 item；下一次调用 choose 会用上情报。
-	g = make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)], [false, false], [12, 12])
+	g = make_round(5, [inv(0, 0, 0, 0, 0, 0), inv(0, 0, 0, 0, 0, 0)], [false, false], [2000, 2000])
 	draw_state(g, 1, own, 52, opp_wait, [60, 61, 62, 63, 64, 65])
 	# seat=1 的对手（seat0）手牌 opp_wait 正在听三索 52/54/55；seat1 持 52。
 	g.glimpse = {"seat": 0, "hand": opp_wait.duplicate()}
@@ -373,7 +373,7 @@ func all_danger_fallback() -> void:
 		if not Hand.complete(human + [id], 0):
 			all_danger = false
 	check(all_danger, "H-1 夹具：AI 14 张全为人类铳牌")
-	var g := make_round(5, [inv(), inv(1, 1, 1, 1, 1, 1)], [false, false], [12, 12])
+	var g := make_round(5, [inv(), inv(1, 1, 1, 1, 1, 1)], [false, false], [2000, 2000])
 	draw_state(g, 1, ai14, 43, human, [60, 61, 62, 63, 64, 65])
 	# 无情报时：新 choose 与旧键视图（旧算法输入）一致，仍选孤张 43。
 	var view_before := g.view(1)
@@ -413,7 +413,7 @@ func all_danger_fallback() -> void:
 
 	# safe 分支：danger>=100 的安全牌仍须进入 safe 分支（safe_lowest 初值不能是 100）。
 	# 人类舍过二筒（id 13），故二筒对己方安全；其余 13 张仍全危险。
-	g = make_round(5, [inv(), inv(1, 1, 1, 1, 1, 1)], [false, false], [12, 12])
+	g = make_round(5, [inv(), inv(1, 1, 1, 1, 1, 1)], [false, false], [2000, 2000])
 	draw_state(g, 1, ai14, 43, human, [60, 61, 62, 63, 64, 65])
 	g.rivers = [[13], [56]]
 	g.radio[1] = {"shanten": 0}

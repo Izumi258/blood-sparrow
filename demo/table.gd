@@ -15,7 +15,7 @@ var vial_action: Node3D
 var space := preload("res://demo/voice_space.gd").new()
 # 对手表演：布景角色按当前局势切换凝视/思考/立直/受创/倒毙。
 var room: Control
-var shown_life := 12
+var shown_life := 2000
 
 
 class HandButton extends Button:
@@ -432,11 +432,11 @@ func _sync_opponent(v: Dictionary) -> void:
 			desk.lamp_target = 1.14
 	if life < shown_life:
 		# 一次失去越多，冲击越明显；后续由角色自行衰减。
-		room.hit(0.5+0.1*(shown_life-life))
-	elif life > shown_life and (shown_life == 0 or life == 12):
+		room.hit(0.5+0.1*minf(10.0,(shown_life-life)/100.0))
+	elif life > shown_life and (shown_life == 0 or life == 2000):
 		room.reset()
 	shown_life = life
-	room.set_wound((12.0-life)/12.0)
+	room.set_wound((2000.0-life)/2000.0)
 	var s: Dictionary = v.settlement
 	if life <= 0:
 		room.set_pose(&"dead")

@@ -182,7 +182,7 @@ func _sum(counts: Array) -> int:
 
 
 # 用 seed 2（玩家庄）进入己方正常摸牌后的出牌窗口，再覆写双方道具/生命/立直注，得到可控测试态。
-func begin_discard(items0: Dictionary, items1: Dictionary, life := [12, 12], amulet := [false, false], pool := 0):
+func begin_discard(items0: Dictionary, items1: Dictionary, life := [2000, 2000], amulet := [false, false], pool := 0):
 	table.start(2, true)
 	await process_frame
 	for i in 4:
@@ -337,7 +337,7 @@ func scenario_select() -> void:
 # ——— 场景 2：绷带（可用性、使用后窗口关闭、仍可出牌、提示条）———
 func scenario_bandage() -> void:
 	print("[2] 绷带：可用性 / 使用后窗口关闭 / 提示条")
-	var g: Round = await begin_discard({Items.BANDAGE: 1}, {Items.BRONZE: 1}, [11, 9])
+	var g: Round = await begin_discard({Items.BANDAGE: 1}, {Items.BRONZE: 1}, [1100, 900])
 	var v := g.view(0)
 	check(v.item_window, "出牌窗口开启")
 	same(opts(v), [Items.BANDAGE], "仅绷带可用")
@@ -351,7 +351,7 @@ func scenario_bandage() -> void:
 
 	item_button(Items.BANDAGE).pressed.emit()
 	v = g.view(0)
-	same(g.life, [12, 9], "绷带回复 1 点生命（不超过 12）")
+	same(g.life, [1300, 900], "绷带回复 200cc（不超过 2000cc）")
 	same(g.items[0][5], 0, "绷带消耗 1 件")
 	check(v.item_used, "使用后本窗口关闭（item_used）")
 	check(v.item_options.is_empty(), "使用后 item_options 为空")
@@ -366,7 +366,7 @@ func scenario_bandage() -> void:
 	await shot("items_notice")
 
 	# 满血时绷带不可用。
-	await begin_discard({Items.BANDAGE: 1}, {}, [12, 12])
+	await begin_discard({Items.BANDAGE: 1}, {}, [2000, 2000])
 	var v2 := table.game.view(0)
 	check(not v2.item_options.has(Items.BANDAGE), "满血时绷带不在可用列表")
 	check(item_button(Items.BANDAGE).disabled, "满血时绷带置灰")
@@ -375,7 +375,7 @@ func scenario_bandage() -> void:
 # ——— 场景 3：护身符生效标记、和牌优先、结算有效伤害与抵消文案 ———
 func scenario_amulet_settlement() -> void:
 	print("[3] 护身符：生效标记 / 和牌优先 / 结算有效伤害（抵消 2，原 3）")
-	var g: Round = await begin_discard({Items.AMULET: 2, Items.BANDAGE: 1}, {Items.BRONZE: 1}, [9, 9])
+	var g: Round = await begin_discard({Items.AMULET: 2, Items.BANDAGE: 1}, {Items.BRONZE: 1}, [900, 900])
 	check(not item_button(Items.AMULET).disabled, "护身符可点")
 	item_button(Items.AMULET).pressed.emit()
 	same(g.amulet, [true, false], "护身符生效")
@@ -385,7 +385,7 @@ func scenario_amulet_settlement() -> void:
 	same(table.notice_text, "", "护身符不弹提示")
 	check(g.view(0).item_used, "护身符使用后窗口关闭")
 
-	# 切到对手庄：玩家打出 56（6p），对手平和+断幺九荣和（原始 3 点），护身符抵消 2 → 有效 1。
+	# 切到对手庄：玩家打出 56（6p），对手平和+断幺九荣和（原始 290cc），护身符 300cc 全抵消 → 有效 0。
 	g.wall.dealer = 1
 	override_hands(RON_PLAYER, 56, RON_AI, 100)
 	check(g.view(0).last_discard == -1, "覆写后尚无舍牌")
@@ -398,21 +398,21 @@ func scenario_amulet_settlement() -> void:
 	var s: Dictionary = v.settlement
 	var r: Dictionary = v.result
 	check(not r.is_empty() and r.winner == 1 and r.action == &"ron", "对手荣和")
-	same(r.damage, 3, "result.damage 为原始伤害 3")
+	same(r.damage, 290, "result.damage 为原始伤害 290cc")
 	same(r.han, 2, "荣和 2 番（平和 + 断幺九）")
-	same(s.raw_damage, 3, "settlement.raw_damage=3")
-	same(s.damage, 1, "settlement.damage=1（有效伤害）")
-	same(s.guard, 2, "settlement.guard=2")
+	same(s.raw_damage, 290, "settlement.raw_damage=290")
+	same(s.damage, 0, "settlement.damage=0（护身符全抵消）")
+	same(s.guard, 300, "settlement.guard=300")
 	check(s.guard_used == true, "settlement.guard_used=true")
-	same(s.after, [8, 9], "结算后生命 [8,9]")
-	same(g.life, [8, 9], "game.life 只扣有效伤害 1")
+	same(s.after, [900, 900], "结算后生命 [900,900]")
+	same(g.life, [900, 900], "game.life 不扣血")
 	same(g.amulet, [false, false], "护身符抵消后消失")
 	check(find_label("对手和牌") != null, "结算标题“对手和牌”")
 	check(find_label("对手连庄") != null, "结算连庄提示（对手庄荣和）")
-	check(find_label("我方   9 → 8") != null, "我方生命变化 9 → 8")
-	check(find_label("对手   9 → 9") != null, "对手生命变化 9 → 9")
-	check(find_label("受到 1 点伤害（护身符抵消 2，原 3）") != null, "结算注明护身符抵消 2、原 3")
-	check(find_label("回收立直注 0") != null, "和牌者回收立直注 0")
+	check(find_label("我方   900 → 900") != null, "我方生命不变 900 → 900")
+	check(find_label("对手   900 → 900") != null, "对手生命变化 900 → 900")
+	check(find_label("受到 0 cc（护身符抵消 290，原 290）") != null, "结算注明护身符抵消 290、原 290")
+	check(find_label("回收立直注 0cc") != null, "和牌者回收立直注 0cc")
 	check(find_label("已清空") != null, "和牌后立直注显示已清空")
 	check(find_button("下一局") != null, "尚有下一局按钮")
 	same(item_button(Items.AMULET).text, "护符×1", "护身符计数恢复为 ×1（不再生效）")
@@ -423,7 +423,7 @@ func scenario_amulet_settlement() -> void:
 	await shot("items_settlement")
 
 	# 3c 生效护身符在库存为 0 时仍要显示（己方按钮“护符生效中”、对手道具栏“护符生效中”）。
-	g = await begin_discard({Items.AMULET: 1}, {}, [9, 9])
+	g = await begin_discard({Items.AMULET: 1}, {}, [900, 900])
 	item_button(Items.AMULET).pressed.emit()
 	same(g.items[0][4], 0, "己方护身符库存归零")
 	check(g.amulet == [true, false], "己方护身符已生效（库存 0）")
@@ -431,7 +431,7 @@ func scenario_amulet_settlement() -> void:
 	check(item_button(Items.AMULET).disabled, "己方生效护身符按钮置灰")
 
 	# 对手主动使用护身符：AI 有可用道具（护身符）会在摸牌后使用，用后库存归零但标记保留。
-	g = await begin_discard({}, {Items.AMULET: 1}, [9, 9])
+	g = await begin_discard({}, {Items.AMULET: 1}, [900, 900])
 	override_hands(STD_PLAYER, 105, STD_AI, 21)
 	check(table.pieces.get(105) != null, "手牌 105 已绘制")
 	(table.pieces[105] as Button).pressed.emit()
@@ -448,7 +448,7 @@ func scenario_amulet_settlement() -> void:
 func scenario_magnet() -> void:
 	print("[4] 磁铁：夺取 / 磁铁→磁铁（人类+AI）/ 不可用")
 	# 4a 普通夺取：从对手（铜镜×2、收音机×1）中随机得 1 件。
-	var g: Round = await begin_discard({Items.MAGNET: 1, Items.BANDAGE: 1}, {Items.BRONZE: 2, Items.RADIO: 1}, [9, 9])
+	var g: Round = await begin_discard({Items.MAGNET: 1, Items.BANDAGE: 1}, {Items.BRONZE: 2, Items.RADIO: 1}, [900, 900])
 	var before := g.view(0)
 	same(opts(before), [Items.MAGNET, Items.BANDAGE], "磁铁与绷带可用")
 	check(not item_button(Items.MAGNET).disabled, "磁铁按钮可点")
@@ -470,7 +470,7 @@ func scenario_magnet() -> void:
 	check(playable().size() == 14, "磁铁后仍可出牌")
 
 	# 4b 人类磁铁→磁铁：己方该种库存净变化为 0，靠对手库存 -1 推断。
-	g = await begin_discard({Items.MAGNET: 1, Items.BANDAGE: 1}, {Items.MAGNET: 1}, [9, 9])
+	g = await begin_discard({Items.MAGNET: 1, Items.BANDAGE: 1}, {Items.MAGNET: 1}, [900, 900])
 	before = g.view(0)
 	same(opponent_label().text, "对手 磁铁", "夺前对手持有 磁铁")
 	item_button(Items.MAGNET).pressed.emit()
@@ -485,13 +485,13 @@ func scenario_magnet() -> void:
 	await shot("items_magnet")
 
 	# 4c 磁铁不可用：对手无道具 / 己方已满 6 件 / 对手仅剩己方已满 2 件的种类。
-	await begin_discard({Items.MAGNET: 1}, {}, [9, 9])
+	await begin_discard({Items.MAGNET: 1}, {}, [900, 900])
 	check(table.game.view(0).item_options.is_empty(), "对手无道具时磁铁不可用")
 	check(item_button(Items.MAGNET).disabled, "对手无道具时磁铁置灰")
-	await begin_discard({Items.MAGNET: 1, Items.BANDAGE: 2, Items.BRONZE: 2, Items.GLASSES: 1}, {Items.RADIO: 1}, [9, 9])
+	await begin_discard({Items.MAGNET: 1, Items.BANDAGE: 2, Items.BRONZE: 2, Items.GLASSES: 1}, {Items.RADIO: 1}, [900, 900])
 	same(opts(table.game.view(0)), [Items.GLASSES, Items.BRONZE, Items.BANDAGE], "己方满 6 件时磁铁不可用")
 	check(item_button(Items.MAGNET).disabled, "己方满 6 件时磁铁置灰")
-	await begin_discard({Items.MAGNET: 1, Items.BRONZE: 2}, {Items.BRONZE: 1}, [9, 9])
+	await begin_discard({Items.MAGNET: 1, Items.BRONZE: 2}, {Items.BRONZE: 1}, [900, 900])
 	same(opts(table.game.view(0)), [Items.BRONZE], "对手仅剩己方已满 2 件的道具时磁铁不可用")
 	check(item_button(Items.MAGNET).disabled, "无合法夺取目标时磁铁置灰")
 	check(not item_button(Items.BRONZE).disabled, "可正常使用的铜镜仍可点")
@@ -501,7 +501,7 @@ func scenario_magnet() -> void:
 func scenario_intel() -> void:
 	print("[5] 情报：老花镜明牌、铜镜牌墙顶（随摸牌更新）、收音机向听")
 	# 5a 老花镜：对手 13 张暗牌改明牌，出牌后恢复。
-	var g: Round = await begin_discard({Items.GLASSES: 1, Items.BRONZE: 1, Items.RADIO: 1}, {Items.BRONZE: 1}, [9, 9])
+	var g: Round = await begin_discard({Items.GLASSES: 1, Items.BRONZE: 1, Items.RADIO: 1}, {Items.BRONZE: 1}, [900, 900])
 	override_hands(STD_PLAYER, 105, STD_AI, 21)
 	var v := g.view(0)
 	same(opts(v), [Items.GLASSES, Items.BRONZE, Items.RADIO], "三件情报道具均可用")
@@ -538,7 +538,7 @@ func scenario_intel() -> void:
 	check(not table.pieces.has(STD_AI[0]), "出牌后对手手牌恢复暗牌（不再绘制明牌）")
 
 	# 5b 铜镜：显示牌墙顶 2 张，随后对手摸走顶牌时更新为剩余 1 张。
-	g = await begin_discard({Items.BRONZE: 1}, {}, [9, 9])
+	g = await begin_discard({Items.BRONZE: 1}, {}, [900, 900])
 	override_hands(STD_PLAYER, 105, STD_AI, 21)
 	var top := [g.wall.live[0], g.wall.live[1]]
 	item_button(Items.BRONZE).pressed.emit()
@@ -562,7 +562,7 @@ func scenario_intel() -> void:
 	same(table.notice_text, "", "铜镜结果不额外弹提示")
 
 	# 5c 收音机：双方各自保留情报——人类先用，AI 过牌摸牌后用自己的收音机，不覆盖人类情报、不泄漏 AI 数值。
-	g = await begin_discard({Items.RADIO: 1}, {Items.RADIO: 1}, [9, 9])
+	g = await begin_discard({Items.RADIO: 1}, {Items.RADIO: 1}, [900, 900])
 	override_hands(STD_PLAYER, 105, STD_AI, 21)
 	var shanten := int(Guide.shape(g.hands[1], g.melds[1]).x)
 	item_button(Items.RADIO).pressed.emit()
@@ -583,7 +583,7 @@ func scenario_intel() -> void:
 	same(intel_text(), "收音机：对手当时 %d 向听" % shanten, "AI 用收音机后情报条仍显示人类向听")
 
 	# 5d 双方都用铜镜：AI 后用不覆盖人类 peek；人类后用不覆盖 AI peek。
-	g = await begin_discard({Items.BRONZE: 2}, {Items.BRONZE: 1}, [9, 9])
+	g = await begin_discard({Items.BRONZE: 2}, {Items.BRONZE: 1}, [900, 900])
 	override_hands(STD_PLAYER, 105, STD_AI, 21)
 	var live0: Array = g.wall.live.duplicate()
 	top = [live0[0], live0[1]]
@@ -619,7 +619,7 @@ func scenario_unavailable() -> void:
 	print("[6] 不可用：立直后 / 杠补摸 / 鸣牌后 / 有和牌机会 / 对手回合 / 立直选牌")
 	var g: Round = await begin_discard(
 		{Items.GLASSES: 1, Items.BRONZE: 1, Items.RADIO: 1, Items.MAGNET: 1, Items.AMULET: 1, Items.BANDAGE: 1},
-		{Items.BRONZE: 1}, [9, 9])
+		{Items.BRONZE: 1}, [900, 900])
 	var v := g.view(0)
 	same(opts(v), [Items.GLASSES, Items.BRONZE, Items.RADIO, Items.AMULET, Items.BANDAGE], "正常摸牌后出牌前 5 件可用（磁铁无目标）")
 	check(item_button(Items.MAGNET).disabled, "无目标的磁铁置灰")
@@ -721,7 +721,7 @@ func scenario_unavailable() -> void:
 # ——— 场景 7：跨局携带、护身符生效标记、结算“受到 4 点伤害”、下一局 ———
 func scenario_carry() -> void:
 	print("[7] 跨局：道具/生效护身符携带、和牌结算、下一局")
-	var g: Round = await begin_discard({Items.AMULET: 1, Items.BANDAGE: 1}, {Items.BRONZE: 1, Items.RADIO: 1}, [8, 10], [true, false], 2)
+	var g: Round = await begin_discard({Items.AMULET: 1, Items.BANDAGE: 1}, {Items.BRONZE: 1, Items.RADIO: 1}, [800, 1000], [true, false], 2)
 	override_hands(TSUMO_PLAYER, 97, STD_AI, 21)
 	var v := g.view(0)
 	check(v.offer.has("action"), "自摸和牌机会出现")
@@ -735,25 +735,25 @@ func scenario_carry() -> void:
 	var s: Dictionary = v.settlement
 	var r: Dictionary = v.result
 	check(not r.is_empty() and r.winner == 0 and r.action == &"tsumo", "我方自摸")
-	same(r.damage, 4, "result.damage=4（原始伤害）")
-	same(s.raw_damage, 4, "settlement.raw_damage=4")
-	same(s.damage, 4, "settlement.damage=4（无护身符抵消）")
+	same(r.damage, 200, "result.damage=200cc（原始伤害）")
+	same(s.raw_damage, 200, "settlement.raw_damage=200")
+	same(s.damage, 200, "settlement.damage=200（无护身符抵消）")
 	check(s.guard_used == false, "guard_used=false")
-	same(s.after, [10, 6], "结算后生命 [10,6]")
-	same(s.paid, 2, "回收立直注 2")
-	same(s.recovered, 2, "实收 2")
+	same(s.after, [1000, 800], "结算后生命 [1000,800]")
+	same(s.paid, 200, "回收立直注 200cc")
+	same(s.recovered, 200, "实收 200cc")
 	same(s.pool, 0, "立直注池清零")
 	same(s.next_dealer, 0, "庄家连庄")
 	same(s.outcome, &"continue", "对局继续")
-	same(g.life, [10, 6], "game.life=[10,6]")
+	same(g.life, [1000, 800], "game.life=[1000,800]")
 	same(g.pool, 0, "game.pool=0")
 	check(g.amulet == [true, false], "未受伤时生效护身符保留")
 	check(find_label("我方和牌") != null, "结算标题“我方和牌”")
 	check(find_label("我方连庄") != null, "结算庄家提示“我方连庄”")
-	check(find_label("我方   8 → 10") != null, "我方 8 → 10")
-	check(find_label("对手   10 → 6") != null, "对手 10 → 6")
-	check(find_label("受到 4 点伤害") != null, "对手受到 4 点伤害（仅原始伤害，不重复扣）")
-	check(find_label("回收立直注 2") != null, "和牌者回收立直注 2")
+	check(find_label("我方   800 → 1000") != null, "我方 800 → 1000")
+	check(find_label("对手   1000 → 800") != null, "对手 1000 → 800")
+	check(find_label("受到 200 cc 伤害") != null, "对手受到 200cc 伤害（仅原始伤害，不重复扣）")
+	check(find_label("回收立直注 200cc") != null, "和牌者回收立直注 200cc")
 	check(find_label("已清空") != null, "立直注已清空")
 	same(item_button(Items.AMULET).text, "护符生效中", "跨局前护身符仍显示生效中")
 	same(opponent_label().text, "对手 铜镜 收音", "对手道具栏显示 铜镜 收音")
@@ -787,12 +787,12 @@ func scenario_carry() -> void:
 func scenario_ai() -> void:
 	print("[8] AI 道具：绷带 / 磁铁→磁铁 与可读提示")
 	# 8a AI 绷带：对手 5 血、持绷带+已生效护身符；我方打出一张后 AI 过牌摸牌→绷带→舍牌。
-	var g: Round = await begin_discard({}, {Items.BANDAGE: 1, Items.AMULET: 1}, [9, 5], [false, true])
+	var g: Round = await begin_discard({}, {Items.BANDAGE: 1, Items.AMULET: 1}, [900, 500], [false, true])
 	override_hands(STD_PLAYER, 105, STD_AI, 21)
 	check(table.pieces.get(105) != null, "手牌 105 已绘制")
 	(table.pieces[105] as Button).pressed.emit()
 	check(await wait_until(func(): return g.view(0).actor == 0 or g.phase == Round.Phase.END), "AI 连续动作后回到己方响应")
-	same(g.life, [9, 6], "AI 绷带：对手生命 5 → 6")
+	same(g.life, [900, 700], "AI 绷带：对手生命 500 → 700")
 	same(g.items[1][5], 0, "AI 绷带消耗")
 	same(g.items[1][4], 1, "AI 绷带后护身符保留")
 	check(g.amulet == [false, true], "AI 生效护身符保留")
@@ -808,7 +808,7 @@ func scenario_ai() -> void:
 	await shot("items_ai_notice")
 
 	# 8b AI 磁铁→磁铁：AI 持磁铁+绷带（满血不能绷带），夺走我方磁铁。
-	g = await begin_discard({Items.MAGNET: 1}, {Items.MAGNET: 1, Items.BANDAGE: 1}, [12, 12])
+	g = await begin_discard({Items.MAGNET: 1}, {Items.MAGNET: 1, Items.BANDAGE: 1}, [2000, 2000])
 	override_hands(STD_PLAYER, 105, STD_AI, 21)
 	same(opponent_label().text, "对手 磁铁 绷带", "AI 使用前持有 磁铁 绷带")
 	check(not item_button(Items.MAGNET).disabled, "AI 使用前我方磁铁可点")
@@ -824,5 +824,5 @@ func scenario_ai() -> void:
 	same(item_button(Items.MAGNET).text, "—", "我方磁铁格变为 —")
 	same(opponent_label().text, "对手 磁铁 绷带", "AI 道具栏保持 磁铁 绷带")
 	check(history_has(&"item", 1, Items.MAGNET), "history 记录 AI 磁铁")
-	same(g.life, [12, 12], "AI 磁铁未改变生命")
+	same(g.life, [2000, 2000], "AI 磁铁未改变生命")
 	check(playable().is_empty(), "AI 舍牌后己方无手牌可点（响应阶段）")

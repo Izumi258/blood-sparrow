@@ -10,6 +10,7 @@ const Round = preload("res://rules/round.gd")
 const Duel = preload("res://rules/match.gd")
 const Opponent = preload("res://rules/opponent.gd")
 const Hand = preload("res://rules/hand.gd")
+const Score = preload("res://rules/score.gd")
 
 # 13 张听牌手：四刻子 + 单骑。
 const TEN13A := [0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16]        # 一万~四万刻 + 五万单骑，听五万(kind4)
@@ -186,7 +187,7 @@ func set_state(g: Round, seat: int, hand: Array, drawn: int, other: Array, live:
 	g.ippatsu = [false, false]
 	g.missed = [false, false]
 	g.declaring = -1
-	g.life = [12, 12]
+	g.life = [2000, 2000]
 	g.pool = 0
 	g.result = {}
 	g.settlement = {}
@@ -274,7 +275,7 @@ func uncalled_keeps_x() -> void:
 	eq(g.riichi, [true, false], "立直成立")
 	eq(g.double_riichi, [true, false], "首张舍牌双立直")
 	eq(g.first_riichi, [1, -1], "首次立直舍牌序号 1")
-	eq(g.life, [11, 12], "立直扣 1 点")
+	eq(g.life, [1900, 2000], "立直扣 100cc")
 	eq(g.pool, 1, "立直棒入池")
 	eq(g.declaring, -1, "响应结束")
 	eq(g.drawn, 61, "对家摸 61")
@@ -567,8 +568,10 @@ func declaration_ron_ended() -> void:
 	eq(g.ippatsu, [false, false], "无一发")
 	eq(g.declaring, -1, "declaring 复位")
 	eq(g.pool, 0, "未扣立直棒")
-	eq(g.life[1], 12, "放铳者不加分")
-	eq(g.life[0], 12 - int(g.result.get("damage", 0)), "宣言者按原始伤害扣血")
+	eq(g.life[1], 2000, "放铳者不加分")
+	var damage: int = g.result.get("damage", 0)
+	var kept: bool = g.result.get("limit", &"") in [&"baiman", &"sanbaiman", &"yakuman"]
+	eq(g.life[0], maxi(Score.KEEP, 2000 - damage) if kept else 2000 - damage, "宣言者按原始伤害扣血（役满保底）")
 	var st: Dictionary = g.settlement
 	eq(st.get("outcome"), &"continue", "结算 outcome")
 	eq(st.get("paid"), 0, "未动立直棒")
@@ -689,7 +692,7 @@ func two_seats_independent() -> void:
 	eq(g.riichi_tile, [52, 62], "riichi_tile 独立保持")
 	eq(g.rivers, [[52, 61, 63, 65], [60, 62, 64, 66]], "两行牌河")
 	eq(g.pool, 2, "两根立直棒")
-	eq(g.life, [11, 11], "两家各扣 1 点")
+	eq(g.life, [1900, 1900], "两家各扣 100cc")
 	check_view(g, "two/end")
 
 
@@ -726,11 +729,13 @@ func riichi_ron_and_advance_reset() -> void:
 	eq(g.rivers, [[52], [17]], "牌河保留")
 	eq(g.riichi, [true, false], "已成立立直保持")
 	eq(g.pool, 0, "立直棒归还/支出后为 0")
-	eq(g.life[0], 12, "赢家收回立直棒后满血")
-	eq(g.life[1], 12 - int(g.result.get("damage", 0)), "放铳者扣伤害")
+	eq(g.life[0], 2000, "赢家收回立直棒后满血")
+	var damage: int = g.result.get("damage", 0)
+	var kept: bool = g.result.get("limit", &"") in [&"baiman", &"sanbaiman", &"yakuman"]
+	eq(g.life[1], maxi(Score.KEEP, 2000 - damage) if kept else 2000 - damage, "放铳者扣伤害（役满保底）")
 	var st: Dictionary = g.settlement
-	eq(st.get("paid"), 1, "付出立直棒 1")
-	eq(st.get("recovered"), 1, "回收立直棒 1")
+	eq(st.get("paid"), 100, "付出立直棒 100cc")
+	eq(st.get("recovered"), 100, "回收立直棒 100cc")
 	eq(st.get("outcome"), &"continue", "结算 outcome=continue")
 	check_view(g, "def-ron/end")
 	var old_seed := duel.round_seed
@@ -811,7 +816,7 @@ func retry_reset_and_reproduce() -> void:
 	eq(r.rivers, [[], []], "被碰后 retry 复位 rivers")
 	eq(r.discards, [[], []], "被碰后 retry 复位 discards")
 	eq(r.melds, [[], []], "被碰后 retry 复位 melds")
-	eq(r.life, [12, 12], "被碰后 retry 复位 life")
+	eq(r.life, [2000, 2000], "被碰后 retry 复位 life")
 	eq(r.pool, 0, "被碰后 retry 复位 pool")
 	eq(r.riichi, [false, false], "被碰后 retry 复位 riichi")
 	eq(r.double_riichi, [false, false], "被碰后 retry 复位 double_riichi")
@@ -833,7 +838,7 @@ func retry_reset_and_reproduce() -> void:
 	eq(r.rivers, [[], []], "END retry 复位 rivers")
 	eq(r.riichi, [false, false], "END retry 复位 riichi")
 	eq(r.phase, Round.Phase.SELECT, "END retry 回到选牌")
-	eq(r.life, [12, 12], "END retry 复位 life")
+	eq(r.life, [2000, 2000], "END retry 复位 life")
 	eq(r.pool, 0, "END retry 复位 pool")
 	check_view(r, "end-retry")
 
@@ -886,7 +891,7 @@ func rejections_no_side_effects() -> void:
 	# 生命不足不可宣言。
 	g = fresh(26)
 	set_state(g, 0, TEN13A + [52], 52, JUNK13, [60, 61, 62, 63, 64, 65])
-	g.life = [1, 12]
+	g.life = [100, 2000]
 	check(not g.act(0, &"riichi", 52), "生命不足不可宣言")
 	eq(g.sideways, [[], []], "生命不足无 sideways")
 	eq(g.riichi_tile, [-1, -1], "生命不足无 riichi_tile")

@@ -35,7 +35,7 @@ func run() -> void:
 	var level: float = sfx.music.volume_db
 	var track: String = sfx.music_path
 	var before_cue := {"rivers": [[],[]], "melds": [[],[]], "remaining": 36, "actor": 0,
-		"riichi": [false,false], "life": [12,12], "phase": Round.Phase.SELECT, "result": {}}
+		"riichi": [false,false], "life": [2000,2000], "phase": Round.Phase.SELECT, "result": {}}
 	var after_cue := before_cue.duplicate(true)
 	after_cue.melds[0] = [{"action": &"pon", "tiles": [1,2,3], "claimed": 0}]
 	var keys := Sfx.cues(before_cue, after_cue).map(func(cue): return String(cue.key))

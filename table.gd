@@ -428,7 +428,7 @@ func advance() -> void:
 func confirm_restart() -> void:
 	var dialog := ConfirmationDialog.new()
 	dialog.title = "重新开场"
-	dialog.dialog_text = "结束当前对战？生命恢复 12，立直注清零，道具重置并重新定庄。"
+	dialog.dialog_text = "结束当前对战？生命恢复 2000cc，立直注清零，道具重置并重新定庄。"
 	dialog.ok_button_text = "重新开场"
 	dialog.cancel_button_text = "继续对战"
 	dialog.confirmed.connect(func(): start(randi()))
@@ -991,11 +991,11 @@ func discard_canceling(id: int) -> void:
 func rules_dialog() -> void:
 	var dialog := AcceptDialog.new()
 	dialog.title = "规则与役种"
-	dialog.dialog_text = "1 番　立直、一发、门前清自摸和、断幺九、役牌、平和、一杯口\n　　　海底摸月、河底捞鱼、岭上开花、抢杠\n2 番　七对子、对对和\n混一色 3 番、清一色 6 番，副露各减 1 番。\n役满　国士无双、四暗刻、大三元、小四喜、大四喜\n　　　字一色、清老头、绿一色、九莲宝灯、四杠子\n\n宝牌、赤五和里宝牌不能单独成役。振听时仍可自摸。\n立直押 1 点生命，立直后只能摸切、和牌或进行符合限制的暗杠。"
-	dialog.dialog_text += "\n双立直 2 番：本人首次舍牌宣告，之前双方均未吃、碰、杠。\n不叠加普通立直，同样押 1 点生命。"
+	dialog.dialog_text = "1 番　立直、一发、门前清自摸和、断幺九、役牌、平和、一杯口\n　　　海底摸月、河底捞鱼、岭上开花、抢杠\n2 番　七对子、对对和、三暗刻、三色同顺、一气通贯、三色同刻、三杠子\n　　　小三元、混老头、混全带幺九（副露 1 番）\n3 番　二杯口、纯全带幺九（副露 2 番）\n混一色 3 番、清一色 6 番，副露各减 1 番。\n役满　国士无双、四暗刻、大三元、小四喜、大四喜\n　　　字一色、清老头、绿一色、九莲宝灯、四杠子\n\n符数：底符 20，门清荣和 +10、自摸 +2，役牌雀头、嵌张、边张、单骑各 +2，\n刻子按明暗与幺九累加，平和自摸 20 符、平和荣和 30 符。\n点数：基本点 = 符 × 2^(2+番)，满贯 2000、跳满 3000、倍满 4000、\n三倍满 6000、役满 8000。庄家荣和 ×6、闲家荣和 ×4，自摸由对手付 ×2。\n宝牌、赤五和里宝牌不能单独成役。振听时仍可自摸。\n立直押 100cc，立直后只能摸切、和牌或进行符合限制的暗杠。"
+	dialog.dialog_text += "\n双立直 2 番：本人首次舍牌宣告，之前双方均未吃、碰、杠。\n不叠加普通立直，同样押 100cc。"
 	dialog.dialog_text += "\n立直宣言牌横放在牌河；若宣言牌被吃、碰、明杠，本人下一张舍牌也横放。"
-	dialog.dialog_text += "\n\n和牌者收回全部立直注，生命上限 12。庄家和牌多造成 1 点伤害。\n流局时独自未听扣 2，双方未听各扣 1，立直注留到下一局。\n生命归零即出局，双方同时归零则重赛。"
-	dialog.dialog_text += "\n\n道具规则\n开局双方各补 2 件；每种最多 2 件、每方最多 6 件；已有道具与生效护身符带入下一局。道具公开，查看结果仅使用者可见。\n正常摸牌后、出牌前可用 1 件；立直后不可主动使用；和牌优先于道具；杠后补摸、吃碰杠后本次出牌不能用。\n老花镜：查看对手手牌，持续到本次出牌结束。\n铜镜：查看常规牌墙顶 2 张。\n收音机：得知对手当前向听数。\n磁铁：从对手随机夺取 1 件（受双方上限限制）；护身符：抵消本局下一次和牌伤害 2 点后消失，不叠加；绷带：恢复 1 点生命，不超过 12。"
+	dialog.dialog_text += "\n\n满血 2000cc，每 1000 点伤害抽 100cc；倍满以上最多抽到剩 100cc。\n和牌者收回全部立直注，生命最多回到 2000cc。\n流局时独自未听扣 200cc，双方未听各扣 100cc，立直注留到下一局。\n生命归零即出局，双方同时归零则重赛。"
+	dialog.dialog_text += "\n\n道具规则\n开局双方各补 2 件；每种最多 2 件、每方最多 6 件；已有道具与生效护身符带入下一局。道具公开，查看结果仅使用者可见。\n正常摸牌后、出牌前可用 1 件；立直后不可主动使用；和牌优先于道具；杠后补摸、吃碰杠后本次出牌不能用。\n老花镜：查看对手手牌，持续到本次出牌结束。\n铜镜：查看常规牌墙顶 2 张。\n收音机：得知对手当前向听数。\n磁铁：从对手随机夺取 1 件（受双方上限限制）；护身符：抵消本局下一次和牌伤害 300cc 后消失，不叠加；绷带：恢复 200cc 生命，不超过 2000cc。"
 	dialog.dialog_text += "\n\n当前种子：%d（第 %d 局）" % [duel.round_seed, duel.number]
 	dialog.ok_button_text = "知道了"
 	dialog.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -1033,7 +1033,9 @@ func report_dialog() -> void:
 
 func show_win(r: Dictionary) -> void:
 	var winner := "我方" if r.winner == 0 else "对手"
-	var total := "役满" if r.yakuman else "%d 番" % r.han
+	var total := "役满" if r.yakuman else "%d 番 %d 符" % [r.han, int(r.get("fu", 0))]
+	if r.has("points"):
+		total += " %d 点" % r.points
 	var names := PackedStringArray()
 	for name in r.yaku:
 		names.append(name if r.yakuman else "%s %d" % [name, r.yaku[name]])
@@ -1056,9 +1058,10 @@ func show_win(r: Dictionary) -> void:
 
 
 func life_bar(value: int, x: int, y: int) -> void:
-	var color := Color("ee8267") if value <= 3 else GOLD
-	for i in 12:
-		panel(Rect2(x + 14 * i, y, 11, 6), color if i < value else INK, 2)
+	var color := Color("ee8267") if value <= 300 else GOLD
+	var filled := ceili(clampf(value,0,2000) / 100.0)
+	for i in 20:
+		panel(Rect2(x + 10 * i, y, 8, 6), color if i < filled else INK, 2)
 
 
 func show_settlement(v: Dictionary) -> void:
@@ -1080,24 +1083,24 @@ func show_settlement(v: Dictionary) -> void:
 		if v.result.is_empty():
 			detail = "听牌" if v.tenpai[seat] else "未听"
 		elif seat == v.result.winner:
-			detail = "回收立直注 %d" % s.paid
+			detail = "回收立直注 %dcc" % s.paid
 			if s.paid > s.recovered:
 				detail += "（溢出 %d）" % (s.paid - s.recovered)
 		else:
 			# 有效伤害取 settlement.damage（已扣除护身符）；result.damage 是原始伤害，不再重复扣减。
 			var raw: int = int(s.get("raw_damage", v.result.damage))
 			var effective: int = int(s.get("damage", v.result.damage))
-			detail = "受到 %d 点伤害" % effective
+			detail = "受到 %d cc 伤害" % effective
 			if s.get("guard_used", false) == true:
-				# 抵消数按实际生效值写（原伤害 1 点时只抵消 1，不写成抵消 2）。
-				var offset: int = mini(2, raw - effective)
-				detail = "受到 %d 点伤害（护身符抵消 %d，原 %d）" % [effective, offset, raw]
+				# 抵消数按实际生效值写，最多 300cc。
+				var offset: int = mini(300, raw - effective)
+				detail = "受到 %d cc（护身符抵消 %d，原 %d）" % [effective, offset, raw]
 				detail_px = 14
 		var x: int = 253 + seat * 270
 		label(name_text + "   " + delta, x, 620, 270, 22, TEXT)
 		label(detail, x, 661, 270, detail_px, MUTED)
 	label("立直注", 792, 620, 160, 17, MUTED)
-	var pot := "留存 %d" % v.pool if more else "重开清零"
+	var pot := "留存 %dcc" % (v.pool * 100) if more else "重开清零"
 	label(pot if v.result.is_empty() else "已清空", 792, 657, 160, 17, GOLD)
 	if more:
 		button("下一局", Rect2(972, 624, 226, 60), advance, GOLD, INK, 20)
@@ -1121,7 +1124,7 @@ func draw_board(v: Dictionary) -> void:
 		icon(&"restart", Vector2(1188,10), "重新开始整场", confirm_restart)
 	icon(&"settings", Vector2(1230,10), "设置（Esc）", settings_dialog)
 	if v.phase != Round.Phase.END:
-		var info := label("东场  第 %d 局   ·   立直注 %d   ·   牌墙 %d" % [duel.number, v.pool, v.remaining],
+		var info := label("东场  第 %d 局   ·   立直注 %dcc   ·   牌墙 %d" % [duel.number, v.pool * 100, v.remaining],
 			18, 664, 360, 13, Color("ff9976") if v.remaining <= 4 else MUTED)
 		info.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 
@@ -1130,7 +1133,7 @@ func draw_board(v: Dictionary) -> void:
 		var state := "宣告中" if v.declaring == seat else ("立直" if v.riichi[seat] else "")
 		if v.double_riichi[seat]:
 			state = "双立直"
-		status.append("%s  %d命  %s" % ["东" if v.dealer == seat else "南", v.life[seat], state])
+		status.append("%s  %dcc  %s" % ["东" if v.dealer == seat else "南", v.life[seat], state])
 	# 左上空区自上而下：对手状态(102..131) → 血条(136..142) → 已封存(142..160) → 对手道具栏(164..188) → 分隔线(188)。
 	label(status[1], 48, 102, 212, 17, GOLD)
 	preload("res://blood_jar.gd").mount(layer, 1, v.life[1])
