@@ -200,6 +200,29 @@ func check_choices() -> void:
 		(table.pieces[id] as Button).pressed.emit()
 	check(game.rinshan and playable().size() == 11 and game.wall.kans == 1, "点满三张后明杠并打岭上牌")
 
+	# 暗杠：同一个“杠”入口也要按实际选项提交 ankan，不能误提交成明杠。
+	table.start(2, false)
+	game = table.game
+	game.phase = Round.Phase.DISCARD
+	game.actor = 0
+	game.hands[0] = [0, 1, 2, 3, 8, 12, 16, 20, 24, 28, 48, 52, 56, 60]
+	game.drawn = 60
+	table.refresh()
+	var ankan := -1
+	for i in game.view(0).options.size():
+		if game.view(0).options[i].action == &"ankan":
+			ankan = i
+			break
+	check(ankan >= 0, "四张同牌可暗杠")
+	if ankan >= 0:
+		var use: Array = game.view(0).options[ankan].use
+		find_button("杠").pressed.emit()
+		check(table.meld_pick.get("need") == 4, "暗杠需要点四张手牌")
+		for id in use:
+			(table.pieces[id] as Button).pressed.emit()
+		check(game.rinshan and game.wall.kans == 1, "点满四张后完成暗杠并补摸")
+		check(game.melds[0].size() == 1 and game.melds[0][0].action == &"ankan", "副露记录为暗杠")
+
 	# 吃：点两张手牌即完成，不必先选具体顺子。
 	table.start(2, false)
 	game = table.game

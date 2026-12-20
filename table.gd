@@ -934,7 +934,8 @@ func pick_meld_tile(id: int) -> void:
 		use.sort()
 		if use == want:
 			meld_pick = {}
-			submit(action, index)
+			# “杠”按钮只是统一入口，必须提交匹配选项的真实动作（明杠/暗杠/加杠）。
+			submit(game.view(0).options[index].action, index)
 			return
 	meld_pick.ids = []
 	notice_text = "这几张牌不能组成" + ("杠" if action == &"kan" else NAMES[action])
