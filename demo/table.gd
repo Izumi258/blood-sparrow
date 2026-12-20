@@ -231,10 +231,12 @@ func draw_board(v: Dictionary) -> void:
 			var key = "back%d" % i if known.is_empty() else known[i]
 			var id: int = -1 if known.is_empty() else known[i]
 			bind_piece(key, desk.upright(id, (i-(v.other_count-1)*0.5)*desk.PITCH, -0.280))
+	# 封存牌放在左下桌角，四张横向一排；避开左侧道具带与近端手牌。
 	for i in v.sealed.size():
 		var id: int = v.sealed[i]
-		bind_piece(id, desk.flat(id, -0.305, 0.025+i*0.031))
-	label("我的封存", 60,330,120,12,MUTED)
+		bind_piece(id, desk.flat(id, -0.282+i*0.023, 0.250))
+	var sealed_caption := desk.camera.unproject_position(Vector3(-0.282,desk.HALF,0.195))
+	label("我的封存", int(sealed_caption.x)-70,int(sealed_caption.y),70,12,MUTED)
 	for seat in 2:
 		draw_row(v.rivers[seat], v.sideways[seat], seat)
 		draw_groups(v.melds[seat], seat)

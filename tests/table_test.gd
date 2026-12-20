@@ -633,6 +633,24 @@ func check_projection(seed_value: int) -> void:
 	g.last_discard = available[19]
 	table.refresh()
 	var desk = table.get_node("Desk")
+	# 四张封存牌在左下桌角横向排列，不再沿左侧边带纵放。
+	var sealed_positions := []
+	for id in view.sealed:
+		sealed_positions.append(desk.bindings[table.pieces[id]].position)
+	check(sealed_positions.size() == 4, "封存四张都摆上桌")
+	if sealed_positions.size() == 4:
+		check(sealed_positions[0].x < -0.27 and sealed_positions[0].z > 0.23, "封存牌位于左下桌角")
+		var horizontal := true
+		var on_screen := true
+		for i in range(1,sealed_positions.size()):
+			horizontal = horizontal and sealed_positions[i].x > sealed_positions[i-1].x
+			horizontal = horizontal and is_equal_approx(sealed_positions[i].z,sealed_positions[0].z)
+		for id in view.sealed:
+			var rect: Rect2 = table.pieces[id].get_rect()
+			on_screen = on_screen and rect.position.x >= 0.0 and rect.position.y >= 0.0
+			on_screen = on_screen and rect.end.x <= table.layer.size.x and rect.end.y <= table.layer.size.y
+		check(horizontal, "封存牌从左到右横排且同一纵坐标")
+		check(on_screen, "四张封存牌都完整落在屏幕内")
 	var meter = desk.meter
 	var near = meter.displays[0]
 	var far = meter.displays[1]
