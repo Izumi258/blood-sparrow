@@ -57,10 +57,6 @@ static func _width(table, text: String, px: int) -> float:
 	return font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
 
 
-static func _counts(view: Dictionary, actor: int) -> Array:
-	return view.get("items", []) if actor == 0 else view.get("other_items", [])
-
-
 # 对手道具栏文本：公开库存（种类+数量）与已激活护身符标记；放得下时加“对手 ”前缀。
 static func opponent_text(table, v: Dictionary) -> String:
 	var counts: Array = v.get("other_items", [])
@@ -123,73 +119,6 @@ static func _own_tip(key: StringName, count: int, active: bool, usable: bool) ->
 	return tip
 
 
-static func _used_key(before: Dictionary, after: Dictionary, actor: int) -> StringName:
-	var b: Array = _counts(before, actor)
-	var a: Array = _counts(after, actor)
-	for k in Items.KEYS.size():
-		if k < b.size() and k < a.size() and int(a[k]) < int(b[k]):
-			return Items.KEYS[k]
-	# 磁铁偷同种道具（磁铁→磁铁）时己方该种库存净变化为 0；改看对手库存是否恰好少 1 件。
-	var ob: Array = _counts(before, 1 - actor)
-	var oa: Array = _counts(after, 1 - actor)
-	for k in Items.KEYS.size():
-		if k < ob.size() and k < oa.size() and int(oa[k]) == int(ob[k]) - 1:
-			return Items.MAGNET
-	return &""
-
-
-static func _stolen_key(before: Dictionary, after: Dictionary, actor: int) -> StringName:
-	var b: Array = _counts(before, actor)
-	var a: Array = _counts(after, actor)
-	for k in Items.KEYS.size():
-		if k < b.size() and k < a.size() and int(a[k]) > int(b[k]):
-			return Items.KEYS[k]
-	# 磁铁→磁铁：己方净变化为 0，从对手库存减少推断被夺走的种类。
-	var ob: Array = _counts(before, 1 - actor)
-	var oa: Array = _counts(after, 1 - actor)
-	for k in Items.KEYS.size():
-		if k < ob.size() and k < oa.size() and int(oa[k]) == int(ob[k]) - 1:
-			return Items.KEYS[k]
-	return &""
-
-
-# 根据使用道具前后的视图差生成效果提示；AI 使用情报类道具时不泄漏具体牌值/向听数。
-static func notice(before: Dictionary, after: Dictionary, actor: int) -> String:
-	var key := _used_key(before, after, actor)
-	if key == &"":
-		return ""
-	var text := ("使用 " if actor == 0 else "对手使用 ") + Items.display(key) + "："
-	match key:
-		&"bandage":
-			text += "生命 %d → %d" % [int(before.life[actor]), int(after.life[actor])]
-		&"amulet":
-			text += "已生效，下次受伤 -2"
-		&"glasses":
-			if actor == 0:
-				text += "查看对手手牌（持续到本次出牌）"
-			else:
-				text += "查看你的手牌（持续到本次出牌）"
-		&"bronze":
-			if actor == 0:
-				text += "牌墙顶 → " + _face_list(after.get("peek", []))
-			else:
-				text += "查看了牌墙顶 2 张"
-		&"radio":
-			if actor == 0:
-				text += "对手当时 %d 向听" % int(after.get("radio", {}).get("shanten", 0))
-			else:
-				text += "得知了你的向听数"
-		&"magnet":
-			var stolen := _stolen_key(before, after, actor)
-			if stolen != &"":
-				text += ("从对手处获得 " if actor == 0 else "夺走了 ") + Items.display(stolen)
-			else:
-				text += "从对手处夺取了 1 件道具"
-		_:
-			return ""
-	return text
-
-
 # 情报条文本：仅使用己方视图中的 glimpse/peek/radio；三件道具可能同时在场。
 static func intel_text(v: Dictionary) -> String:
 	var parts := PackedStringArray()
@@ -242,6 +171,9 @@ static func bars(table, v: Dictionary) -> void:
 			olabel.name = "OpponentItems"
 			olabel.mouse_filter = Control.MOUSE_FILTER_PASS
 			olabel.tooltip_text = _opponent_tip(v)
+	# 三维牌桌把道具摆到桌面槽位，按钮由三维版按槽位创建，这里不再画左侧按钮栏。
+	if table.item_slots_on_table():
+		return
 	for k in Items.KEYS.size():
 		var key: StringName = Items.KEYS[k]
 		var count: int = int(v.items[k]) if k < v.items.size() else 0

@@ -3,6 +3,7 @@ extends SceneTree
 # 对局界面精简：顶栏只剩右上角三个自绘图标，名字与封存数不再上屏，
 # 对局信息落在左下角，对手道具与己方一样摆到桌上，役种表/试玩记录/语音收进设置。
 const Playtest = preload("res://rules/playtest.gd")
+const Items = preload("res://rules/items.gd")
 var failures := 0
 var checks := 0
 
@@ -97,9 +98,14 @@ func run() -> void:
 	table.game.amulet = [false,true]
 	table.refresh()
 	await process_frame
-	check(tray.opponent_models[0].visible and tray.opponent_models[2].visible, "对手持有道具摆上桌")
-	check(not tray.opponent_models[1].visible, "对手空槽不摆模型")
-	check(tray.opponent_models[4].visible, "对手护身符生效中仍保留模型")
+	check(tray.opponent_models[0].get_meta("key", &"") == Items.GLASSES and tray.opponent_models[0].visible,
+		"对手持有道具摆上桌")
+	check(tray.opponent_models[1].get_meta("key", &"") == Items.RADIO
+		and tray.opponent_models[2].get_meta("key", &"") == Items.RADIO, "对手重复铜镜分占两格")
+	check(tray.opponent_models[3].get_meta("key", &"") == Items.AMULET and tray.opponent_models[3].visible,
+		"对手护身符生效中仍占一格")
+	check(tray.opponent_models[4].get_meta("key", &"") == &"" and not tray.opponent_models[4].visible,
+		"对手空槽不摆模型")
 	# ——— 设置的三个入口：齿轮图标打开设置 ———
 	gear = find_icon(table, "设置（Esc）")
 	check(gear != null, "刷新后设置图标仍在")

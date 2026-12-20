@@ -2,6 +2,7 @@ extends "res://table.gd"
 
 var desk := preload("res://demo/desk.gd").new()
 var tray := preload("res://demo/item_tray.gd").new()
+const Items = preload("res://rules/items.gd")
 var latest := -1
 var seen_riichi := [false, false]
 # 画布背景模式下根画布会被画在三维之后，界面必须放进独立画布层才能压在牌桌上方。
@@ -398,6 +399,11 @@ func shows_opponent_items() -> bool:
 	return false
 
 
+# 三维牌桌把道具摆到桌面槽位：按钮由 refresh 按槽内实际道具创建。
+func item_slots_on_table() -> bool:
+	return true
+
+
 # 立直提交那一拍：真实点棒从底部悬停棒的屏幕位置起飞，与二维层同一根衔接。
 func riichi_thrown() -> void:
 	if riichi_ui != null:
@@ -486,15 +492,22 @@ func refresh() -> void:
 	super()
 	var view := game.view(0)
 	tray.sync(view, game.items_enabled and view.phase != Round.Phase.END)
-	var slot := 0
-	for node in layer.get_children():
-		if node.has_meta("item_key"):
-			# 侧带槽位纵向间距约 40-50 像素，按钮高度 36，互不交叠也不压手牌。
-			node.size = Vector2(130,36)
-			node.position = desk.camera.unproject_position(desk.sockets[slot])-node.size*0.5
-			node.visible = game.phase != Round.Phase.END
-			tray.decorate(node, slot, view)
-			slot += 1
+	# 一格一件：按钮跟着槽内实际道具走，重复道具的第二个槽也能提交正确道具。
+	for i in tray.models.size():
+		var key: StringName = tray.key_at(i)
+		if key == &"":
+			continue
+		var usable: bool = key in view.get("item_options", []) and not riichi_armed
+		var callback: Callable = submit.bind(&"item", key) if usable else Callable()
+		# 侧带槽位纵向间距约 40-50 像素，按钮高度 36，互不交叠也不压手牌。
+		var node := button("", Rect2(Vector2.ZERO, Vector2(130,36)), callback,
+			Color.TRANSPARENT, Color.WHITE, 13, 0)
+		node.name = "Item_%d" % i
+		node.set_meta("item_key", key)
+		node.tooltip_text = "%s：%s" % [Items.display(key), Items.hint(key)]
+		node.visible = game.phase != Round.Phase.END
+		tray.decorate(node, i, view)
+		node.position = desk.camera.unproject_position(desk.sockets[i])-node.size*0.5
 	if layer.has_node("Guide"):
 		var guide := layer.get_node("Guide") as Label
 		guide.position = Vector2(18,107)

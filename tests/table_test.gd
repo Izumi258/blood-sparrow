@@ -634,7 +634,12 @@ func check_projection(seed_value: int) -> void:
 			check(rect.end.x < 440 if slots <= 3 else rect.position.x > 840, "左右道具避开近侧牌山")
 			check(not previous.intersects(child.get_rect()), "相邻道具点击范围不交叠")
 			previous = child.get_rect()
-	check(slots == 6, "六个道具槽")
+	# 一格一件：只有摆着道具的槽位才有按钮，按钮数跟着占用槽位走。
+	var filled := 0
+	for i in table.tray.models.size():
+		if table.tray.key_at(i) != &"":
+			filled += 1
+	check(slots == filled, "道具按钮与占用槽位一一对应")
 	# 对手和牌时展示列必须在远端，近端仍是我方摊开的手牌，两列不得重叠。
 	var win_ids := available.slice(40,54)
 	table.show_win({"winner":1,"hand":win_ids,"tile":win_ids[13],"yaku":{"断幺九":1},

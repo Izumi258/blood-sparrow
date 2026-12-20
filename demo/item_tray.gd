@@ -95,43 +95,79 @@ func build(root: Node3D, key: StringName) -> void:
 
 func mount(desk) -> void:
 	desk.add_child(self)
-	for i in Items.KEYS.size():
-		var model := Node3D.new()
-		add_child(model)
-		model.name = Items.KEYS[i]
-		model.position = desk.sockets[i] + Vector3(0,0,0.004)
-		model.scale = Vector3.ONE * ITEM_SCALE
-		build(model,Items.KEYS[i])
-		models.append(model)
+	# 每格只摆一件道具：同种道具有多件时依次占用后面的空格，槽位数即单方携带上限。
+	for i in desk.sockets.size():
+		var slot := Node3D.new()
+		add_child(slot)
+		slot.name = "Slot_%d" % i
+		slot.position = desk.sockets[i] + Vector3(0,0,0.004)
+		slot.scale = Vector3.ONE * ITEM_SCALE
+		slot.visible = false
+		slot.set_meta("key", &"")
+		models.append(slot)
 		# 对手道具是对称的一份实体：转 180° 面向对手，偏移取镜像值，视觉上与本方完全一致。
 		var far := Node3D.new()
 		add_child(far)
-		far.name = "Opponent_" + Items.KEYS[i]
+		far.name = "Opponent_%d" % i
 		far.rotation.y = PI
 		far.position = desk.opponent_sockets[i] + Vector3(0,0,-0.004)
 		far.scale = Vector3.ONE * OPPONENT_SCALE
-		build(far,Items.KEYS[i])
+		far.visible = false
+		far.set_meta("key", &"")
 		opponent_models.append(far)
+
+
+# 按件展开库存：同种道具重复时依次填进后续空格；生效中的护身符用完库存也占一格。
+func spread(counts: Array, active_amulet: bool, capacity: int) -> Array:
+	var out: Array = []
+	for k in Items.KEYS.size():
+		var n: int = int(counts[k]) if k < counts.size() else 0
+		for _copy in n:
+			out.append(Items.KEYS[k])
+	if active_amulet:
+		out.append(Items.AMULET)
+	return out.slice(0,capacity)
+
+
+func key_at(i: int) -> StringName:
+	return models[i].get_meta("key", &"")
+
+
+# 槽内道具变化时才重建模型，避免每次刷新都重新搭一遍。
+func fill(slot: Node3D, key: StringName) -> void:
+	if slot.get_meta("key", &"") == key:
+		return
+	for child in slot.get_children():
+		slot.remove_child(child)
+		child.queue_free()
+	slot.set_meta("key", key)
+	slot.visible = key != &""
+	if key != &"":
+		var model := Node3D.new()
+		slot.add_child(model)
+		build(model,key)
 
 
 func sync(view: Dictionary, enabled: bool) -> void:
 	visible = enabled
+	var own := spread(view.get("items", []), view.amulet[0], models.size())
 	for i in models.size():
-		var guarding: bool = Items.KEYS[i]==Items.AMULET and view.amulet[0]
-		models[i].visible = enabled and (view.items[i]>0 or guarding)
-	var counts: Array = view.get("other_items", [])
-	var amulets: Array = view.get("amulet", [false, false])
+		fill(models[i], own[i] if i < own.size() else &"")
+	# 生效中的护身符库存归零后仍保留模型，和己方一致。
+	var other := spread(view.get("other_items", []), view.amulet[1], opponent_models.size())
 	for i in opponent_models.size():
-		# 生效中的护身符库存归零后仍保留模型，和己方一致。
-		var active: bool = Items.KEYS[i]==Items.AMULET and amulets[1] == true
-		var count: int = int(counts[i]) if i < counts.size() else 0
-		opponent_models[i].visible = enabled and (count > 0 or active)
+		fill(opponent_models[i], other[i] if i < other.size() else &"")
 
 
 func decorate(node: Button, i: int, view: Dictionary) -> void:
-	var active: bool = Items.KEYS[i]==Items.AMULET and view.amulet[0]
-	var count := "×%d" % view.items[i] if view.items[i]>0 else ""
-	node.text = ("护" if active else "") + count
+	# 一格一件，数量不再写成 ×N；只有生效中的那件护身符带「护」字，库存护符不带。
+	var active := false
+	if view.amulet[0]:
+		for j in range(models.size()-1,-1,-1):
+			if key_at(j) == Items.AMULET:
+				active = j == i
+				break
+	node.text = "护" if active else ""
 	node.alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	node.add_theme_font_size_override("font_size",13)
 	node.add_theme_color_override("font_disabled_color",BONE if active else Color("a79884"))

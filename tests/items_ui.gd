@@ -358,10 +358,9 @@ func scenario_bandage() -> void:
 	same(item_button(Items.BANDAGE).text, "—", "绷带用尽后显示 —")
 	for key in Items.KEYS:
 		check(item_button(key).disabled, "使用后按钮置灰：" + str(key))
-	same(table.notice_text, "使用 绷带：生命 11 → 12", "绷带效果提示")
-	same(notice_label().text, "使用 绷带：生命 11 → 12", "提示显示在底部条")
-	check(intel_label() == null, "无情报时只显示提示")
-	check(notice_label().position.y >= 682.0 and notice_label().position.y + notice_label().size.y <= 718.0, "提示条位于 y682..718")
+	same(table.notice_text, "", "使用道具不再弹出效果提示")
+	check(notice_label() == null, "底部条不显示道具提示")
+	check(intel_label() == null, "无情报时底部条整个隐藏")
 	check(playable().size() == 14, "使用道具后仍可出牌（14 张）")
 	check(history_has(&"item", 0, Items.BANDAGE), "history 记录 [item, 0, bandage]")
 	await shot("items_notice")
@@ -383,7 +382,7 @@ func scenario_amulet_settlement() -> void:
 	same(g.items[0][4], 1, "护身符消耗 1 件")
 	same(item_button(Items.AMULET).text, "护符生效中", "护身符按钮显示生效标记")
 	check(item_button(Items.AMULET).disabled, "生效护身符按钮置灰")
-	same(table.notice_text, "使用 护身符：已生效，下次受伤 -2", "护身符效果提示")
+	same(table.notice_text, "", "护身符不弹提示")
 	check(g.view(0).item_used, "护身符使用后窗口关闭")
 
 	# 切到对手庄：玩家打出 56（6p），对手平和+断幺九荣和（原始 3 点），护身符抵消 2 → 有效 1。
@@ -439,7 +438,7 @@ func scenario_amulet_settlement() -> void:
 	check(await wait_until(func(): return g.view(0).actor == 0 or g.phase == Round.Phase.END), "AI 使用护身符后回到己方响应")
 	check(g.amulet == [false, true], "对手护身符已生效")
 	same(g.items[1][4], 0, "对手护身符库存归零")
-	same(table.notice_text, "对手使用 护身符：已生效，下次受伤 -2", "AI 护身符提示")
+	same(table.notice_text, "", "AI 使用护身符不弹提示")
 	same(opponent_label().text, "对手 护符生效中", "对手护身符库存 0 时道具栏仍显示生效中")
 	check(not opponent_label().text.contains("无道具"), "生效护身符存在时不显示无道具")
 	check(opponent_label().tooltip_text.contains("护身符") and opponent_label().tooltip_text.contains("生效中"), "对手道具栏 tooltip 标注护身符生效中")
@@ -464,7 +463,7 @@ func scenario_magnet() -> void:
 	# 用掉 1 件磁铁、夺回 1 件，己方总数不变（仍 2 件）。
 	same(_sum(after.items), 2, "磁铁后己方仍 2 件（用 1 夺 1）")
 	same(_sum(after.other_items), 2, "磁铁后对手共 2 件")
-	same(table.notice_text, "使用 磁铁：从对手处获得 " + Items.display(Items.KEYS[stolen]), "磁铁效果提示")
+	same(table.notice_text, "", "磁铁不弹提示")
 	check(history_has(&"item", 0, Items.MAGNET), "history 记录磁铁")
 	same(opponent_label().text, TableItems.opponent_text(table, after), "对手道具栏同步更新")
 	check(after.item_used and after.item_options.is_empty(), "磁铁使用后窗口关闭")
@@ -479,7 +478,7 @@ func scenario_magnet() -> void:
 	same(after.items, before.items, "磁铁→磁铁：己方库存净变化为 0（磁铁仍 1 件）")
 	same(after.other_items, [0, 0, 0, 0, 0, 0], "磁铁→磁铁：对手磁铁被夺走")
 	same(opponent_label().text, "对手 无道具", "对手道具栏变为无道具")
-	same(table.notice_text, "使用 磁铁：从对手处获得 磁铁", "磁铁→磁铁提示（人类）")
+	same(table.notice_text, "", "磁铁→磁铁不弹提示（人类）")
 	same(item_button(Items.MAGNET).text, "磁铁×1", "磁铁数量仍为 ×1")
 	check(item_button(Items.MAGNET).disabled, "磁铁使用后置灰")
 	check(history_has(&"item", 0, Items.MAGNET), "history 记录人类磁铁")
@@ -524,14 +523,13 @@ func scenario_intel() -> void:
 			check(node.disabled, "明牌 %d 不可点击" % id)
 			check(is_equal_approx(node.position.y, 86.0), "明牌 %d 位于 y=86" % id)
 			check(is_equal_approx(node.position.x, 342.0 + 36.0 * i), "明牌 %d 横向排布" % id)
-	same(table.notice_text, "使用 老花镜：查看对手手牌（持续到本次出牌）", "老花镜效果提示")
+	same(table.notice_text, "", "老花镜不弹提示")
 	same(intel_text(), "老花镜：对手手牌已明牌（持续到本次出牌）", "老花镜情报条文案")
-	check(notice_label() != null and intel_label() != null, "提示与情报同条显示")
-	if notice_label() != null and intel_label() != null:
-		check(notice_label().position.x < intel_label().position.x, "提示在左、情报在右")
+	check(intel_label() != null and notice_label() == null, "只显示情报、不再有提示")
+	if intel_label() != null:
 		check(intel_label().position.x + intel_label().size.x <= 80.0 + 1150.0, "情报条不溢出右缘")
-		check(notice_label().position.y >= 682.0 and intel_label().position.y >= 682.0, "情报条位于 y682 以下")
-		check(notice_label().position.y + notice_label().size.y <= 718.0 and intel_label().position.y + intel_label().size.y <= 718.0, "情报条不越过 y718")
+		check(intel_label().position.y >= 682.0, "情报条位于 y682 以下")
+		check(intel_label().position.y + intel_label().size.y <= 718.0, "情报条不越过 y718")
 	check(playable().size() == 14, "老花镜后仍可出牌")
 	await shot("items_glimpse")
 	# 出牌后明牌立即清除，恢复暗牌。
@@ -547,9 +545,9 @@ func scenario_intel() -> void:
 	v = g.view(0)
 	check(v.peek == top, "铜镜显示牌墙顶 2 张")
 	check(g.view(1).peek.is_empty(), "铜镜情报仅己方可见（对手视图 peek 为空）")
-	same(table.notice_text, "使用 铜镜：牌墙顶 → " + TableItems._face_list(top), "铜镜效果提示")
+	same(table.notice_text, "", "铜镜不弹提示")
 	same(intel_text(), "铜镜：牌墙顶 → " + TableItems._face_list(top), "铜镜情报条文案")
-	check(notice_label() != null and intel_label() != null, "铜镜提示与情报同时显示")
+	check(intel_label() != null and notice_label() == null, "只用情报条显示铜镜结果")
 	same(item_button(Items.BRONZE).text, "—", "铜镜用尽后显示 —")
 	check(item_button(Items.BRONZE).disabled, "铜镜使用后置灰")
 	check(playable().size() == 14, "铜镜后仍可出牌")
@@ -561,7 +559,7 @@ func scenario_intel() -> void:
 	check(await wait_until(func(): return g.view(0).actor == 0 or g.phase == Round.Phase.END), "对手过牌摸牌并舍牌")
 	same(g.view(0).peek, [top[1]], "对手摸走牌墙顶后铜镜更新为剩余 1 张")
 	same(intel_text(), "铜镜：牌墙顶 → " + TableItems._face_list([top[1]]), "铜镜情报随摸牌更新")
-	same(table.notice_text, "使用 铜镜：牌墙顶 → " + TableItems._face_list(top), "铜镜提示保留原始查看结果")
+	same(table.notice_text, "", "铜镜结果不额外弹提示")
 
 	# 5c 收音机：双方各自保留情报——人类先用，AI 过牌摸牌后用自己的收音机，不覆盖人类情报、不泄漏 AI 数值。
 	g = await begin_discard({Items.RADIO: 1}, {Items.RADIO: 1}, [9, 9])
@@ -571,7 +569,7 @@ func scenario_intel() -> void:
 	v = g.view(0)
 	same(v.radio, {"shanten": shanten}, "收音机显示对手向听数")
 	check(g.view(1).radio.is_empty(), "AI 尚未用收音机时对手视图 radio 为空")
-	same(table.notice_text, "使用 收音机：对手当时 %d 向听" % shanten, "收音机效果提示")
+	same(table.notice_text, "", "收音机不弹提示")
 	same(intel_text(), "收音机：对手当时 %d 向听" % shanten, "收音机情报条文案")
 	check(playable().size() == 14, "收音机后仍可出牌")
 	await shot("items_intel")
@@ -581,7 +579,7 @@ func scenario_intel() -> void:
 	same(g.view(0).radio, {"shanten": shanten}, "AI 用收音机后人类收音机情报保留原值")
 	var ai_shanten := int(Guide.shape(g.hands[0], g.melds[0]).x)
 	same(g.view(1).radio, {"shanten": ai_shanten}, "AI 拥有自己的收音机情报（不覆盖人类）")
-	same(table.notice_text, "对手使用 收音机：得知了你的向听数", "AI 收音机提示可读且不泄漏具体向听数")
+	same(table.notice_text, "", "AI 收音机不弹提示")
 	same(intel_text(), "收音机：对手当时 %d 向听" % shanten, "AI 用收音机后情报条仍显示人类向听")
 
 	# 5d 双方都用铜镜：AI 后用不覆盖人类 peek；人类后用不覆盖 AI peek。
@@ -597,7 +595,7 @@ func scenario_intel() -> void:
 	# AI 摸走 top[0]：人类 peek 更新为 [top[1]]；AI 用自己的铜镜看到 [top[1], live0[2]]，不覆盖人类。
 	same(g.view(0).peek, [top[1]], "AI 用铜镜后人类 peek 仍保留（并随 AI 摸牌更新为剩余顶牌）")
 	same(g.view(1).peek, [live0[1], live0[2]], "AI 拥有自己的铜镜情报（不覆盖人类）")
-	same(table.notice_text, "对手使用 铜镜：查看了牌墙顶 2 张", "AI 铜镜提示可读且不泄漏牌值")
+	same(table.notice_text, "", "AI 铜镜不弹提示")
 	same(intel_text(), "铜镜：牌墙顶 → " + TableItems._face_list([top[1]]), "AI 用铜镜后情报条仍显示人类铜镜结果")
 	# 己方过牌摸牌（摸走 live0[1]），再在出牌窗口用第二面铜镜：看到新的牌墙顶，AI 的 peek 不被覆盖。
 	check(g.view(0).can_pass, "AI 舍牌后己方处于响应阶段")
@@ -612,7 +610,7 @@ func scenario_intel() -> void:
 	item_button(Items.BRONZE).pressed.emit()
 	same(g.view(0).peek, [live0[2], live0[3]], "人类后用铜镜看到新的牌墙顶 2 张")
 	same(g.view(1).peek, [live0[2]], "人类用铜镜不覆盖 AI 的 peek（AI 跟随摸牌更新为剩余顶牌）")
-	same(table.notice_text, "使用 铜镜：牌墙顶 → " + TableItems._face_list([live0[2], live0[3]]), "人类第二次铜镜提示")
+	same(table.notice_text, "", "人类第二次铜镜不弹提示")
 	same(intel_text(), "铜镜：牌墙顶 → " + TableItems._face_list([live0[2], live0[3]]), "人类第二次铜镜情报条")
 
 
@@ -800,9 +798,8 @@ func scenario_ai() -> void:
 	check(g.amulet == [false, true], "AI 生效护身符保留")
 	check(g.view(0).actor == 0 and g.view(0).phase == Round.Phase.RESPONSE, "AI 舍牌后轮到己方响应")
 	check(history_has(&"item", 1, Items.BANDAGE), "history 记录 AI 绷带")
-	same(table.notice_text, "对手使用 绷带：生命 5 → 6", "AI 绷带提示")
-	check(notice_label() != null and notice_label().text == "对手使用 绷带：生命 5 → 6", "AI 绷带提示显示在底部条")
-	check(intel_label() == null, "AI 绷带无情报泄漏")
+	same(table.notice_text, "", "AI 绷带不弹提示")
+	check(notice_label() == null and intel_label() == null, "AI 绷带无提示也无情报")
 	same(opponent_label().text, "对手 护符生效中", "AI 道具栏更新为 生效中护符")
 	check(opponent_label().tooltip_text.contains("护身符") and opponent_label().tooltip_text.contains("生效中"), "AI 道具栏 tooltip 标注护身符生效中")
 	for key in Items.KEYS:
@@ -818,8 +815,8 @@ func scenario_ai() -> void:
 	(table.pieces[105] as Button).pressed.emit()
 	check(await wait_until(func(): return g.view(0).actor == 0 or g.phase == Round.Phase.END), "AI 磁铁动作后回到己方响应")
 	check(g.view(0).actor == 0 and g.view(0).phase == Round.Phase.RESPONSE, "AI 舍牌后轮到己方响应")
-	same(table.notice_text, "对手使用 磁铁：夺走了 磁铁", "AI 磁铁→磁铁提示")
-	check(find_label("对手使用 磁铁：夺走了 磁铁") != null, "AI 磁铁提示显示在底部条")
+	same(table.notice_text, "", "AI 磁铁→磁铁不弹提示")
+	check(find_label("对手使用 磁铁：夺走了 磁铁") == null, "底部条不再显示 AI 磁铁提示")
 	check(intel_label() == null, "AI 磁铁不显示私有情报")
 	same(g.items[1][3], 1, "AI 磁铁数量净变化为 1（用 1 夺 1）")
 	same(g.items[1][5], 1, "AI 满血未用绷带")

@@ -481,6 +481,11 @@ func shows_opponent_items() -> bool:
 	return true
 
 
+# 三维版把道具摆到桌面槽位，按钮按槽位创建；二维版仍用左侧按钮栏。
+func item_slots_on_table() -> bool:
+	return false
+
+
 # 点击立直棒不再抛棒；该钩子保留为空，供旧调用点兼容。
 func riichi_aimed() -> void:
 	pass
@@ -555,9 +560,6 @@ func submit(action: StringName, id = -1) -> void:
 		riichi_thrown()
 	if action == &"confirm" and playtest != null:
 		playtest.note_selection(Time.get_ticks_msec() - selection_started_ms)
-	if action == &"item":
-		notice_text = ItemsUI.notice(before, game.view(0), 0)
-		notice_ms = Time.get_ticks_msec()
 	refresh()
 	var current := game
 	var own := current.view(0)
@@ -604,10 +606,6 @@ func submit(action: StringName, id = -1) -> void:
 				push_error("对手动作未通过规则检查")
 				return
 			var after_ai := current.view(0)
-			var ai_notice := ItemsUI.notice(before, after_ai, 1)
-			if ai_notice != "":
-				notice_text = ai_notice
-				notice_ms = Time.get_ticks_msec()
 			refresh()
 			own = after_ai
 			play_cues(before, own)
