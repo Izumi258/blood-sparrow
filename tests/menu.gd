@@ -47,7 +47,7 @@ func run() -> void:
 		labels.append(node.text)
 	for node in menu.find_children("*", "Button", true, false):
 		buttons.append(node.text)
-	check("死  和" in labels, "菜单标题")
+	check("血  雀" in labels, "菜单标题")
 	check("开始对局" in buttons and "退出" in buttons, "开始对局与退出按钮")
 	check(menu.sfx.music != null and menu.sfx.music.playing, "菜单播放与局内相同的 BGM")
 	check(menu.sfx.music.stream.data.size() == normal_size, "菜单 BGM 与对局同曲")

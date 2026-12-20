@@ -1,4 +1,4 @@
-# 《死和》AI 接手说明
+# 《血雀》AI 接手说明
 
 2026-12-18 · Windows 中文单机 · Godot 4.5.1 stable 标准版 · GDScript
 

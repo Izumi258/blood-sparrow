@@ -72,7 +72,7 @@ func run() -> void:
 		check(retry.size == Vector2(34,34) and gear.size == Vector2(34,34), "图标尺寸一致")
 		check(retry.get_child_count() == 0 and gear.get_child_count() == 0, "图标用自绘线条，不挂子节点")
 	# ——— 名字、标题、封存数与文字按钮退出对局界面 ———
-	for text in ["死  和", "我方 REI", "对手 KURO", "封存 4", "役种表", "试玩记录", "语音 "]:
+	for text in ["血  雀", "我方 REI", "对手 KURO", "封存 4", "役种表", "试玩记录", "语音 "]:
 		check(find_label(table, text) == null, "不再显示「" + text + "」")
 	check(find_button(table, "同局重试") == null and find_button(table, "重新开场") == null, "重试/重开不再用文字按钮")
 	check(find_button(table, "设置") == null, "设置不再用文字按钮")
