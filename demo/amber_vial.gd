@@ -65,12 +65,17 @@ static func finish() -> StandardMaterial3D:
 					tint = Color("765137")
 				elif y%8 == edge+1:
 					tint = Color("3b261c")
-			# 两条断续的窗光与零星磨痕，白纸不染色。
+			# 两条断续的窗光与零星磨痕，标签另用旧纸色。
 			if x%48 in [8,9,10,36] and y%19 < 16:
 				tint = tint.lightened(0.12 if x%48 == 9 else 0.05)
 			if rng.randf() < 0.055:
 				tint = tint.darkened(0.23)
-			if y >= 10 and y < 40 or y == 95:
+			if y >= 10 and y < 40:
+				# 与骨牌、旧木和桌毡相协调的灰象牙纸，避免纯白在暗场中刺眼。
+				tint = Color("d2c2a2")
+				if (x*7+y*11)%29 == 0:
+					tint = tint.darkened(0.10)
+			elif y == 95:
 				tint = Color.WHITE
 			image.set_pixel(x,y,tint)
 	var mat := StandardMaterial3D.new()
