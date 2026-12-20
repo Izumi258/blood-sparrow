@@ -27,6 +27,7 @@ var pump := AudioStreamPlayer.new()
 var timeline: Tween
 var current
 var active := false
+var cinematic := false
 var settled := false
 var tension := 0.0
 var pressure := 0.0
@@ -95,7 +96,7 @@ func announce(seat: int, double: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	if settled:
+	if settled or cinematic:
 		return
 	pressure = move_toward(pressure, tension, delta * 0.32)
 	clock += delta * (0.72 + 0.49 * pressure)

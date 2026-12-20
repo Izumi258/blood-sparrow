@@ -10,6 +10,7 @@ var ceremony_active := false
 var blocker: Control
 var current_ceremony: Node3D
 var shots := preload("res://demo/shots.gd").new()
+var vial_action: Node3D
 var space := preload("res://demo/voice_space.gd").new()
 # 对手表演：布景角色按当前局势切换凝视/思考/立直/受创/倒毙。
 var room: Control
@@ -41,11 +42,26 @@ func cycle_call_voice() -> void:
 	super()
 
 
+func submit(action: StringName, id = -1) -> void:
+	if is_instance_valid(vial_action) and vial_action.active:
+		return
+	super(action, id)
+
+
 func opponent_thinks(gesture: StringName, seconds: float) -> void:
 	room.react(gesture,seconds)
 
 
 func play_hands(_old: Dictionary, _now: Dictionary, a: Dictionary, b: Dictionary, _tap := -1) -> float:
+	if not a.is_empty() and a.has("items") and b.has("items"):
+		var own_used: bool = a.items.size() > 5 and b.items.size() > 5 and b.items[5] < a.items[5]
+		var other_before: Array = a.get("other_items", [])
+		var other_after: Array = b.get("other_items", [])
+		var other_used: bool = other_before.size() > 5 and other_after.size() > 5 and other_after[5] < other_before[5]
+		if own_used or other_used:
+			vial_action = preload("res://demo/vial_action.gd").new()
+			desk.add_child(vial_action)
+			return vial_action.play(self, 0 if own_used else 1)
 	if not a.is_empty():
 		if ceremony_active or not a.has("rivers") or not b.settlement.is_empty():
 			return 0.0
