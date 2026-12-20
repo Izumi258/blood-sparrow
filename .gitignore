@@ -1,7 +1,9 @@
 .godot/
 .tools/
 .work/
+.screenshots/
 *.log
+*.tmp
 
 # Godot 导入与缓存生成物：由编辑器按需重建，不纳入版本控制
 *.import

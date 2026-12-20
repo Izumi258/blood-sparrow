@@ -6,7 +6,7 @@
 
 ## 先从哪里开始
 
-1. 主工作区 E:\AIgame。先读 AGENTS.md 和 ANGENTS.md，再看本文件、README.md 和项目规划.txt。规划包含多轮历史方案，旧的血罐、手部动画和立直操作已被后续决定取代。
+1. 主工作区 E:\AIgame。先读 AGENTS.md 和 ANGENTS.md，再看本文件、README.md 和 docs/项目规划.txt。规划包含多轮历史方案，旧的血罐、手部动画和立直操作已被后续决定取代。
 2. 用户第一次做游戏，中文沟通，常规技术和设计由开发 AI 决定。每次修改前看 git status --short --branch、git log -5 --oneline 和相关差异，跑基线。修改后复验，按路径或分块暂存，审阅 git diff --cached 并运行 git diff --cached --check，按独立目标本地提交，报告短哈希、验证和遗漏。阶段变化同步项目规划。未经授权不推送、不改写历史。
 3. 看已打包版本可运行 .work\SiHe-LocalVoice-9149573f\SiHe.exe。桌面和抽血特写见 .work\room-desk.png、.work\room-meter.png，固定牌例表演见 .work\room.avi。以上是本机产物，克隆仓库不会自动带过去。E:\AIgame-stable 是单独的稳定工作树，交接时已同步到 9149573。
 4. 看开发现场可双击 3D牌桌试玩.cmd，或在 Godot 打开 project.godot 按 F5 进入菜单。直接看牌桌可打开 demo/table.tscn 按 F6。退出后不续存整场对局，设置和试玩统计另行保存。
