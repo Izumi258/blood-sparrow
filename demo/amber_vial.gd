@@ -71,10 +71,21 @@ static func finish() -> StandardMaterial3D:
 			if rng.randf() < 0.055:
 				tint = tint.darkened(0.23)
 			if y >= 10 and y < 40:
-				# 与骨牌、旧木和桌毡相协调的灰象牙纸，避免纯白在暗场中刺眼。
-				tint = Color("d2c2a2")
-				if (x*7+y*11)%29 == 0:
-					tint = tint.darkened(0.10)
+				# 灰象牙纸底，边缘先磨暗，露出不均匀的旧纸纤维。
+				tint = Color("c9b995")
+				var edge_wear := mini(y-10,39-y)
+				if edge_wear < 2 and (x*7+y*3)%5 != 0:
+					tint = Color("8e6c4b")
+				elif (x*17+y*23+x*y)%47 < 3:
+					# 茶色水渍，控制在少量像素，保留标签辨识度。
+					tint = Color("a18761")
+				if (x*5+y*11)%101 < 4:
+					tint = tint.darkened(0.20)
+				# 断续细划痕：部分擦白、部分擦暗，不使用平滑笔刷。
+				if (x*3+y*5)%41 < 2 and y > 12 and y < 37:
+					tint = Color("e0d1ae")
+				if (x*11+y*7)%83 < 2 and y > 13 and y < 38:
+					tint = Color("796047")
 			elif y == 95:
 				tint = Color.WHITE
 			image.set_pixel(x,y,tint)
